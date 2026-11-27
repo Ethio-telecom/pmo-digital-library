@@ -21,10 +21,12 @@ import {
  * a clear invalid result. Unknown codes (404) are surfaced as "invalid", not as
  * an error, since that is the expected outcome for a bad code (CRT-006).
  */
-export function CertificateVerifyForm() {
+export function CertificateVerifyForm({
+  initialCode,
+}: Readonly<{ initialCode?: string }>) {
   const { t } = useI18n()
-  const [input, setInput] = useState("")
-  const [code, setCode] = useState("")
+  const [input, setInput] = useState(initialCode ?? "")
+  const [code, setCode] = useState(initialCode ?? "")
 
   const { data, isFetching, error } = useQuery({
     ...certificateVerifyQueryOptions(code),
@@ -72,17 +74,19 @@ export function CertificateVerifyForm() {
         </Button>
       </form>
 
-      {code.length > 0 && !isFetching ? (
-        notFound ? (
-          <InvalidResult />
-        ) : data ? (
-          <ValidResult certificate={data} />
-        ) : error ? (
-          <p className="text-center text-sm text-destructive">
-            {error instanceof Error ? error.message : t("Unable to verify")}
-          </p>
-        ) : null
-      ) : null}
+      <div role="status" aria-live="polite" className="contents">
+        {code.length > 0 && !isFetching ? (
+          notFound ? (
+            <InvalidResult />
+          ) : data ? (
+            <ValidResult certificate={data} />
+          ) : error ? (
+            <p className="text-center text-sm text-destructive">
+              {error instanceof Error ? error.message : t("Unable to verify")}
+            </p>
+          ) : null
+        ) : null}
+      </div>
     </div>
   )
 }

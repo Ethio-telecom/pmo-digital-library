@@ -2,58 +2,58 @@ import {
   useMutation,
   useQueryClient,
   useSuspenseQuery,
-} from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+} from "@tanstack/react-query"
+import { Link } from "@tanstack/react-router"
 import {
-  AwardIcon,
   CheckCircle2Icon,
+  CheckIcon,
   ChevronRightIcon,
   CircleIcon,
+  CopyIcon,
   ListChecksIcon,
   LockIcon,
-} from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+} from "lucide-react"
+import { useState } from "react"
+import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   completeLesson,
   learnerCourseQueryOptions,
-} from "@/features/enrollments";
+} from "@/features/enrollments"
 import type {
+  LearnerCertificate,
   LearnerCourse,
   LearnerLesson,
-} from "@/features/enrollments/enrollments-api";
-import { useI18n } from "@/features/i18n/i18n-provider";
-import { cn } from "@/lib/utils";
-import { ProgressBar } from "./learning-home";
+} from "@/features/enrollments/enrollments-api"
+import { useI18n } from "@/features/i18n/i18n-provider"
+import { cn } from "@/lib/utils"
+import { ProgressBar } from "./learning-home"
 
 /** The learner course player: module/lesson navigation, content and completion. */
 export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
-  const { t } = useI18n();
-  const queryClient = useQueryClient();
-  const { data: course } = useSuspenseQuery(
-    learnerCourseQueryOptions(courseId),
-  );
-  const lessons = course.modules.flatMap((mod) => mod.lessons);
+  const { t } = useI18n()
+  const queryClient = useQueryClient()
+  const { data: course } = useSuspenseQuery(learnerCourseQueryOptions(courseId))
+  const lessons = course.modules.flatMap((mod) => mod.lessons)
   const [selectedId, setSelectedId] = useState<string | null>(
     lessons.find((lesson) => !lesson.completed && !lesson.locked)?.id ??
       lessons[0]?.id ??
-      null,
-  );
+      null
+  )
   const selected =
-    lessons.find((lesson) => lesson.id === selectedId) ?? lessons[0];
+    lessons.find((lesson) => lesson.id === selectedId) ?? lessons[0]
 
   const complete = useMutation({
     mutationFn: (lessonId: string) => completeLesson(lessonId),
     onSuccess: async (result) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["learning"] }),
-      ]);
+      ])
       if (result.completed) {
-        toast.success(t("Course completed"));
+        toast.success(t("Course completed"))
       } else {
-        toast.success(t("Lesson completed"));
+        toast.success(t("Lesson completed"))
       }
       // Advance to the next incomplete, unlocked lesson when there is one.
       const next = lessons.find(
@@ -61,15 +61,15 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
           lesson.id !== result.lessonId &&
           !lesson.completed &&
           !lesson.locked &&
-          lesson.requireSequential,
-      );
-      if (next) setSelectedId(next.id);
+          lesson.requireSequential
+      )
+      if (next) setSelectedId(next.id)
     },
     onError: (error) =>
       toast.error(
-        error instanceof Error ? error.message : t("Unable to complete lesson"),
+        error instanceof Error ? error.message : t("Unable to complete lesson")
       ),
-  });
+  })
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-2 pb-6 lg:px-6">
@@ -88,21 +88,11 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
           <CheckCircle2Icon className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0">
             {t(
-              "You have completed this course. All mandatory lessons are done.",
+              "You have completed this course. All mandatory lessons are done."
             )}
           </span>
           {course.certificate ? (
-            <Link
-              to="/certificates"
-              className={buttonVariants({
-                variant: "outline",
-                size: "sm",
-                className: "ml-auto",
-              })}
-            >
-              <AwardIcon data-icon="inline-start" />
-              {t("View Certificate")}
-            </Link>
+            <CertificateBanner certificate={course.certificate} />
           ) : null}
         </div>
       ) : null}
@@ -121,11 +111,71 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
         />
       </div>
     </div>
-  );
+  )
+}
+
+/**
+ * Shown once a course is completed: the certificate number's verification code,
+ * with copy and a prefilled public verify link. The code is the value a holder
+ * shares so anyone can verify the credential (CRT-006), so it must be visible.
+ */
+function CertificateBanner({
+  certificate,
+}: Readonly<{ certificate: LearnerCertificate }>) {
+  const { t } = useI18n()
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(certificate.verificationCode)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // Clipboard may be unavailable; the code stays visible to copy manually.
+    }
+  }
+
+  return (
+    <div className="ml-auto flex flex-wrap items-center gap-2">
+      <span className="text-xs text-muted-foreground">
+        {t("Verification code")}:
+      </span>
+      <span className="rounded bg-background/60 px-1.5 py-0.5 font-mono text-xs">
+        {certificate.verificationCode}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        onClick={copy}
+        aria-label={copied ? t("Copied") : t("Copy verification code")}
+        title={copied ? t("Copied") : t("Copy verification code")}
+      >
+        {copied ? (
+          <CheckIcon className="size-3" />
+        ) : (
+          <CopyIcon className="size-3" />
+        )}
+      </Button>
+      <Link
+        to="/certificates/verify"
+        search={{ code: certificate.verificationCode }}
+        className="text-xs font-medium text-primary hover:underline"
+      >
+        {t("Verify")}
+      </Link>
+      <Link
+        to="/certificates"
+        className="text-xs font-medium text-primary hover:underline"
+      >
+        {t("View certificates")}
+      </Link>
+    </div>
+  )
 }
 
 function CoursePlayerHeader({ course }: Readonly<{ course: LearnerCourse }>) {
-  const { t } = useI18n();
+  const { t } = useI18n()
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -165,7 +215,7 @@ function CoursePlayerHeader({ course }: Readonly<{ course: LearnerCourse }>) {
         </p>
       </div>
     </div>
-  );
+  )
 }
 
 function CourseOutline({
@@ -173,11 +223,11 @@ function CourseOutline({
   selectedId,
   onSelect,
 }: Readonly<{
-  course: LearnerCourse;
-  selectedId: string | null;
-  onSelect: (id: string) => void;
+  course: LearnerCourse
+  selectedId: string | null
+  onSelect: (id: string) => void
 }>) {
-  const { t } = useI18n();
+  const { t } = useI18n()
   return (
     <aside className="flex flex-col gap-4 rounded-lg border p-3">
       {course.modules.map((mod) => (
@@ -196,7 +246,7 @@ function CourseOutline({
                   onClick={() => onSelect(lesson.id)}
                   className={cn(
                     "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted",
-                    selectedId === lesson.id && "bg-muted font-medium",
+                    selectedId === lesson.id && "bg-muted font-medium"
                   )}
                 >
                   {lesson.completed ? (
@@ -212,7 +262,7 @@ function CourseOutline({
                   <span
                     className={cn(
                       "min-w-0 flex-1 truncate",
-                      lesson.completed && "text-muted-foreground line-through",
+                      lesson.completed && "text-muted-foreground line-through"
                     )}
                   >
                     {lesson.title}
@@ -229,7 +279,7 @@ function CourseOutline({
         </div>
       ))}
     </aside>
-  );
+  )
 }
 
 function LessonBody({
@@ -238,18 +288,18 @@ function LessonBody({
   completing,
   onComplete,
 }: Readonly<{
-  lesson?: LearnerLesson;
-  enrollmentCompleted: boolean;
-  completing: boolean;
-  onComplete: () => void;
+  lesson?: LearnerLesson
+  enrollmentCompleted: boolean
+  completing: boolean
+  onComplete: () => void
 }>) {
-  const { t } = useI18n();
+  const { t } = useI18n()
   if (!lesson) {
     return (
       <section className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
         {t("This course has no lessons yet.")}
       </section>
-    );
+    )
   }
 
   return (
@@ -298,5 +348,5 @@ function LessonBody({
         )}
       </div>
     </section>
-  );
+  )
 }

@@ -29,6 +29,7 @@ const pageTitles = [
   { to: "/settings/roles", title: "Roles" },
   { to: "/audit-logs", title: "Audit Logs" },
   { to: "/notifications", title: "Notifications" },
+  { to: "/certificates", title: "Certificates" },
 ] as const
 
 export function SiteHeader() {
