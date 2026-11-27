@@ -1,10 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useRouter } from "@tanstack/react-router"
+import { useRouter } from "@tanstack/react-router"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -53,7 +52,7 @@ export function LoginForm({
       {...props}
     >
       <FieldGroup>
-        <div className="flex flex-col items-center gap-1 text-center">
+        <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-bold">{t("Login to your account")}</h1>
           <p className="text-sm text-balance text-muted-foreground">
             {t("Enter your email below to login to your account")}
@@ -87,12 +86,6 @@ export function LoginForm({
             {pending ? t("Signing In...") : t("Login")}
           </Button>
         </Field>
-        <FieldDescription className="text-center">
-          {t("Don't have an account?")}{" "}
-          <Link to="/signup" className="underline underline-offset-4">
-            {t("Sign Up")}
-          </Link>
-        </FieldDescription>
       </FieldGroup>
     </form>
   )

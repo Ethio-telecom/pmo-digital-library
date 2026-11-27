@@ -13,7 +13,7 @@ import {
   UsersIcon,
 } from "lucide-react"
 import type * as React from "react"
-import symbolLogo from "@/assets/ethio-telecom-symbol.svg"
+import symbolLogo from "@/assets/pmo-symbol.png"
 import { BrandLogo } from "@/components/brand-logo"
 import { NavMain } from "@/components/layout/nav-main"
 import { NavSecondary } from "@/components/layout/nav-secondary"
@@ -139,13 +139,16 @@ export function AppSidebar({
               className="p-0! text-sidebar-foreground"
               render={<Link to="/dashboard" />}
             >
-              <span className="group-data-[collapsible=icon]:hidden">
-                <BrandLogo className="w-[150px] shrink-0" />
+              <span className="flex items-center gap-2.5 group-data-[collapsible=icon]:hidden">
+                <BrandLogo className="size-9 shrink-0" />
+                <span className="truncate text-sm font-semibold tracking-tight">
+                  PMO Office
+                </span>
               </span>
               <img
                 src={symbolLogo}
-                alt="Ethio telecom"
-                className="hidden size-8 object-contain group-data-[collapsible=icon]:block"
+                alt="Office of the Prime Minister"
+                className="hidden size-8 rounded-full object-cover group-data-[collapsible=icon]:block"
               />
             </SidebarMenuButton>
           </SidebarMenuItem>

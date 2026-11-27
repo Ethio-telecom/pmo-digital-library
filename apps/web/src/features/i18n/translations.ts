@@ -200,6 +200,10 @@ export const amharic: Record<string, string> = {
   "Creating Account...": "መለያ በመፍጠር ላይ...",
   "Already have an account?": "መለያ አለዎት?",
   "Unable to create account": "መለያ መፍጠር አልተቻለም",
+  "PMO Office": "የፕሪሚየር ሚኒስቴር ጽሕፈት ቤት",
+  "Meeting Room Booking": "የስብሰባ ክፍል ቦታ ማስያዝ",
+  "Reserve, approve, and track meeting rooms across HQ — all in one place.":
+    "በዋና መሥሪያ ቤቱ ውስጥ ያሉ የስብሰባ ክፍሎችን ያስይዙ፣ ያጽድቁ እና ይከታተሉ — ሁሉም በአንድ ቦታ።",
   "Unable to load this page": "ይህን ገጽ መጫን አልተቻለም",
   Retry: "እንደገና ሞክር",
   "No Projects Yet": "ገና ፕሮጀክቶች የሉም",

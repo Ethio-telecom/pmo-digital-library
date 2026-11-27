@@ -65,4 +65,13 @@ export class LearningController {
   ) {
     return this.enrollments.learnerCourse(courseId, conditions)
   }
+
+  @Post("lessons/:lessonId/complete")
+  @UsePermision("update", "Enrollment")
+  completeLesson(
+    @Param("lessonId") lessonId: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.enrollments.completeLesson(lessonId, conditions)
+  }
 }

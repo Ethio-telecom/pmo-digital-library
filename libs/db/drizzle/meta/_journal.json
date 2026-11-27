@@ -29,6 +29,13 @@
       "when": 1795777650531,
       "tag": "0003_bumpy_talon",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795782629897,
+      "tag": "0004_slow_senator_kelly",
+      "breakpoints": true
     }
   ]
 }

@@ -58,6 +58,9 @@ export type LearnerLesson = {
   isMandatory: boolean
   requireSequential: boolean
   position: number
+  completed: boolean
+  completedAt: string | null
+  locked: boolean
 }
 
 export type LearnerModule = {
@@ -106,6 +109,22 @@ export async function listMyCourses(): Promise<LearnerCourseSummary[]> {
 export async function getLearnerCourse(id: string): Promise<LearnerCourse> {
   return api<LearnerCourse>(
     `/api/v1/learning/courses/${encodeURIComponent(id)}`
+  )
+}
+
+export type CompleteLessonResult = {
+  lessonId: string
+  lessonProgress: { lessonId: string; completedAt: string }
+  progress: Progress
+  completed: boolean
+}
+
+export async function completeLesson(
+  lessonId: string
+): Promise<CompleteLessonResult> {
+  return api<CompleteLessonResult>(
+    `/api/v1/learning/lessons/${encodeURIComponent(lessonId)}/complete`,
+    { method: "POST" }
   )
 }
 

@@ -18,6 +18,8 @@ export {
 } from "./schemas/auth-schema.js"
 export {
   course,
+  courseCompletionRecord,
+  courseCompletionRecordRelations,
   courseModule,
   courseModuleRelations,
   courseRelations,
@@ -29,6 +31,8 @@ export {
   enrollmentRelations,
   enrollmentStatus,
   lesson,
+  lessonProgress,
+  lessonProgressRelations,
   lessonRelations,
 } from "./schemas/learning-schema.js"
 export { notification } from "./schemas/notification-schema.js"

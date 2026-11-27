@@ -1,13 +1,24 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
   CheckCircle2Icon,
   ChevronRightIcon,
+  CircleIcon,
   ListChecksIcon,
+  LockIcon,
 } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
-import { learnerCourseQueryOptions } from "@/features/enrollments"
+import { Button } from "@/components/ui/button"
+import {
+  completeLesson,
+  learnerCourseQueryOptions,
+} from "@/features/enrollments"
 import type {
   LearnerCourse,
   LearnerLesson,
@@ -16,16 +27,46 @@ import { useI18n } from "@/features/i18n/i18n-provider"
 import { cn } from "@/lib/utils"
 import { ProgressBar } from "./learning-home"
 
-/** The learner course player: module/lesson navigation and lesson content. */
+/** The learner course player: module/lesson navigation, content and completion. */
 export function LearningCourse({ courseId }: { courseId: string }) {
   const { t } = useI18n()
+  const queryClient = useQueryClient()
   const { data: course } = useSuspenseQuery(learnerCourseQueryOptions(courseId))
   const lessons = course.modules.flatMap((mod) => mod.lessons)
   const [selectedId, setSelectedId] = useState<string | null>(
-    lessons[0]?.id ?? null
+    lessons.find((lesson) => !lesson.completed && !lesson.locked)?.id ??
+      lessons[0]?.id ??
+      null
   )
   const selected =
     lessons.find((lesson) => lesson.id === selectedId) ?? lessons[0]
+
+  const complete = useMutation({
+    mutationFn: (lessonId: string) => completeLesson(lessonId),
+    onSuccess: async (result) => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["learning"] }),
+      ])
+      if (result.completed) {
+        toast.success(t("Course completed"))
+      } else {
+        toast.success(t("Lesson completed"))
+      }
+      // Advance to the next incomplete, unlocked lesson when there is one.
+      const next = lessons.find(
+        (lesson) =>
+          lesson.id !== result.lessonId &&
+          !lesson.completed &&
+          !lesson.locked &&
+          lesson.requireSequential
+      )
+      if (next) setSelectedId(next.id)
+    },
+    onError: (error) =>
+      toast.error(
+        error instanceof Error ? error.message : t("Unable to complete lesson")
+      ),
+  })
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-2 pb-6 lg:px-6">
@@ -39,13 +80,29 @@ export function LearningCourse({ courseId }: { courseId: string }) {
 
       <CoursePlayerHeader course={course} />
 
+      {course.enrollment.status === "completed" ? (
+        <div className="flex items-start gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2Icon className="mt-0.5 size-4 shrink-0" />
+          <span>
+            {t(
+              "You have completed this course. All mandatory lessons are done."
+            )}
+          </span>
+        </div>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <CourseOutline
           course={course}
           selectedId={selected?.id ?? null}
           onSelect={setSelectedId}
         />
-        <LessonBody lesson={selected} />
+        <LessonBody
+          lesson={selected}
+          enrollmentCompleted={course.enrollment.status === "completed"}
+          completing={complete.isPending}
+          onComplete={() => selected && complete.mutate(selected.id)}
+        />
       </div>
     </div>
   )
@@ -86,6 +143,10 @@ function CoursePlayerHeader({ course }: { course: LearnerCourse }) {
           </span>
           <span className="tabular-nums">{course.progress.percent}%</span>
         </div>
+        <p className="text-xs text-muted-foreground">
+          {t("Completion requirement")}: {course.progress.completedMandatory}/
+          {course.progress.mandatoryLessons} {t("mandatory lessons complete")}
+        </p>
       </div>
     </div>
   )
@@ -122,8 +183,22 @@ function CourseOutline({
                     selectedId === lesson.id && "bg-muted font-medium"
                   )}
                 >
-                  <ListChecksIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1 truncate">
+                  {lesson.completed ? (
+                    <CheckCircle2Icon className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  ) : lesson.locked ? (
+                    <LockIcon
+                      className="size-4 shrink-0 text-muted-foreground"
+                      aria-label={t("Locked")}
+                    />
+                  ) : (
+                    <CircleIcon className="size-4 shrink-0 text-muted-foreground" />
+                  )}
+                  <span
+                    className={cn(
+                      "min-w-0 flex-1 truncate",
+                      lesson.completed && "text-muted-foreground line-through"
+                    )}
+                  >
                     {lesson.title}
                   </span>
                   {lesson.isMandatory ? null : (
@@ -141,7 +216,17 @@ function CourseOutline({
   )
 }
 
-function LessonBody({ lesson }: { lesson?: LearnerLesson }) {
+function LessonBody({
+  lesson,
+  enrollmentCompleted,
+  completing,
+  onComplete,
+}: {
+  lesson?: LearnerLesson
+  enrollmentCompleted: boolean
+  completing: boolean
+  onComplete: () => void
+}) {
   const { t } = useI18n()
   if (!lesson) {
     return (
@@ -154,7 +239,7 @@ function LessonBody({ lesson }: { lesson?: LearnerLesson }) {
   return (
     <section className="flex flex-col gap-4 rounded-lg border p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <CheckCircle2Icon className="size-5 text-muted-foreground" />
+        <ListChecksIcon className="size-5 text-muted-foreground" />
         <h2 className="font-heading text-lg font-semibold">{lesson.title}</h2>
         <Badge variant="outline" className="text-xs">
           {lesson.isMandatory ? t("Mandatory") : t("Optional")}
@@ -168,9 +253,34 @@ function LessonBody({ lesson }: { lesson?: LearnerLesson }) {
       <div className="text-sm leading-6 whitespace-pre-wrap text-foreground/90 [overflow-wrap:anywhere]">
         {lesson.content || t("No content for this lesson.")}
       </div>
-      <p className="text-xs text-muted-foreground">
-        {t("Lesson completion tracking is enabled in the progress step.")}
-      </p>
+
+      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
+        {lesson.completed ? (
+          <span className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
+            <CheckCircle2Icon className="size-4" />
+            {t("Completed")}
+            {lesson.completedAt ? (
+              <span className="text-xs text-muted-foreground">
+                {new Date(lesson.completedAt).toLocaleDateString()}
+              </span>
+            ) : null}
+          </span>
+        ) : lesson.locked ? (
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <LockIcon className="size-4" />
+            {t("Complete the earlier lessons to unlock this one.")}
+          </span>
+        ) : enrollmentCompleted ? (
+          <span className="text-sm text-muted-foreground">
+            {t("This course is already completed.")}
+          </span>
+        ) : (
+          <Button size="sm" disabled={completing} onClick={onComplete}>
+            <CheckCircle2Icon data-icon="inline-start" />
+            {completing ? t("Saving...") : t("Mark complete")}
+          </Button>
+        )}
+      </div>
     </section>
   )
 }

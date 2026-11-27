@@ -49,7 +49,7 @@ export function SiteHeader() {
   })
   const title =
     pageTitles.find((page) => matchRoute({ to: page.to, fuzzy: true }))
-      ?.title ?? "Ethio telecom"
+      ?.title ?? "PMO Office"
   const detailTitle = projectId
     ? (project?.name ?? t("Project"))
     : taskId

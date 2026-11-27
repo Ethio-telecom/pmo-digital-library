@@ -86,6 +86,7 @@ try {
         "test/learning.integration.test.ts",
         "test/courses.integration.test.ts",
         "test/enrollments.integration.test.ts",
+        "test/learning-progress.integration.test.ts",
         "test/audit.integration.test.ts",
         "test/notifications.integration.test.ts",
       ],

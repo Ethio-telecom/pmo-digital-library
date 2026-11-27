@@ -114,6 +114,13 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Enrollment",
         conditions: { employeeId: USER_ID_PLACEHOLDER },
       },
+      {
+        // Lesson completion writes progress on the learner's own enrollment.
+        id: "perm_update_enrollment_self",
+        action: "update",
+        subject: "Enrollment",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
     ],
   },
 ]

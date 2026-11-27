@@ -198,7 +198,7 @@ export const enrollment = pgTable(
   ]
 )
 
-export const enrollmentRelations = relations(enrollment, ({ one }) => ({
+export const enrollmentRelations = relations(enrollment, ({ one, many }) => ({
   employee: one(employee, {
     fields: [enrollment.employeeId],
     references: [employee.id],
@@ -207,4 +207,75 @@ export const enrollmentRelations = relations(enrollment, ({ one }) => ({
     fields: [enrollment.courseId],
     references: [course.id],
   }),
+  progress: many(lessonProgress),
+  completion: one(courseCompletionRecord),
 }))
+
+/**
+ * A learner's completion of one lesson within an enrollment. Timestamped
+ * (LRN-003/LRN-008); at most one row per (enrollment, lesson) so a repeat
+ * complete is a no-op (CNT-007). Rows are never hard-deleted.
+ */
+export const lessonProgress = pgTable(
+  "lesson_progress",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lesson.id),
+    completedAt: timestamp("completed_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_progress_enrollment_lesson_uidx").on(
+      table.enrollmentId,
+      table.lessonId
+    ),
+  ]
+)
+
+export const lessonProgressRelations = relations(lessonProgress, ({ one }) => ({
+  enrollment: one(enrollment, {
+    fields: [lessonProgress.enrollmentId],
+    references: [enrollment.id],
+  }),
+  lesson: one(lesson, {
+    fields: [lessonProgress.lessonId],
+    references: [lesson.id],
+  }),
+}))
+
+/**
+ * Evidence that an enrollment met its completion requirements (BR-005/BR-017).
+ * Written exactly once per enrollment (UNIQUE) in the same transaction that
+ * moves the enrollment to `completed`; retained as immutable history.
+ */
+export const courseCompletionRecord = pgTable(
+  "course_completion_record",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id),
+    completedAt: timestamp("completed_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_completion_record_enrollment_uidx").on(
+      table.enrollmentId
+    ),
+  ]
+)
+
+export const courseCompletionRecordRelations = relations(
+  courseCompletionRecord,
+  ({ one }) => ({
+    enrollment: one(enrollment, {
+      fields: [courseCompletionRecord.enrollmentId],
+      references: [enrollment.id],
+    }),
+  })
+)

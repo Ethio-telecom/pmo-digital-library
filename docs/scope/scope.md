@@ -119,7 +119,7 @@ flowchart LR
 
 **Demo / proof:** Admin enrolls an employee; the employee signs in and sees the course on their home and opens its lesson list. Duplicate and over-capacity enrollment attempts are rejected; a non-enrolled learner is denied access.
 
-#### S4 — Online learning progress and completion · planned
+#### S4 — Online learning progress and completion · done
 **Issue:** #5
 
 **Outcome:** An enrolled employee can consume lessons, mark them complete under sequential/prerequisite enforcement, resume where they left off, see progress, and have the course marked completed when all mandatory lessons are complete.

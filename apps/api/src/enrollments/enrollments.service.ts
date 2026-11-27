@@ -4,7 +4,17 @@ import {
   type EnrollmentInput,
   type EnrollmentListQuery,
 } from "@et/contracts"
-import { course, db, employee, enrollment, user } from "@et/db"
+import {
+  course,
+  courseCompletionRecord,
+  courseModule,
+  db,
+  employee,
+  enrollment,
+  lesson,
+  lessonProgress,
+  user,
+} from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import {
   and,
@@ -352,12 +362,14 @@ export class EnrollmentsService {
             },
           },
         },
+        progress: { columns: { lessonId: true } },
       },
       orderBy: [desc(enrollment.createdAt)],
     })
 
     return rows.map((row) => {
       const lessons = row.course.modules.flatMap((mod) => mod.lessons)
+      const completedLessonIds = new Set(row.progress.map((p) => p.lessonId))
       const { modules: _modules, ...courseRow } = row.course
       return {
         id: row.id,
@@ -365,7 +377,7 @@ export class EnrollmentsService {
         enrolledAt: row.enrolledAt,
         completedAt: row.completedAt,
         course: courseRow,
-        progress: summarizeProgress(lessons, row.status, new Set()),
+        progress: summarizeProgress(lessons, row.status, completedLessonIds),
       }
     })
   }
@@ -418,19 +430,210 @@ export class EnrollmentsService {
     }
 
     const lessons = courseRow.modules.flatMap((mod) => mod.lessons)
+    const progressRows = await db.query.lessonProgress.findMany({
+      columns: { lessonId: true, completedAt: true },
+      where: eq(lessonProgress.enrollmentId, enrollmentRow.id),
+    })
+    const completedIds = new Set(progressRows.map((p) => p.lessonId))
+    const completedAtByLesson = new Map(
+      progressRows.map((p) => [p.lessonId, p.completedAt] as const)
+    )
+
+    // Lesson completion + sequential lock state, keyed by flat course order.
+    const decorate = (item: (typeof lessons)[number]) => {
+      const indexInCourse = lessons.findIndex((entry) => entry.id === item.id)
+      return {
+        ...item,
+        completed: completedIds.has(item.id),
+        completedAt: completedAtByLesson.get(item.id) ?? null,
+        locked:
+          item.requireSequential &&
+          !lessons
+            .slice(0, indexInCourse)
+            .every((earlier) => completedIds.has(earlier.id)),
+      }
+    }
+
     return {
       ...courseRow,
+      modules: courseRow.modules.map((mod) => ({
+        ...mod,
+        lessons: mod.lessons.map(decorate),
+      })),
       enrollment: {
         id: enrollmentRow.id,
         status: enrollmentRow.status,
         enrolledAt: enrollmentRow.enrolledAt,
         completedAt: enrollmentRow.completedAt,
       },
-      progress: summarizeProgress(
-        lessons,
-        enrollmentRow.status,
-        new Set<string>()
-      ),
+      lessons: lessons.map(decorate),
+      progress: summarizeProgress(lessons, enrollmentRow.status, completedIds),
     }
+  }
+
+  /**
+   * Marks one lesson complete for the actor's own enrollment (BR-004, LRN-003,
+   * LRN-005, CNT-005, CNT-007). Enforces sequential prerequisites, timestamps
+   * the completion, and, when every mandatory lesson is done, writes the
+   * completion record and moves the enrollment to `completed` — all in one
+   * transaction so completion is deterministic and idempotent.
+   */
+  async completeLesson(lessonId: string, conditions: SQL) {
+    const lessonRow = await db.query.lesson.findFirst({
+      where: eq(lesson.id, lessonId),
+      with: { module: { columns: { courseId: true } } },
+    })
+    if (!lessonRow) {
+      apiError(HttpStatus.NOT_FOUND, "Lesson not found")
+    }
+    const courseId = lessonRow.module.courseId
+
+    return await db.transaction(async (tx) => {
+      // Row-lock the actor's own enrollment in this course (scope via conditions).
+      const [enrollmentRow] = await tx
+        .select()
+        .from(enrollment)
+        .where(and(conditions, eq(enrollment.courseId, courseId)))
+        .for("update")
+
+      if (!enrollmentRow) {
+        apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
+      }
+      if (enrollmentRow.status === "completed") {
+        apiError(HttpStatus.BAD_REQUEST, "This course is already completed.")
+      }
+
+      const modules = await tx
+        .select({ id: courseModule.id, position: courseModule.position })
+        .from(courseModule)
+        .where(eq(courseModule.courseId, courseId))
+        .orderBy(asc(courseModule.position))
+
+      const moduleIds = modules.map((m) => m.id)
+      const lessons = moduleIds.length
+        ? await tx
+            .select({
+              id: lesson.id,
+              moduleId: lesson.moduleId,
+              isMandatory: lesson.isMandatory,
+              requireSequential: lesson.requireSequential,
+              position: lesson.position,
+            })
+            .from(lesson)
+            .where(inArray(lesson.moduleId, moduleIds))
+            .orderBy(asc(lesson.position))
+        : []
+
+      const moduleOrder = new Map(modules.map((m) => [m.id, m.position]))
+      const orderedLessons = [...lessons].sort((a, b) => {
+        const modDiff =
+          (moduleOrder.get(a.moduleId) ?? 0) -
+          (moduleOrder.get(b.moduleId) ?? 0)
+        return modDiff !== 0 ? modDiff : a.position - b.position
+      })
+
+      const targetIndex = orderedLessons.findIndex((l) => l.id === lessonId)
+      if (targetIndex < 0) {
+        apiError(HttpStatus.NOT_FOUND, "Lesson not found")
+      }
+      const target = orderedLessons[targetIndex]!
+
+      const completedRows = await tx
+        .select({
+          lessonId: lessonProgress.lessonId,
+          completedAt: lessonProgress.completedAt,
+        })
+        .from(lessonProgress)
+        .where(eq(lessonProgress.enrollmentId, enrollmentRow.id))
+      const completedIds = new Set(completedRows.map((r) => r.lessonId))
+      const completedAtByLesson = new Map(
+        completedRows.map((r) => [r.lessonId, r.completedAt] as const)
+      )
+
+      if (target.requireSequential) {
+        const blocked = orderedLessons
+          .slice(0, targetIndex)
+          .some((earlier) => !completedIds.has(earlier.id))
+        if (blocked) {
+          apiError(
+            HttpStatus.BAD_REQUEST,
+            "Complete the earlier lessons in this course first."
+          )
+        }
+      }
+
+      // Idempotent: record completion once; a repeat is a no-op.
+      if (!completedIds.has(lessonId)) {
+        const completedAt = new Date()
+        await tx.insert(lessonProgress).values({
+          id: crypto.randomUUID(),
+          enrollmentId: enrollmentRow.id,
+          lessonId,
+          completedAt,
+        })
+        completedIds.add(lessonId)
+        completedAtByLesson.set(lessonId, completedAt)
+      }
+
+      await this.audit?.record(
+        {
+          actorId: enrollmentRow.employeeId,
+          actorType: "USER",
+          action: "LESSON_COMPLETED",
+          resourceType: "enrollment",
+          resourceId: enrollmentRow.id,
+          newValues: { lessonId, courseId },
+        },
+        tx
+      )
+
+      const mandatoryLessons = lessons.filter((l) => l.isMandatory)
+      const allMandatoryComplete = mandatoryLessons.every((l) =>
+        completedIds.has(l.id)
+      )
+      // Status was narrowed to "active" by the guard above.
+      let completed = false
+
+      if (allMandatoryComplete) {
+        const completedAt = new Date()
+        await tx.insert(courseCompletionRecord).values({
+          id: crypto.randomUUID(),
+          enrollmentId: enrollmentRow.id,
+          completedAt,
+        })
+        await tx
+          .update(enrollment)
+          .set({ status: "completed", completedAt })
+          .where(eq(enrollment.id, enrollmentRow.id))
+        await this.audit?.record(
+          {
+            actorId: enrollmentRow.employeeId,
+            actorType: "USER",
+            action: "ENROLLMENT_COMPLETED",
+            resourceType: "enrollment",
+            resourceId: enrollmentRow.id,
+            newValues: { courseId, status: "completed" },
+          },
+          tx
+        )
+        completed = true
+      }
+
+      const progress = summarizeProgress(
+        lessons,
+        completed ? "completed" : "active",
+        completedIds
+      )
+
+      return {
+        lessonId,
+        lessonProgress: {
+          lessonId,
+          completedAt: completedAtByLesson.get(lessonId) ?? null,
+        },
+        progress,
+        completed,
+      }
+    })
   }
 }
