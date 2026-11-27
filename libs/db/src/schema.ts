@@ -25,6 +25,9 @@ export {
   deliveryType,
   employee,
   employeeRelations,
+  enrollment,
+  enrollmentRelations,
+  enrollmentStatus,
   lesson,
   lessonRelations,
 } from "./schemas/learning-schema.js"

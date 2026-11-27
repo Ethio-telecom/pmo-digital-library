@@ -107,6 +107,13 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Course",
         conditions: { status: "published" },
       },
+      {
+        // Scoped to the learner's own enrollments (employee.id = user.id).
+        id: "perm_read_enrollment_self",
+        action: "read",
+        subject: "Enrollment",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
     ],
   },
 ]

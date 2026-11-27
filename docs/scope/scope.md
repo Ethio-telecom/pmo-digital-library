@@ -103,7 +103,7 @@ flowchart LR
 
 **Demo / proof:** Create a course with two modules and several lessons, publish it; confirm the draft was not learner-visible and the published course is. Non-privileged user cannot create/publish.
 
-#### S3 — Enrollment and learner home · planned
+#### S3 — Enrollment and learner home · done
 **Issue:** #4
 
 **Outcome:** An administrator can enroll an employee into a published course; the employee sees it on their learner home and can open it; duplicate active enrollment and capacity overflow are prevented.

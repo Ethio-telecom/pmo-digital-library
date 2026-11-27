@@ -22,6 +22,13 @@
       "when": 1795771724251,
       "tag": "0002_living_pride",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795777650531,
+      "tag": "0003_bumpy_talon",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm"
+import { relations, sql } from "drizzle-orm"
 import {
   boolean,
   index,
@@ -34,11 +34,12 @@ export const employee = pgTable(
   ]
 )
 
-export const employeeRelations = relations(employee, ({ one }) => ({
+export const employeeRelations = relations(employee, ({ one, many }) => ({
   user: one(user, {
     fields: [employee.id],
     references: [user.id],
   }),
+  enrollments: many(enrollment),
 }))
 
 export const courseStatus = pgEnum("course_status", [
@@ -136,6 +137,7 @@ export const lesson = pgTable(
 
 export const courseRelations = relations(course, ({ many }) => ({
   modules: many(courseModule),
+  enrollments: many(enrollment),
 }))
 
 export const courseModuleRelations = relations(
@@ -153,5 +155,56 @@ export const lessonRelations = relations(lesson, ({ one }) => ({
   module: one(courseModule, {
     fields: [lesson.moduleId],
     references: [courseModule.id],
+  }),
+}))
+
+export const enrollmentStatus = pgEnum("enrollment_status", [
+  "active",
+  "completed",
+])
+
+/**
+ * A learner's enrollment in a course. The partial unique index permits at most
+ * one *active* enrollment per (employee, course) (BR-003) while still allowing a
+ * later re-enrollment history. `status` moves active → completed only, and is
+ * owned solely by `EnrollmentsService`.
+ */
+export const enrollment = pgTable(
+  "enrollment",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employee.id, { onDelete: "restrict" }),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "restrict" }),
+    status: enrollmentStatus("status").default("active").notNull(),
+    enrolledAt: timestamp("enrolled_at").notNull(),
+    completedAt: timestamp("completed_at"),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("enrollment_active_uidx")
+      .on(table.employeeId, table.courseId)
+      .where(sql`${table.status} = 'active'`),
+    index("enrollment_employee_status_idx").on(table.employeeId, table.status),
+    index("enrollment_course_status_idx").on(table.courseId, table.status),
+  ]
+)
+
+export const enrollmentRelations = relations(enrollment, ({ one }) => ({
+  employee: one(employee, {
+    fields: [enrollment.employeeId],
+    references: [employee.id],
+  }),
+  course: one(course, {
+    fields: [enrollment.courseId],
+    references: [course.id],
   }),
 }))

@@ -15,6 +15,7 @@ import {
   courseModule,
   type DatabaseTransaction,
   db,
+  enrollment,
   lesson,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
@@ -166,7 +167,12 @@ export class CoursesService {
       apiError(HttpStatus.NOT_FOUND, "Course not found")
     }
 
-    return row
+    const [enrolled] = await db
+      .select({ value: count() })
+      .from(enrollment)
+      .where(eq(enrollment.courseId, id))
+
+    return { ...row, enrollmentCount: enrolled?.value ?? 0 }
   }
 
   async create(userId: string, input: CourseInput) {
@@ -415,6 +421,8 @@ export class CoursesService {
         Object.keys(input)
       )
 
+      await this.assertStructureEditable(tx, courseId)
+
       const [last] = await tx
         .select({ position: courseModule.position })
         .from(courseModule)
@@ -472,6 +480,10 @@ export class CoursesService {
         Object.keys(input)
       )
 
+      if (input.position !== current.position) {
+        await this.assertStructureEditable(tx, current.courseId)
+      }
+
       const [row] = await tx
         .update(courseModule)
         .set({ title: input.title })
@@ -522,6 +534,8 @@ export class CoursesService {
       const courseRow = await this.lockCourse(tx, current.courseId, conditions)
       await this.authz.assert(userId, "update", an("Course", courseRow))
 
+      await this.assertStructureEditable(tx, current.courseId)
+
       await tx.delete(courseModule).where(eq(courseModule.id, moduleId))
 
       const remaining = await tx
@@ -569,6 +583,8 @@ export class CoursesService {
         an("Course", courseRow),
         Object.keys(input)
       )
+
+      await this.assertStructureEditable(tx, parent.courseId)
 
       const [last] = await tx
         .select({ position: lesson.position })
@@ -635,6 +651,14 @@ export class CoursesService {
         Object.keys(input)
       )
 
+      if (
+        input.position !== current.position ||
+        input.isMandatory !== current.isMandatory ||
+        input.requireSequential !== current.requireSequential
+      ) {
+        await this.assertStructureEditable(tx, parent.courseId)
+      }
+
       const [row] = await tx
         .update(lesson)
         .set({
@@ -695,6 +719,8 @@ export class CoursesService {
       const courseRow = await this.lockCourse(tx, parent.courseId, conditions)
       await this.authz.assert(userId, "update", an("Course", courseRow))
 
+      await this.assertStructureEditable(tx, parent.courseId)
+
       await tx.delete(lesson).where(eq(lesson.id, lessonId))
 
       const remaining = await tx
@@ -737,6 +763,29 @@ export class CoursesService {
 
     if (!row) apiError(HttpStatus.NOT_FOUND, "Course not found")
     return row
+  }
+
+  /**
+   * BR-014: once a course has any enrollment its structure is frozen — modules
+   * cannot be added/removed/reordered and lessons cannot be added/removed nor
+   * have their mandatory/sequential flags changed. Lesson body text and module
+   * names stay editable; the course becomes archive-only. This never silently
+   * changes completion requirements for active learners (BR-017).
+   */
+  private async assertStructureEditable(
+    tx: DatabaseTransaction,
+    courseId: string
+  ) {
+    const [row] = await tx
+      .select({ value: count() })
+      .from(enrollment)
+      .where(eq(enrollment.courseId, courseId))
+    if ((row?.value ?? 0) > 0) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "This course has enrollments, so its structure is locked. Archive the course instead of changing its modules or lessons."
+      )
+    }
   }
 }
 

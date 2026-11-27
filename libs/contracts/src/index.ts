@@ -247,6 +247,18 @@ export const lessonUpdateInputSchema = lessonInputSchema.extend({
 })
 export type LessonUpdateInput = z.output<typeof lessonUpdateInputSchema>
 
+export const ENROLLMENT_STATUSES = ["active", "completed"] as const
+export const ENROLLMENT_STATUS_LABELS = {
+  active: "Active",
+  completed: "Completed",
+} as const satisfies Record<(typeof ENROLLMENT_STATUSES)[number], string>
+
+export const enrollmentInputSchema = z.object({
+  courseId: idSchema,
+  employeeId: idSchema,
+})
+export type EnrollmentInput = z.output<typeof enrollmentInputSchema>
+
 export const tagInputSchema = z.object({
   label: z.string().trim().min(1, "Label is required.").max(40),
   color: z
@@ -312,6 +324,7 @@ export const SUBJECTS = [
   "Tag",
   "Employee",
   "Course",
+  "Enrollment",
   "User",
   "Role",
   "Permission",
@@ -401,4 +414,18 @@ export const courseListQuerySchema = listQuerySchema({
   defaultSort: "createdAt",
 })
 export type CourseListQuery = z.output<typeof courseListQuerySchema>
+export const enrollmentListQuerySchema = listQuerySchema({
+  filterFields: [
+    "employeeNumber",
+    "employeeName",
+    "courseCode",
+    "courseTitle",
+    "status",
+    "createdAt",
+  ],
+  dateFields: ["createdAt"],
+  sortFields: ["employeeNumber", "courseCode", "status", "createdAt"],
+  defaultSort: "createdAt",
+})
+export type EnrollmentListQuery = z.output<typeof enrollmentListQuerySchema>
 export type Page<T> = { items: T[]; total: number }

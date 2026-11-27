@@ -3,6 +3,7 @@ import {
   BookOpenIcon,
   ClipboardListIcon,
   FolderIcon,
+  GraduationCapIcon,
   IdCardIcon,
   LayoutDashboardIcon,
   ListTodoIcon,
@@ -69,6 +70,20 @@ const data = {
       icon: <BookOpenIcon />,
       action: "read",
       subject: "Course",
+    },
+    {
+      title: "Enrollments",
+      url: "/enrollments",
+      icon: <GraduationCapIcon />,
+      action: "read",
+      subject: "Enrollment",
+    },
+    {
+      title: "My Learning",
+      url: "/learning",
+      icon: <GraduationCapIcon />,
+      action: "read",
+      subject: "Enrollment",
     },
     {
       title: "My Profile",

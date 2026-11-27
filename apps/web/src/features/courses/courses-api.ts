@@ -69,6 +69,7 @@ export type CourseModule = {
 
 export type CourseDetail = Course & {
   modules: Array<CourseModule & { lessons: Lesson[] }>
+  enrollmentCount?: number
 }
 
 export type CreateCourseInput = CourseInput

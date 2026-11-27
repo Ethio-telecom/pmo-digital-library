@@ -78,6 +78,7 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
   })
 
   const modules = course.modules
+  const hasEnrollments = (course.enrollmentCount ?? 0) > 0
 
   return (
     <div className="flex flex-col gap-4 px-4 lg:px-6">
@@ -93,12 +94,29 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
           </p>
         </div>
         <Can I="update" a="Course">
-          <Button size="sm" onClick={() => setModuleDialog({ open: true })}>
+          <Button
+            size="sm"
+            disabled={hasEnrollments}
+            title={
+              hasEnrollments
+                ? t("Locked: this course has enrollments.")
+                : undefined
+            }
+            onClick={() => setModuleDialog({ open: true })}
+          >
             <PlusIcon data-icon="inline-start" />
             {t("Add Module")}
           </Button>
         </Can>
       </div>
+
+      {hasEnrollments ? (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">
+          {t(
+            "This course has enrollments, so its curriculum is locked. Lesson text and module names stay editable; archive the course to retire it."
+          )}
+        </p>
+      ) : null}
 
       {modules.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
@@ -127,7 +145,11 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                       variant="ghost"
                       size="icon-sm"
                       aria-label={t("Move module up")}
-                      disabled={moduleIndex === 0 || reorderModule.isPending}
+                      disabled={
+                        moduleIndex === 0 ||
+                        reorderModule.isPending ||
+                        hasEnrollments
+                      }
                       onClick={() =>
                         reorderModule.mutate({
                           module: mod,
@@ -143,7 +165,8 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                       aria-label={t("Move module down")}
                       disabled={
                         moduleIndex === modules.length - 1 ||
-                        reorderModule.isPending
+                        reorderModule.isPending ||
+                        hasEnrollments
                       }
                       onClick={() =>
                         reorderModule.mutate({
@@ -168,6 +191,7 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                       variant="ghost"
                       size="icon-sm"
                       aria-label={t("Delete module")}
+                      disabled={hasEnrollments}
                       onClick={() =>
                         setDeleteTarget({
                           kind: "module",
@@ -223,7 +247,9 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                             size="icon-sm"
                             aria-label={t("Move lesson up")}
                             disabled={
-                              lessonIndex === 0 || reorderLesson.isPending
+                              lessonIndex === 0 ||
+                              reorderLesson.isPending ||
+                              hasEnrollments
                             }
                             onClick={() =>
                               reorderLesson.mutate({
@@ -240,7 +266,8 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                             aria-label={t("Move lesson down")}
                             disabled={
                               lessonIndex === mod.lessons.length - 1 ||
-                              reorderLesson.isPending
+                              reorderLesson.isPending ||
+                              hasEnrollments
                             }
                             onClick={() =>
                               reorderLesson.mutate({
@@ -269,6 +296,7 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                             variant="ghost"
                             size="icon-sm"
                             aria-label={t("Delete lesson")}
+                            disabled={hasEnrollments}
                             onClick={() =>
                               setDeleteTarget({
                                 kind: "lesson",
@@ -291,6 +319,7 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
                   variant="outline"
                   size="sm"
                   className="self-start"
+                  disabled={hasEnrollments}
                   onClick={() =>
                     setLessonDialog({ open: true, moduleId: mod.id })
                   }
@@ -315,6 +344,7 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
         <LessonForm
           moduleId={lessonDialog.moduleId}
           lesson={lessonDialog.lesson}
+          structureLocked={hasEnrollments}
           open={lessonDialog.open}
           onOpenChange={(open) => {
             if (!open) setLessonDialog(null)

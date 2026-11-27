@@ -56,11 +56,13 @@ function lessonValues(lesson?: Lesson) {
 export function LessonForm({
   moduleId,
   lesson,
+  structureLocked = false,
   open: openProp,
   onOpenChange,
 }: {
   moduleId: string
   lesson?: Lesson
+  structureLocked?: boolean
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
@@ -110,9 +112,13 @@ export function LessonForm({
         <DialogHeader className="shrink-0">
           <DialogTitle>{t(isEdit ? "Edit Lesson" : "Add Lesson")}</DialogTitle>
           <DialogDescription>
-            {t(
-              "Lessons hold text content. Mark which ones are required to complete the course."
-            )}
+            {structureLocked
+              ? t(
+                  "This course has enrollments. You can edit the lesson text, but mandatory and sequential settings are locked."
+                )
+              : t(
+                  "Lessons hold text content. Mark which ones are required to complete the course."
+                )}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -192,6 +198,7 @@ export function LessonForm({
                   <Checkbox
                     id={field.name}
                     checked={field.state.value}
+                    disabled={structureLocked}
                     onCheckedChange={(checked) => field.handleChange(!!checked)}
                   />
                   <div className="flex min-w-0 flex-col gap-0.5">
@@ -214,6 +221,7 @@ export function LessonForm({
                   <Checkbox
                     id={field.name}
                     checked={field.state.value}
+                    disabled={structureLocked}
                     onCheckedChange={(checked) => field.handleChange(!!checked)}
                   />
                   <div className="flex min-w-0 flex-col gap-0.5">
