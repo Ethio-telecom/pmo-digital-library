@@ -17,8 +17,16 @@ export {
   verification,
 } from "./schemas/auth-schema.js"
 export {
+  course,
+  courseModule,
+  courseModuleRelations,
+  courseRelations,
+  courseStatus,
+  deliveryType,
   employee,
   employeeRelations,
+  lesson,
+  lessonRelations,
 } from "./schemas/learning-schema.js"
 export { notification } from "./schemas/notification-schema.js"
 export { project } from "./schemas/project-schema.js"

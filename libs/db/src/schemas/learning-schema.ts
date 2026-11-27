@@ -1,5 +1,14 @@
 import { relations } from "drizzle-orm"
-import { pgTable, text, timestamp, uniqueIndex } from "drizzle-orm/pg-core"
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core"
 import { user } from "./auth-schema.js"
 
 /**
@@ -29,5 +38,120 @@ export const employeeRelations = relations(employee, ({ one }) => ({
   user: one(user, {
     fields: [employee.id],
     references: [user.id],
+  }),
+}))
+
+export const courseStatus = pgEnum("course_status", [
+  "draft",
+  "published",
+  "archived",
+])
+
+/** Classroom/blended arrive in a later increment; the MVP ships online only. */
+export const deliveryType = pgEnum("delivery_type", ["online"])
+
+/**
+ * An authorable online course. `code` is unique (BR-002); status moves through
+ * draft → published → archived and is owned solely by `CourseService`. Once any
+ * enrollment exists the course becomes archive-only (structural edits blocked).
+ */
+export const course = pgTable(
+  "course",
+  {
+    id: text("id").primaryKey(),
+    code: text("code").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    deliveryType: deliveryType("delivery_type").default("online").notNull(),
+    status: courseStatus("status").default("draft").notNull(),
+    capacity: integer("capacity"),
+    createdBy: text("created_by").references(() => user.id),
+    archivedAt: timestamp("archived_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_code_uidx").on(table.code),
+    index("course_status_idx").on(table.status, table.createdAt),
+  ]
+)
+
+/** An ordered grouping of lessons within a course. */
+export const courseModule = pgTable(
+  "course_module",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_module_course_position_uidx").on(
+      table.courseId,
+      table.position
+    ),
+  ]
+)
+
+/**
+ * A single text lesson in a module. `isMandatory` drives completion; when
+ * `requireSequential` is set all earlier lessons (by module+lesson position)
+ * must be complete before this one can be marked complete.
+ */
+export const lesson = pgTable(
+  "lesson",
+  {
+    id: text("id").primaryKey(),
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => courseModule.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    content: text("content").default("").notNull(),
+    isMandatory: boolean("is_mandatory").default(true).notNull(),
+    requireSequential: boolean("require_sequential").default(true).notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_module_position_uidx").on(
+      table.moduleId,
+      table.position
+    ),
+  ]
+)
+
+export const courseRelations = relations(course, ({ many }) => ({
+  modules: many(courseModule),
+}))
+
+export const courseModuleRelations = relations(
+  courseModule,
+  ({ one, many }) => ({
+    course: one(course, {
+      fields: [courseModule.courseId],
+      references: [course.id],
+    }),
+    lessons: many(lesson),
+  })
+)
+
+export const lessonRelations = relations(lesson, ({ one }) => ({
+  module: one(courseModule, {
+    fields: [lesson.moduleId],
+    references: [courseModule.id],
   }),
 }))

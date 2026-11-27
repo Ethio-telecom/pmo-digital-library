@@ -100,6 +100,13 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Employee",
         conditions: { id: USER_ID_PLACEHOLDER },
       },
+      {
+        // Published courses only: a draft course is never learner-visible.
+        id: "perm_read_course_published",
+        action: "read",
+        subject: "Course",
+        conditions: { status: "published" },
+      },
     ],
   },
 ]

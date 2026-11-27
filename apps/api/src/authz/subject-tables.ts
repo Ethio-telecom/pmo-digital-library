@@ -1,5 +1,6 @@
 import {
   auditLog,
+  course,
   employee,
   permission,
   project,
@@ -15,6 +16,7 @@ export const SUBJECT_TABLES = {
   Task: task,
   Tag: tag,
   Employee: employee,
+  Course: course,
   User: user,
   Role: role,
   Permission: permission,

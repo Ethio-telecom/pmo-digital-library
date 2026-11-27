@@ -88,7 +88,7 @@ flowchart LR
 
 **Demo / proof:** Sign in as admin → create an employee for a user; a duplicate employee number is rejected. Sign in as that user → see own profile. Attempt creation as a non-privileged user → denied at the HTTP boundary.
 
-#### S2 — Course authoring and publishing · planned
+#### S2 — Course authoring and publishing · done
 **Issue:** #3
 
 **Outcome:** An authorized author can create an online course with a unique code, add ordered modules and lessons with text content, mark lessons mandatory/optional with a sequential-completion rule, and publish it; unpublished courses are hidden from learners.

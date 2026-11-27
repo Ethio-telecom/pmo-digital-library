@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import {
+  BookOpenIcon,
   ClipboardListIcon,
   FolderIcon,
   IdCardIcon,
@@ -61,6 +62,13 @@ const data = {
       icon: <IdCardIcon />,
       action: "read",
       subject: "Employee",
+    },
+    {
+      title: "Courses",
+      url: "/courses",
+      icon: <BookOpenIcon />,
+      action: "read",
+      subject: "Course",
     },
     {
       title: "My Profile",

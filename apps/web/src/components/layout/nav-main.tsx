@@ -18,6 +18,7 @@ type NavMainItem = {
     | "/tasks"
     | "/tags"
     | "/employees"
+    | "/courses"
     | "/profile"
   icon?: React.ReactNode
   action?: Action

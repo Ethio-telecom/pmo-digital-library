@@ -20,6 +20,7 @@ const SUBJECT_LABELS: Record<PageSubject, string> = {
   Task: "tasks",
   Tag: "tags",
   Employee: "employees",
+  Course: "courses",
   User: "users",
   Role: "roles",
   Permission: "permissions",

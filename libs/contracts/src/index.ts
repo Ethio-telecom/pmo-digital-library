@@ -172,6 +172,81 @@ export const employeeInputSchema = z.object({
 })
 export type EmployeeInput = z.output<typeof employeeInputSchema>
 
+export const COURSE_STATUSES = ["draft", "published", "archived"] as const
+export const COURSE_STATUS_LABELS = {
+  draft: "Draft",
+  published: "Published",
+  archived: "Archived",
+} as const satisfies Record<(typeof COURSE_STATUSES)[number], string>
+export const DELIVERY_TYPES = ["online"] as const
+export const DELIVERY_TYPE_LABELS = {
+  online: "Online",
+} as const satisfies Record<(typeof DELIVERY_TYPES)[number], string>
+
+const courseCapacity = z
+  .union([z.number().int().min(1, "Capacity must be at least 1."), z.null()])
+  .default(null)
+
+export const courseInputSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "Course code is required.")
+    .max(40, "Course code must be at most 40 characters."),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  description: emptyToNull.pipe(z.string().max(2000).nullable()),
+  capacity: courseCapacity,
+})
+export type CourseInput = z.output<typeof courseInputSchema>
+
+export const courseUpdateInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  description: emptyToNull.pipe(z.string().max(2000).nullable()),
+  capacity: courseCapacity,
+})
+export type CourseUpdateInput = z.output<typeof courseUpdateInputSchema>
+
+export const courseModuleInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Module title is required.")
+    .max(120, "Module title must be at most 120 characters."),
+})
+export type CourseModuleInput = z.output<typeof courseModuleInputSchema>
+
+export const courseModuleUpdateInputSchema = courseModuleInputSchema.extend({
+  position: z.number().int().min(1),
+})
+export type CourseModuleUpdateInput = z.output<
+  typeof courseModuleUpdateInputSchema
+>
+
+export const lessonInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Lesson title is required.")
+    .max(120, "Lesson title must be at most 120 characters."),
+  content: z.string().max(20000).default(""),
+  isMandatory: z.boolean().default(true),
+  requireSequential: z.boolean().default(true),
+})
+export type LessonInput = z.output<typeof lessonInputSchema>
+
+export const lessonUpdateInputSchema = lessonInputSchema.extend({
+  position: z.number().int().min(1),
+})
+export type LessonUpdateInput = z.output<typeof lessonUpdateInputSchema>
+
 export const tagInputSchema = z.object({
   label: z.string().trim().min(1, "Label is required.").max(40),
   color: z
@@ -236,6 +311,7 @@ export const SUBJECTS = [
   "Task",
   "Tag",
   "Employee",
+  "Course",
   "User",
   "Role",
   "Permission",
@@ -318,4 +394,11 @@ export const employeeListQuerySchema = listQuerySchema({
   defaultSort: "createdAt",
 })
 export type EmployeeListQuery = z.output<typeof employeeListQuerySchema>
+export const courseListQuerySchema = listQuerySchema({
+  filterFields: ["code", "title", "status", "delivery", "createdAt"],
+  dateFields: ["createdAt"],
+  sortFields: ["code", "title", "status", "createdAt", "updatedAt"],
+  defaultSort: "createdAt",
+})
+export type CourseListQuery = z.output<typeof courseListQuerySchema>
 export type Page<T> = { items: T[]; total: number }

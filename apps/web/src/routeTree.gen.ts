@@ -14,6 +14,8 @@ import { Route as MainRouteRouteImport } from './routes/_main/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as MainAuditLogsIndexRouteImport } from './routes/_main/audit-logs/index'
+import { Route as MainCoursesIndexRouteImport } from './routes/_main/courses/index'
+import { Route as MainCoursesCourseIdRouteImport } from './routes/_main/courses/$courseId'
 import { Route as MainDashboardIndexRouteImport } from './routes/_main/dashboard/index'
 import { Route as MainEmployeesIndexRouteImport } from './routes/_main/employees/index'
 import { Route as MainNotificationsIndexRouteImport } from './routes/_main/notifications/index'
@@ -50,6 +52,16 @@ const SignupRoute = SignupRouteImport.update({
 const MainAuditLogsIndexRoute = MainAuditLogsIndexRouteImport.update({
   id: '/audit-logs/',
   path: '/audit-logs/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainCoursesIndexRoute = MainCoursesIndexRouteImport.update({
+  id: '/courses/',
+  path: '/courses/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainCoursesCourseIdRoute = MainCoursesCourseIdRouteImport.update({
+  id: '/courses/$courseId',
+  path: '/courses/$courseId',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const MainDashboardIndexRoute = MainDashboardIndexRouteImport.update({
@@ -124,9 +136,11 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
+  '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/projects/$projectId': typeof MainProjectsProjectIdRoute
   '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
+  '/courses/': typeof MainCoursesIndexRoute
   '/dashboard/': typeof MainDashboardIndexRoute
   '/employees/': typeof MainEmployeesIndexRoute
   '/notifications/': typeof MainNotificationsIndexRoute
@@ -142,9 +156,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/projects/$projectId': typeof MainProjectsProjectIdRoute
   '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
+  '/courses': typeof MainCoursesIndexRoute
   '/dashboard': typeof MainDashboardIndexRoute
   '/employees': typeof MainEmployeesIndexRoute
   '/notifications': typeof MainNotificationsIndexRoute
@@ -163,9 +179,11 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
   '/_main/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
+  '/_main/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/_main/projects/$projectId': typeof MainProjectsProjectIdRoute
   '/_main/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
+  '/_main/courses/': typeof MainCoursesIndexRoute
   '/_main/dashboard/': typeof MainDashboardIndexRoute
   '/_main/employees/': typeof MainEmployeesIndexRoute
   '/_main/notifications/': typeof MainNotificationsIndexRoute
@@ -184,9 +202,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/settings/roles'
+    | '/courses/$courseId'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/audit-logs/'
+    | '/courses/'
     | '/dashboard/'
     | '/employees/'
     | '/notifications/'
@@ -202,9 +222,11 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/signup'
+    | '/courses/$courseId'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/audit-logs'
+    | '/courses'
     | '/dashboard'
     | '/employees'
     | '/notifications'
@@ -222,9 +244,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/_main/settings/roles'
+    | '/_main/courses/$courseId'
     | '/_main/projects/$projectId'
     | '/_main/tasks/$taskId'
     | '/_main/audit-logs/'
+    | '/_main/courses/'
     | '/_main/dashboard/'
     | '/_main/employees/'
     | '/_main/notifications/'
@@ -279,6 +303,20 @@ declare module '@tanstack/react-router' {
       path: '/audit-logs'
       fullPath: '/audit-logs/'
       preLoaderRoute: typeof MainAuditLogsIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/courses/': {
+      id: '/_main/courses/'
+      path: '/courses'
+      fullPath: '/courses/'
+      preLoaderRoute: typeof MainCoursesIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/courses/$courseId': {
+      id: '/_main/courses/$courseId'
+      path: '/courses/$courseId'
+      fullPath: '/courses/$courseId'
+      preLoaderRoute: typeof MainCoursesCourseIdRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/_main/dashboard/': {
@@ -393,9 +431,11 @@ const MainSettingsRolesRouteRouteWithChildren =
 
 interface MainRouteRouteChildren {
   MainSettingsRolesRouteRoute: typeof MainSettingsRolesRouteRouteWithChildren
+  MainCoursesCourseIdRoute: typeof MainCoursesCourseIdRoute
   MainProjectsProjectIdRoute: typeof MainProjectsProjectIdRoute
   MainTasksTaskIdRoute: typeof MainTasksTaskIdRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
+  MainCoursesIndexRoute: typeof MainCoursesIndexRoute
   MainDashboardIndexRoute: typeof MainDashboardIndexRoute
   MainEmployeesIndexRoute: typeof MainEmployeesIndexRoute
   MainNotificationsIndexRoute: typeof MainNotificationsIndexRoute
@@ -408,9 +448,11 @@ interface MainRouteRouteChildren {
 
 const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainSettingsRolesRouteRoute: MainSettingsRolesRouteRouteWithChildren,
+  MainCoursesCourseIdRoute: MainCoursesCourseIdRoute,
   MainProjectsProjectIdRoute: MainProjectsProjectIdRoute,
   MainTasksTaskIdRoute: MainTasksTaskIdRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,
+  MainCoursesIndexRoute: MainCoursesIndexRoute,
   MainDashboardIndexRoute: MainDashboardIndexRoute,
   MainEmployeesIndexRoute: MainEmployeesIndexRoute,
   MainNotificationsIndexRoute: MainNotificationsIndexRoute,

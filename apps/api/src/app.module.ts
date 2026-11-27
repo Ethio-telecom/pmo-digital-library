@@ -11,6 +11,7 @@ import { AuthModule } from "@thallesp/nestjs-better-auth"
 import { AuditModule } from "./audit/audit.module.js"
 import { auth } from "./auth.js"
 import { AuthzModule } from "./authz/authz.module.js"
+import { CoursesModule } from "./courses/courses.module.js"
 import { DashboardModule } from "./dashboard/dashboard.module.js"
 import { EmployeesModule } from "./employees/employees.module.js"
 import { HealthController } from "./health.controller.js"
@@ -54,6 +55,7 @@ class DatabaseShutdown implements OnApplicationShutdown {
     NotificationsModule,
     DashboardModule,
     EmployeesModule,
+    CoursesModule,
     ProjectsModule,
     RolesModule,
     PermissionsModule,
