@@ -2,10 +2,12 @@ import { Link } from "@tanstack/react-router"
 import {
   ClipboardListIcon,
   FolderIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
   ListTodoIcon,
   ShieldKeyholeIcon,
   TagIcon,
+  UserRoundIcon,
   UsersIcon,
 } from "lucide-react"
 import type * as React from "react"
@@ -52,6 +54,20 @@ const data = {
       icon: <TagIcon />,
       action: "read",
       subject: "Tag",
+    },
+    {
+      title: "Employees",
+      url: "/employees",
+      icon: <IdCardIcon />,
+      action: "read",
+      subject: "Employee",
+    },
+    {
+      title: "My Profile",
+      url: "/profile",
+      icon: <UserRoundIcon />,
+      action: "read",
+      subject: "Employee",
     },
   ] satisfies React.ComponentProps<typeof NavMain>["items"],
   navSecondary: [

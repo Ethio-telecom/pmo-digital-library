@@ -162,6 +162,16 @@ export const taskInputSchema = z.object({
 })
 export type TaskInput = z.output<typeof taskInputSchema>
 
+export const employeeInputSchema = z.object({
+  employeeNumber: z
+    .string()
+    .trim()
+    .min(1, "Employee number is required.")
+    .max(40, "Employee number must be at most 40 characters."),
+  userId: idSchema,
+})
+export type EmployeeInput = z.output<typeof employeeInputSchema>
+
 export const tagInputSchema = z.object({
   label: z.string().trim().min(1, "Label is required.").max(40),
   color: z
@@ -225,6 +235,7 @@ export const SUBJECTS = [
   "Project",
   "Task",
   "Tag",
+  "Employee",
   "User",
   "Role",
   "Permission",
@@ -300,4 +311,11 @@ export const taskListQuerySchema = listQuerySchema({
   defaultSort: "createdAt",
 })
 export type TaskListQuery = z.output<typeof taskListQuerySchema>
+export const employeeListQuerySchema = listQuerySchema({
+  filterFields: ["employeeNumber", "name", "email", "createdAt"],
+  dateFields: ["createdAt"],
+  sortFields: ["employeeNumber", "name", "email", "createdAt"],
+  defaultSort: "createdAt",
+})
+export type EmployeeListQuery = z.output<typeof employeeListQuerySchema>
 export type Page<T> = { items: T[]; total: number }

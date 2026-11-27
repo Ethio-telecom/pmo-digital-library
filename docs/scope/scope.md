@@ -27,7 +27,7 @@ Repository-grounded, reused as-is (always included in the kit, not product requi
 
 ### 1. MVP — Online learning loop · in-progress
 
-**Issue:** _added by `/to-issues`_
+**Issue:** #1
 
 **Goal:** Deliver one complete, permission-enforced learning journey — course authoring and publishing, direct employee enrollment, self-paced lesson completion with progress tracking, and automatic issuance of a verifiable certificate on completion — so the central "learning delivery" value proposition is proven end to end.
 
@@ -73,8 +73,8 @@ flowchart LR
 
 ### Vertical slices
 
-#### S1 — Employee profile and learner access · planned
-**Issue:** _added by `/to-issues`_
+#### S1 — Employee profile and learner access · done
+**Issue:** #2
 
 **Outcome:** An administrator can create an Employee profile (unique employee number) linked to an existing user account, and that user can view their own employee profile, while unauthorized users are denied.
 
@@ -89,7 +89,7 @@ flowchart LR
 **Demo / proof:** Sign in as admin → create an employee for a user; a duplicate employee number is rejected. Sign in as that user → see own profile. Attempt creation as a non-privileged user → denied at the HTTP boundary.
 
 #### S2 — Course authoring and publishing · planned
-**Issue:** _added by `/to-issues`_
+**Issue:** #3
 
 **Outcome:** An authorized author can create an online course with a unique code, add ordered modules and lessons with text content, mark lessons mandatory/optional with a sequential-completion rule, and publish it; unpublished courses are hidden from learners.
 
@@ -104,7 +104,7 @@ flowchart LR
 **Demo / proof:** Create a course with two modules and several lessons, publish it; confirm the draft was not learner-visible and the published course is. Non-privileged user cannot create/publish.
 
 #### S3 — Enrollment and learner home · planned
-**Issue:** _added by `/to-issues`_
+**Issue:** #4
 
 **Outcome:** An administrator can enroll an employee into a published course; the employee sees it on their learner home and can open it; duplicate active enrollment and capacity overflow are prevented.
 
@@ -120,7 +120,7 @@ flowchart LR
 **Demo / proof:** Admin enrolls an employee; the employee signs in and sees the course on their home and opens its lesson list. Duplicate and over-capacity enrollment attempts are rejected; a non-enrolled learner is denied access.
 
 #### S4 — Online learning progress and completion · planned
-**Issue:** _added by `/to-issues`_
+**Issue:** #5
 
 **Outcome:** An enrolled employee can consume lessons, mark them complete under sequential/prerequisite enforcement, resume where they left off, see progress, and have the course marked completed when all mandatory lessons are complete.
 
@@ -137,7 +137,7 @@ flowchart LR
 **Demo / proof:** Complete lessons in order (an out-of-order attempt is blocked), watch progress rise, resume after reload, and confirm completing the mandatory lessons marks the course completed.
 
 #### S5 — Certificate issuance and verification · planned
-**Issue:** _added by `/to-issues`_
+**Issue:** #6
 
 **Outcome:** On eligible completion, the system issues a certificate with a unique number and verification code; anyone can verify a certificate by its code; ineligible learners receive none.
 
@@ -152,7 +152,7 @@ flowchart LR
 **Demo / proof:** Complete the final mandatory lesson → a certificate is auto-issued; verify its code to see valid details; an unknown code returns invalid; a not-yet-eligible learner has no certificate.
 
 #### S6 — Replace starter demo domains · planned
-**Issue:** _added by `/to-issues`_
+**Issue:** #7
 
 **Outcome:** The Project/Task/Tag demo domains are removed and navigation, search, dashboard, empty states, permission subjects, and seed reflect only the LMS product; the LMS journey is the verified browser scenario.
 

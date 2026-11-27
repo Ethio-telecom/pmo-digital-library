@@ -16,6 +16,10 @@ export {
   userRoleRelations,
   verification,
 } from "./schemas/auth-schema.js"
+export {
+  employee,
+  employeeRelations,
+} from "./schemas/learning-schema.js"
 export { notification } from "./schemas/notification-schema.js"
 export { project } from "./schemas/project-schema.js"
 export {

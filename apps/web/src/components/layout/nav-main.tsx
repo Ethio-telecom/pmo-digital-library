@@ -12,7 +12,13 @@ import { Can } from "@/features/authz"
 
 type NavMainItem = {
   title: string
-  url: "/dashboard" | "/projects" | "/tasks" | "/tags"
+  url:
+    | "/dashboard"
+    | "/projects"
+    | "/tasks"
+    | "/tags"
+    | "/employees"
+    | "/profile"
   icon?: React.ReactNode
   action?: Action
   subject?: PageSubject

@@ -83,6 +83,7 @@ try {
         "--test-concurrency=1",
         "test/permissions.integration.test.ts",
         "test/security.integration.test.ts",
+        "test/learning.integration.test.ts",
         "test/audit.integration.test.ts",
         "test/notifications.integration.test.ts",
       ],

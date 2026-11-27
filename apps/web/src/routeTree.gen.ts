@@ -15,7 +15,9 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as MainAuditLogsIndexRouteImport } from './routes/_main/audit-logs/index'
 import { Route as MainDashboardIndexRouteImport } from './routes/_main/dashboard/index'
+import { Route as MainEmployeesIndexRouteImport } from './routes/_main/employees/index'
 import { Route as MainNotificationsIndexRouteImport } from './routes/_main/notifications/index'
+import { Route as MainProfileIndexRouteImport } from './routes/_main/profile/index'
 import { Route as MainProjectsIndexRouteImport } from './routes/_main/projects/index'
 import { Route as MainProjectsProjectIdRouteImport } from './routes/_main/projects/$projectId'
 import { Route as MainSettingsRolesRouteRouteImport } from './routes/_main/settings/roles/route'
@@ -55,9 +57,19 @@ const MainDashboardIndexRoute = MainDashboardIndexRouteImport.update({
   path: '/dashboard/',
   getParentRoute: () => MainRouteRoute,
 } as any)
+const MainEmployeesIndexRoute = MainEmployeesIndexRouteImport.update({
+  id: '/employees/',
+  path: '/employees/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
 const MainNotificationsIndexRoute = MainNotificationsIndexRouteImport.update({
   id: '/notifications/',
   path: '/notifications/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainProfileIndexRoute = MainProfileIndexRouteImport.update({
+  id: '/profile/',
+  path: '/profile/',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const MainProjectsIndexRoute = MainProjectsIndexRouteImport.update({
@@ -116,7 +128,9 @@ export interface FileRoutesByFullPath {
   '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
   '/dashboard/': typeof MainDashboardIndexRoute
+  '/employees/': typeof MainEmployeesIndexRoute
   '/notifications/': typeof MainNotificationsIndexRoute
+  '/profile/': typeof MainProfileIndexRoute
   '/projects/': typeof MainProjectsIndexRoute
   '/tags/': typeof MainTagsIndexRoute
   '/tasks/': typeof MainTasksIndexRoute
@@ -132,7 +146,9 @@ export interface FileRoutesByTo {
   '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
   '/dashboard': typeof MainDashboardIndexRoute
+  '/employees': typeof MainEmployeesIndexRoute
   '/notifications': typeof MainNotificationsIndexRoute
+  '/profile': typeof MainProfileIndexRoute
   '/projects': typeof MainProjectsIndexRoute
   '/tags': typeof MainTagsIndexRoute
   '/tasks': typeof MainTasksIndexRoute
@@ -151,7 +167,9 @@ export interface FileRoutesById {
   '/_main/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
   '/_main/dashboard/': typeof MainDashboardIndexRoute
+  '/_main/employees/': typeof MainEmployeesIndexRoute
   '/_main/notifications/': typeof MainNotificationsIndexRoute
+  '/_main/profile/': typeof MainProfileIndexRoute
   '/_main/projects/': typeof MainProjectsIndexRoute
   '/_main/tags/': typeof MainTagsIndexRoute
   '/_main/tasks/': typeof MainTasksIndexRoute
@@ -170,7 +188,9 @@ export interface FileRouteTypes {
     | '/tasks/$taskId'
     | '/audit-logs/'
     | '/dashboard/'
+    | '/employees/'
     | '/notifications/'
+    | '/profile/'
     | '/projects/'
     | '/tags/'
     | '/tasks/'
@@ -186,7 +206,9 @@ export interface FileRouteTypes {
     | '/tasks/$taskId'
     | '/audit-logs'
     | '/dashboard'
+    | '/employees'
     | '/notifications'
+    | '/profile'
     | '/projects'
     | '/tags'
     | '/tasks'
@@ -204,7 +226,9 @@ export interface FileRouteTypes {
     | '/_main/tasks/$taskId'
     | '/_main/audit-logs/'
     | '/_main/dashboard/'
+    | '/_main/employees/'
     | '/_main/notifications/'
+    | '/_main/profile/'
     | '/_main/projects/'
     | '/_main/tags/'
     | '/_main/tasks/'
@@ -264,11 +288,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainDashboardIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
+    '/_main/employees/': {
+      id: '/_main/employees/'
+      path: '/employees'
+      fullPath: '/employees/'
+      preLoaderRoute: typeof MainEmployeesIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
     '/_main/notifications/': {
       id: '/_main/notifications/'
       path: '/notifications'
       fullPath: '/notifications/'
       preLoaderRoute: typeof MainNotificationsIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/profile/': {
+      id: '/_main/profile/'
+      path: '/profile'
+      fullPath: '/profile/'
+      preLoaderRoute: typeof MainProfileIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/_main/projects/': {
@@ -359,7 +397,9 @@ interface MainRouteRouteChildren {
   MainTasksTaskIdRoute: typeof MainTasksTaskIdRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
   MainDashboardIndexRoute: typeof MainDashboardIndexRoute
+  MainEmployeesIndexRoute: typeof MainEmployeesIndexRoute
   MainNotificationsIndexRoute: typeof MainNotificationsIndexRoute
+  MainProfileIndexRoute: typeof MainProfileIndexRoute
   MainProjectsIndexRoute: typeof MainProjectsIndexRoute
   MainTagsIndexRoute: typeof MainTagsIndexRoute
   MainTasksIndexRoute: typeof MainTasksIndexRoute
@@ -372,7 +412,9 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainTasksTaskIdRoute: MainTasksTaskIdRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,
   MainDashboardIndexRoute: MainDashboardIndexRoute,
+  MainEmployeesIndexRoute: MainEmployeesIndexRoute,
   MainNotificationsIndexRoute: MainNotificationsIndexRoute,
+  MainProfileIndexRoute: MainProfileIndexRoute,
   MainProjectsIndexRoute: MainProjectsIndexRoute,
   MainTagsIndexRoute: MainTagsIndexRoute,
   MainTasksIndexRoute: MainTasksIndexRoute,

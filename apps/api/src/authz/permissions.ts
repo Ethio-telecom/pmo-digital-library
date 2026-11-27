@@ -24,6 +24,7 @@ export type AppAbilityRule = RawRuleOf<AppAbility>
 
 export const ROLE_ADMIN = "admin"
 export const ROLE_USER = "user"
+export const ROLE_LEARNER = "learner"
 export const USER_ID_PLACEHOLDER = "${user.id}"
 
 const CRUD_ACTIONS = ["create", "read", "update", "delete"] as const
@@ -86,6 +87,20 @@ export const SEEDED_ROLES: SeedRole[] = [
         !["Role", "User"].includes(p.subject) ||
         (p.subject === "User" && p.action === "read")
     ),
+  },
+  {
+    id: "role_learner",
+    key: ROLE_LEARNER,
+    name: "Learner",
+    description: "Can view their own employee profile and training records.",
+    permissions: [
+      {
+        id: "perm_read_employee_self",
+        action: "read",
+        subject: "Employee",
+        conditions: { id: USER_ID_PLACEHOLDER },
+      },
+    ],
   },
 ]
 

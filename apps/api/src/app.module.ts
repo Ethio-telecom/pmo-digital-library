@@ -12,6 +12,7 @@ import { AuditModule } from "./audit/audit.module.js"
 import { auth } from "./auth.js"
 import { AuthzModule } from "./authz/authz.module.js"
 import { DashboardModule } from "./dashboard/dashboard.module.js"
+import { EmployeesModule } from "./employees/employees.module.js"
 import { HealthController } from "./health.controller.js"
 import { ApiExceptionFilter } from "./http/api-exception.filter.js"
 import { RateLimitModule } from "./http/rate-limit.module.js"
@@ -52,6 +53,7 @@ class DatabaseShutdown implements OnApplicationShutdown {
     AuthzModule,
     NotificationsModule,
     DashboardModule,
+    EmployeesModule,
     ProjectsModule,
     RolesModule,
     PermissionsModule,
