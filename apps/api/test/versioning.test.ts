@@ -8,10 +8,7 @@ import { configureOpenApi } from "../src/http/openapi.js"
 import { startApp } from "./start-app.js"
 
 test("API routes use the v1 URI prefix", async () => {
-  const { app, base } = await startApp(
-    AppModule,
-    configureOpenApi
-  )
+  const { app, base } = await startApp(AppModule, configureOpenApi)
 
   try {
     const users = await fetch(`${base}/api/v1/users`)

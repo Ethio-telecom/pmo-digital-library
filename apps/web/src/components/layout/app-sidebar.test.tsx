@@ -115,9 +115,7 @@ describe("sidebar abilities", () => {
     expect(screen.getByRole("link", { name: "Tasks" })).toBeTruthy()
     expect(screen.getByRole("link", { name: "Tags" })).toBeTruthy()
     expect(screen.getByRole("link", { name: "Users" })).toBeTruthy()
-    expect(
-      screen.getByRole("link", { name: "Roles" })
-    ).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Roles" })).toBeTruthy()
     expect(screen.getByText("Settings")).toBeTruthy()
     expect(screen.getByRole("link", { name: "Audit Logs" })).toBeTruthy()
   })
@@ -130,9 +128,7 @@ describe("sidebar abilities", () => {
     expect(screen.queryByRole("link", { name: "Projects" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Tags" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull()
-    expect(
-      screen.queryByRole("link", { name: "Roles" })
-    ).toBeNull()
+    expect(screen.queryByRole("link", { name: "Roles" })).toBeNull()
     expect(screen.queryByText("Settings")).toBeNull()
     expect(screen.queryByRole("link", { name: "Audit Logs" })).toBeNull()
   })
@@ -149,9 +145,7 @@ describe("sidebar abilities", () => {
     expect(screen.getByRole("link", { name: "Tasks" })).toBeTruthy()
     expect(screen.queryByRole("link", { name: "Tags" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull()
-    expect(
-      screen.queryByRole("link", { name: "Roles" })
-    ).toBeNull()
+    expect(screen.queryByRole("link", { name: "Roles" })).toBeNull()
     expect(screen.queryByText("Settings")).toBeNull()
   })
 })
