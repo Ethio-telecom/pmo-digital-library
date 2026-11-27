@@ -136,7 +136,7 @@ flowchart LR
 
 **Demo / proof:** Complete lessons in order (an out-of-order attempt is blocked), watch progress rise, resume after reload, and confirm completing the mandatory lessons marks the course completed.
 
-#### S5 — Certificate issuance and verification · planned
+#### S5 — Certificate issuance and verification · done
 **Issue:** #6
 
 **Outcome:** On eligible completion, the system issues a certificate with a unique number and verification code; anyone can verify a certificate by its code; ineligible learners receive none.

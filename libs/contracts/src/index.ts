@@ -259,6 +259,12 @@ export const enrollmentInputSchema = z.object({
 })
 export type EnrollmentInput = z.output<typeof enrollmentInputSchema>
 
+export const CERTIFICATE_STATUSES = ["issued", "revoked"] as const
+export const CERTIFICATE_STATUS_LABELS = {
+  issued: "Issued",
+  revoked: "Revoked",
+} as const satisfies Record<(typeof CERTIFICATE_STATUSES)[number], string>
+
 export const tagInputSchema = z.object({
   label: z.string().trim().min(1, "Label is required.").max(40),
   color: z
@@ -325,6 +331,7 @@ export const SUBJECTS = [
   "Employee",
   "Course",
   "Enrollment",
+  "Certificate",
   "User",
   "Role",
   "Permission",
@@ -428,4 +435,17 @@ export const enrollmentListQuerySchema = listQuerySchema({
   defaultSort: "createdAt",
 })
 export type EnrollmentListQuery = z.output<typeof enrollmentListQuerySchema>
+export const certificateListQuerySchema = listQuerySchema({
+  filterFields: [
+    "certificateNumber",
+    "employeeName",
+    "courseTitle",
+    "status",
+    "issuedAt",
+  ],
+  dateFields: ["issuedAt"],
+  sortFields: ["certificateNumber", "issuedAt"],
+  defaultSort: "issuedAt",
+})
+export type CertificateListQuery = z.output<typeof certificateListQuerySchema>
 export type Page<T> = { items: T[]; total: number }

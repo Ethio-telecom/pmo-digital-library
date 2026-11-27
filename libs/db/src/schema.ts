@@ -17,6 +17,9 @@ export {
   verification,
 } from "./schemas/auth-schema.js"
 export {
+  certificate,
+  certificateRelations,
+  certificateStatus,
   course,
   courseCompletionRecord,
   courseCompletionRecordRelations,

@@ -1,5 +1,6 @@
 import {
   auditLog,
+  certificate,
   course,
   employee,
   enrollment,
@@ -19,6 +20,7 @@ export const SUBJECT_TABLES = {
   Employee: employee,
   Course: course,
   Enrollment: enrollment,
+  Certificate: certificate,
   User: user,
   Role: role,
   Permission: permission,

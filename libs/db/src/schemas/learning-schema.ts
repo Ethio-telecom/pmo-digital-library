@@ -40,6 +40,7 @@ export const employeeRelations = relations(employee, ({ one, many }) => ({
     references: [user.id],
   }),
   enrollments: many(enrollment),
+  certificates: many(certificate),
 }))
 
 export const courseStatus = pgEnum("course_status", [
@@ -209,6 +210,7 @@ export const enrollmentRelations = relations(enrollment, ({ one, many }) => ({
   }),
   progress: many(lessonProgress),
   completion: one(courseCompletionRecord),
+  certificate: one(certificate),
 }))
 
 /**
@@ -279,3 +281,67 @@ export const courseCompletionRecordRelations = relations(
     }),
   })
 )
+
+export const certificateStatus = pgEnum("certificate_status", [
+  "issued",
+  "revoked",
+])
+
+/**
+ * A credential issued automatically when an enrollment meets its completion
+ * requirements (CRT-001/CRT-003/CRT-004). At most one per enrollment (UNIQUE),
+ * written in the same transaction that completes the enrollment so a repeat
+ * completion never issues a second certificate. `certificateNumber` is a
+ * human-readable identifier; `verificationCode` is an opaque, high-entropy key
+ * used for public lookup (CRT-006). Issuance is retained as history and cannot
+ * be altered by ordinary users (CRT-007/BR-016): there is no delete/update path
+ * for ordinary roles. Revocation, PDF export, and templates are deferred.
+ */
+export const certificate = pgTable(
+  "certificate",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employee.id),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id),
+    certificateNumber: text("certificate_number").notNull(),
+    verificationCode: text("verification_code").notNull(),
+    status: certificateStatus("status").default("issued").notNull(),
+    issuedAt: timestamp("issued_at").notNull(),
+    revokedAt: timestamp("revoked_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("certificate_enrollment_uidx").on(table.enrollmentId),
+    uniqueIndex("certificate_number_uidx").on(table.certificateNumber),
+    uniqueIndex("certificate_verification_code_uidx").on(
+      table.verificationCode
+    ),
+    index("certificate_employee_idx").on(table.employeeId),
+  ]
+)
+
+export const certificateRelations = relations(certificate, ({ one }) => ({
+  enrollment: one(enrollment, {
+    fields: [certificate.enrollmentId],
+    references: [enrollment.id],
+  }),
+  employee: one(employee, {
+    fields: [certificate.employeeId],
+    references: [employee.id],
+  }),
+  course: one(course, {
+    fields: [certificate.courseId],
+    references: [course.id],
+  }),
+}))

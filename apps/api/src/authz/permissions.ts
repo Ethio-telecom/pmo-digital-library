@@ -121,6 +121,13 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Enrollment",
         conditions: { employeeId: USER_ID_PLACEHOLDER },
       },
+      {
+        // The learner can read only their own issued certificates.
+        id: "perm_read_certificate_self",
+        action: "read",
+        subject: "Certificate",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
     ],
   },
 ]

@@ -5,6 +5,7 @@ import {
   type EnrollmentListQuery,
 } from "@et/contracts"
 import {
+  certificate,
   course,
   courseCompletionRecord,
   courseModule,
@@ -29,6 +30,7 @@ import {
   type SQL,
   sql,
 } from "drizzle-orm"
+import { insertCertificate } from "../certificates/certificate-issuance.js"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import {
   dateFilter,
@@ -434,6 +436,16 @@ export class EnrollmentsService {
       columns: { lessonId: true, completedAt: true },
       where: eq(lessonProgress.enrollmentId, enrollmentRow.id),
     })
+    const certificateRow = await db.query.certificate.findFirst({
+      columns: {
+        id: true,
+        certificateNumber: true,
+        verificationCode: true,
+        status: true,
+        issuedAt: true,
+      },
+      where: eq(certificate.enrollmentId, enrollmentRow.id),
+    })
     const completedIds = new Set(progressRows.map((p) => p.lessonId))
     const completedAtByLesson = new Map(
       progressRows.map((p) => [p.lessonId, p.completedAt] as const)
@@ -466,6 +478,15 @@ export class EnrollmentsService {
         enrolledAt: enrollmentRow.enrolledAt,
         completedAt: enrollmentRow.completedAt,
       },
+      certificate: certificateRow
+        ? {
+            id: certificateRow.id,
+            certificateNumber: certificateRow.certificateNumber,
+            verificationCode: certificateRow.verificationCode,
+            status: certificateRow.status,
+            issuedAt: certificateRow.issuedAt,
+          }
+        : null,
       lessons: lessons.map(decorate),
       progress: summarizeProgress(lessons, enrollmentRow.status, completedIds),
     }
@@ -611,6 +632,30 @@ export class EnrollmentsService {
           .update(enrollment)
           .set({ status: "completed", completedAt })
           .where(eq(enrollment.id, enrollmentRow.id))
+
+        // Issue the certificate in the same transaction (CRT-001). UNIQUE on
+        // enrollmentId + the active→completed guard keep this to exactly once.
+        const issued = await insertCertificate(tx, {
+          enrollmentId: enrollmentRow.id,
+          employeeId: enrollmentRow.employeeId,
+          courseId,
+          issuedAt: completedAt,
+        })
+        await this.audit?.record(
+          {
+            actorId,
+            actorType: "USER",
+            action: "CERTIFICATE_ISSUED",
+            resourceType: "certificate",
+            resourceId: issued.id,
+            newValues: {
+              enrollmentId: enrollmentRow.id,
+              certificateNumber: issued.certificateNumber,
+            },
+          },
+          tx
+        )
+
         await this.audit?.record(
           {
             actorId,

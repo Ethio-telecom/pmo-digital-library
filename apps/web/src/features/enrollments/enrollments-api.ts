@@ -70,6 +70,14 @@ export type LearnerModule = {
   lessons: LearnerLesson[]
 }
 
+export type LearnerCertificate = {
+  id: string
+  certificateNumber: string
+  verificationCode: string
+  status: string
+  issuedAt: string
+}
+
 export type LearnerCourse = {
   id: string
   code: string
@@ -81,6 +89,7 @@ export type LearnerCourse = {
     enrolledAt: string
     completedAt: string | null
   }
+  certificate: LearnerCertificate | null
   modules: LearnerModule[]
   progress: Progress
 }

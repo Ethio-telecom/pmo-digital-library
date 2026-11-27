@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import {
+  AwardIcon,
   CheckCircle2Icon,
   ChevronRightIcon,
   CircleIcon,
@@ -14,7 +15,7 @@ import {
 import { useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   completeLesson,
   learnerCourseQueryOptions,
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils"
 import { ProgressBar } from "./learning-home"
 
 /** The learner course player: module/lesson navigation, content and completion. */
-export function LearningCourse({ courseId }: { courseId: string }) {
+export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const { data: course } = useSuspenseQuery(learnerCourseQueryOptions(courseId))
@@ -81,13 +82,26 @@ export function LearningCourse({ courseId }: { courseId: string }) {
       <CoursePlayerHeader course={course} />
 
       {course.enrollment.status === "completed" ? (
-        <div className="flex items-start gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
           <CheckCircle2Icon className="mt-0.5 size-4 shrink-0" />
-          <span>
+          <span className="min-w-0">
             {t(
               "You have completed this course. All mandatory lessons are done."
             )}
           </span>
+          {course.certificate ? (
+            <Link
+              to="/certificates"
+              className={buttonVariants({
+                variant: "outline",
+                size: "sm",
+                className: "ml-auto",
+              })}
+            >
+              <AwardIcon data-icon="inline-start" />
+              {t("View Certificate")}
+            </Link>
+          ) : null}
         </div>
       ) : null}
 

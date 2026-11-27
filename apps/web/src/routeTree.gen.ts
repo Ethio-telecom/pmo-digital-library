@@ -13,7 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as MainRouteRouteImport } from './routes/_main/route'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as CertificatesVerifyRouteImport } from './routes/certificates/verify'
 import { Route as MainAuditLogsIndexRouteImport } from './routes/_main/audit-logs/index'
+import { Route as MainCertificatesIndexRouteImport } from './routes/_main/certificates/index'
 import { Route as MainCoursesIndexRouteImport } from './routes/_main/courses/index'
 import { Route as MainCoursesCourseIdRouteImport } from './routes/_main/courses/$courseId'
 import { Route as MainDashboardIndexRouteImport } from './routes/_main/dashboard/index'
@@ -52,9 +54,19 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CertificatesVerifyRoute = CertificatesVerifyRouteImport.update({
+  id: '/certificates/verify',
+  path: '/certificates/verify',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MainAuditLogsIndexRoute = MainAuditLogsIndexRouteImport.update({
   id: '/audit-logs/',
   path: '/audit-logs/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainCertificatesIndexRoute = MainCertificatesIndexRouteImport.update({
+  id: '/certificates/',
+  path: '/certificates/',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const MainCoursesIndexRoute = MainCoursesIndexRouteImport.update({
@@ -153,12 +165,14 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/certificates/verify': typeof CertificatesVerifyRoute
   '/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
   '/projects/$projectId': typeof MainProjectsProjectIdRoute
   '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
+  '/certificates/': typeof MainCertificatesIndexRoute
   '/courses/': typeof MainCoursesIndexRoute
   '/dashboard/': typeof MainDashboardIndexRoute
   '/employees/': typeof MainEmployeesIndexRoute
@@ -177,11 +191,13 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/certificates/verify': typeof CertificatesVerifyRoute
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
   '/projects/$projectId': typeof MainProjectsProjectIdRoute
   '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
+  '/certificates': typeof MainCertificatesIndexRoute
   '/courses': typeof MainCoursesIndexRoute
   '/dashboard': typeof MainDashboardIndexRoute
   '/employees': typeof MainEmployeesIndexRoute
@@ -202,12 +218,14 @@ export interface FileRoutesById {
   '/_main': typeof MainRouteRouteWithChildren
   '/login': typeof LoginRoute
   '/signup': typeof SignupRoute
+  '/certificates/verify': typeof CertificatesVerifyRoute
   '/_main/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/_main/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/_main/learning/$courseId': typeof MainLearningCourseIdRoute
   '/_main/projects/$projectId': typeof MainProjectsProjectIdRoute
   '/_main/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
+  '/_main/certificates/': typeof MainCertificatesIndexRoute
   '/_main/courses/': typeof MainCoursesIndexRoute
   '/_main/dashboard/': typeof MainDashboardIndexRoute
   '/_main/employees/': typeof MainEmployeesIndexRoute
@@ -228,12 +246,14 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/signup'
+    | '/certificates/verify'
     | '/settings/roles'
     | '/courses/$courseId'
     | '/learning/$courseId'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/audit-logs/'
+    | '/certificates/'
     | '/courses/'
     | '/dashboard/'
     | '/employees/'
@@ -252,11 +272,13 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/signup'
+    | '/certificates/verify'
     | '/courses/$courseId'
     | '/learning/$courseId'
     | '/projects/$projectId'
     | '/tasks/$taskId'
     | '/audit-logs'
+    | '/certificates'
     | '/courses'
     | '/dashboard'
     | '/employees'
@@ -276,12 +298,14 @@ export interface FileRouteTypes {
     | '/_main'
     | '/login'
     | '/signup'
+    | '/certificates/verify'
     | '/_main/settings/roles'
     | '/_main/courses/$courseId'
     | '/_main/learning/$courseId'
     | '/_main/projects/$projectId'
     | '/_main/tasks/$taskId'
     | '/_main/audit-logs/'
+    | '/_main/certificates/'
     | '/_main/courses/'
     | '/_main/dashboard/'
     | '/_main/employees/'
@@ -302,6 +326,7 @@ export interface RootRouteChildren {
   MainRouteRoute: typeof MainRouteRouteWithChildren
   LoginRoute: typeof LoginRoute
   SignupRoute: typeof SignupRoute
+  CertificatesVerifyRoute: typeof CertificatesVerifyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -334,11 +359,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/certificates/verify': {
+      id: '/certificates/verify'
+      path: '/certificates/verify'
+      fullPath: '/certificates/verify'
+      preLoaderRoute: typeof CertificatesVerifyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_main/audit-logs/': {
       id: '/_main/audit-logs/'
       path: '/audit-logs'
       fullPath: '/audit-logs/'
       preLoaderRoute: typeof MainAuditLogsIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/certificates/': {
+      id: '/_main/certificates/'
+      path: '/certificates'
+      fullPath: '/certificates/'
+      preLoaderRoute: typeof MainCertificatesIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/_main/courses/': {
@@ -493,6 +532,7 @@ interface MainRouteRouteChildren {
   MainProjectsProjectIdRoute: typeof MainProjectsProjectIdRoute
   MainTasksTaskIdRoute: typeof MainTasksTaskIdRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
+  MainCertificatesIndexRoute: typeof MainCertificatesIndexRoute
   MainCoursesIndexRoute: typeof MainCoursesIndexRoute
   MainDashboardIndexRoute: typeof MainDashboardIndexRoute
   MainEmployeesIndexRoute: typeof MainEmployeesIndexRoute
@@ -513,6 +553,7 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainProjectsProjectIdRoute: MainProjectsProjectIdRoute,
   MainTasksTaskIdRoute: MainTasksTaskIdRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,
+  MainCertificatesIndexRoute: MainCertificatesIndexRoute,
   MainCoursesIndexRoute: MainCoursesIndexRoute,
   MainDashboardIndexRoute: MainDashboardIndexRoute,
   MainEmployeesIndexRoute: MainEmployeesIndexRoute,
@@ -535,6 +576,7 @@ const rootRouteChildren: RootRouteChildren = {
   MainRouteRoute: MainRouteRouteWithChildren,
   LoginRoute: LoginRoute,
   SignupRoute: SignupRoute,
+  CertificatesVerifyRoute: CertificatesVerifyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

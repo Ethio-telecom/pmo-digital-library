@@ -22,13 +22,14 @@ const SUBJECT_LABELS: Record<PageSubject, string> = {
   Employee: "employees",
   Course: "courses",
   Enrollment: "enrollments",
+  Certificate: "certificates",
   User: "users",
   Role: "roles",
   Permission: "permissions",
   AuditLog: "audit logs",
 }
 
-export function ForbiddenView({ subject }: { subject: PageSubject }) {
+export function ForbiddenView({ subject }: Readonly<{ subject: PageSubject }>) {
   return (
     <div className="flex flex-1 flex-col px-4 py-6 lg:px-6">
       <Empty className="border border-dashed py-10">
@@ -61,11 +62,11 @@ export function CanView({
   I = "read",
   a,
   children,
-}: {
+}: Readonly<{
   I?: Action
   a: PageSubject
   children: ReactNode
-}) {
+}>) {
   return (
     <Can I={I} a={a} passThrough>
       {({ isAllowed }) =>
