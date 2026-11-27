@@ -1,0 +1,3 @@
+interface:
+  display_name: "Performance Review"
+  short_description: "Review a diff for measurable slowdowns"

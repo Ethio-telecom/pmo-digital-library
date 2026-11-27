@@ -1,0 +1,5 @@
+interface:
+  display_name: "Design"
+  short_description: "Align on the technical design"
+policy:
+  allow_implicit_invocation: false

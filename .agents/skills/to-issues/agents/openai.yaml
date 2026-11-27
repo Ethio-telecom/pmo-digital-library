@@ -1,0 +1,5 @@
+interface:
+  display_name: "To Issues"
+  short_description: "Publish the increment as GitHub issues"
+policy:
+  allow_implicit_invocation: false

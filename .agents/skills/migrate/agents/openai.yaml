@@ -1,0 +1,5 @@
+interface:
+  display_name: "Migrate"
+  short_description: "Plan moving a legacy project onto the kit"
+policy:
+  allow_implicit_invocation: false

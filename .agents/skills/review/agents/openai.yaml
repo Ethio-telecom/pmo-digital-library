@@ -1,0 +1,5 @@
+interface:
+  display_name: "Review"
+  short_description: "Run all review lenses and fix findings"
+policy:
+  allow_implicit_invocation: false

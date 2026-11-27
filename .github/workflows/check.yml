@@ -1,0 +1,62 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: learning-management-system_test
+          POSTGRES_PASSWORD: learning-management-system_test
+          POSTGRES_DB: learning-management-system_test
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://learning-management-system_test:learning-management-system_test@localhost:5432/learning-management-system_test
+      TEST_DATABASE_URL: postgres://learning-management-system_test:learning-management-system_test@localhost:5432/learning-management-system_test
+      BETTER_AUTH_SECRET: integration-test-secret-at-least-32-characters
+      BETTER_AUTH_URL: http://localhost:4000
+      WEB_ORIGIN: http://localhost:3000
+      API_URL: http://localhost:4000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:setup
+      # Builds once; the integration and e2e scripts reuse turbo's cached build.
+      - run: pnpm build
+      - run: pnpm test:integration
+      - run: pnpm --filter @et/web exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+
+  # Optional features are marked across the source tree, so any change can
+  # break a generated project. This job runs beside the main checks.
+  generated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm test:generated
