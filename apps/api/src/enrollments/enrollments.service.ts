@@ -478,7 +478,7 @@ export class EnrollmentsService {
    * completion record and moves the enrollment to `completed` — all in one
    * transaction so completion is deterministic and idempotent.
    */
-  async completeLesson(lessonId: string, conditions: SQL) {
+  async completeLesson(actorId: string, lessonId: string, conditions: SQL) {
     const lessonRow = await db.query.lesson.findFirst({
       where: eq(lesson.id, lessonId),
       with: { module: { columns: { courseId: true } } },
@@ -499,6 +499,12 @@ export class EnrollmentsService {
       if (!enrollmentRow) {
         apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
       }
+      await this.authz.assert(
+        actorId,
+        "update",
+        an("Enrollment", enrollmentRow),
+        ["status", "completedAt"]
+      )
       if (enrollmentRow.status === "completed") {
         apiError(HttpStatus.BAD_REQUEST, "This course is already completed.")
       }
@@ -577,7 +583,7 @@ export class EnrollmentsService {
 
       await this.audit?.record(
         {
-          actorId: enrollmentRow.employeeId,
+          actorId,
           actorType: "USER",
           action: "LESSON_COMPLETED",
           resourceType: "enrollment",
@@ -607,7 +613,7 @@ export class EnrollmentsService {
           .where(eq(enrollment.id, enrollmentRow.id))
         await this.audit?.record(
           {
-            actorId: enrollmentRow.employeeId,
+            actorId,
             actorType: "USER",
             action: "ENROLLMENT_COMPLETED",
             resourceType: "enrollment",
