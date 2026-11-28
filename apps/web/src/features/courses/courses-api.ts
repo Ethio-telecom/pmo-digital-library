@@ -57,6 +57,7 @@ export type Lesson = {
   createdAt: string
   updatedAt: string
   resources?: CourseResource[]
+  video?: LessonVideo | null
 }
 
 export type CourseResource = {
@@ -68,6 +69,22 @@ export type CourseResource = {
   sizeBytes: number
   downloadAllowed: boolean
   createdAt: string
+}
+
+export type LessonVideoRendition = {
+  id: string
+  label: string
+  heightPx: number
+}
+
+export type LessonVideo = {
+  id: string
+  mimeType: string
+  sizeBytes: number
+  durationSeconds: number | null
+  completionThresholdPercent: number
+  captionCount: number
+  renditions: LessonVideoRendition[]
 }
 
 export type CourseModule = {
@@ -251,5 +268,106 @@ export async function deleteResource(
   return api<{ ok: true }>(
     `/api/v1/resources/${encodeURIComponent(resourceId)}`,
     { method: "DELETE" }
+  )
+}
+
+/** Presigns, PUTs bytes, and returns the object key for a lesson video. */
+export async function uploadVideoFile(
+  lessonId: string,
+  file: File,
+  contentType: string
+): Promise<string> {
+  const presign = await api<MediaUploadUrl>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/media/upload-url`,
+    json("POST", {
+      purpose: "video",
+      filename: file.name,
+      contentType,
+      sizeBytes: file.size,
+    })
+  )
+  const put = await fetch(presign.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": contentType },
+    body: file,
+  })
+  if (!put.ok) throw new Error("Upload failed")
+  return presign.objectKey
+}
+
+export async function attachVideo(
+  lessonId: string,
+  input: { objectKey: string; durationSeconds?: number }
+): Promise<LessonVideo> {
+  return api<LessonVideo>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/video`,
+    json("POST", input)
+  )
+}
+
+export async function removeVideo(lessonId: string): Promise<{ ok: true }> {
+  return api<{ ok: true }>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/video`,
+    { method: "DELETE" }
+  )
+}
+
+/** Presigns, PUTs a WebVTT caption file, and attaches it to the lesson video. */
+export async function uploadCaptionFile(
+  lessonId: string,
+  input: { language: string; label: string; file: File }
+): Promise<void> {
+  const presign = await api<MediaUploadUrl>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/video/captions/upload-url`,
+    json("POST", {
+      language: input.language,
+      label: input.label,
+      filename: input.file.name,
+      sizeBytes: input.file.size,
+    })
+  )
+  const put = await fetch(presign.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": "text/vtt" },
+    body: input.file,
+  })
+  if (!put.ok) throw new Error("Upload failed")
+  await api(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/video/captions`,
+    json("POST", {
+      objectKey: presign.objectKey,
+      language: input.language,
+      label: input.label,
+    })
+  )
+}
+
+/** Presigns, PUTs an alternate rendition video, and attaches it. */
+export async function uploadRenditionFile(
+  lessonId: string,
+  input: { label: string; heightPx: number; file: File }
+): Promise<void> {
+  const presign = await api<MediaUploadUrl>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/video/renditions/upload-url`,
+    json("POST", {
+      label: input.label,
+      heightPx: input.heightPx,
+      filename: input.file.name,
+      sizeBytes: input.file.size,
+    })
+  )
+  const put = await fetch(presign.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": "video/mp4" },
+    body: input.file,
+  })
+  if (!put.ok) throw new Error("Upload failed")
+  await api(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/video/renditions`,
+    json("POST", {
+      objectKey: presign.objectKey,
+      label: input.label,
+      heightPx: input.heightPx,
+    })
   )
 }

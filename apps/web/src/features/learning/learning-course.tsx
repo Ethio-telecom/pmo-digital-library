@@ -25,6 +25,14 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   completeLesson,
   getResourceUrl,
   learnerCourseQueryOptions,
@@ -326,6 +334,9 @@ function LessonBody({
           </Badge>
         ) : null}
       </div>
+
+      {lesson.locked ? null : <LessonVideoPlayer lessonId={lesson.id} />}
+
       <div className="text-sm leading-6 whitespace-pre-wrap text-foreground/90 wrap-anywhere">
         {lesson.content || t("No content for this lesson.")}
       </div>
@@ -373,6 +384,85 @@ function formatBytes(bytes: number) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/**
+ * The lesson's video (if any): an inline player streaming from a signed,
+ * range-capable URL, with subtitle tracks and a resolution selector when the
+ * source provides them (no transcoding; only instructor-uploaded tracks appear).
+ * A view-only video exposes no download affordance (BR-021).
+ */
+function LessonVideoPlayer({ lessonId }: Readonly<{ lessonId: string }>) {
+  const { t } = useI18n()
+  const { data } = useQuery(lessonMediaQueryOptions(lessonId))
+  const video = data?.video ?? null
+  const [renditionLabel, setRenditionLabel] = useState<string>("")
+
+  if (!video) return null
+
+  const activeRendition = video.renditions.find(
+    (rendition) => rendition.label === renditionLabel
+  )
+  const source = activeRendition?.url ?? video.streamUrl
+
+  return (
+    <div className="flex flex-col gap-2">
+      {/* biome-ignore lint/a11y/useMediaCaption: captions are optional; tracks render below when provided */}
+      <video
+        key={source}
+        controls
+        controlsList="nodownload noplaybackrate"
+        disablePictureInPicture
+        preload="metadata"
+        className="aspect-video w-full rounded-md bg-black"
+      >
+        <source src={source} type={video.mimeType} />
+        {video.captions.map((caption) => (
+          <track
+            key={caption.language}
+            kind="subtitles"
+            src={caption.url}
+            srcLang={caption.language}
+            label={caption.label}
+            default={caption.language === video.captions[0]?.language}
+          />
+        ))}
+        {t("Your browser does not support video playback.")}
+      </video>
+      {video.renditions.length > 1 ? (
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span>{t("Resolution")}</span>
+          <Select
+            value={renditionLabel || "__source__"}
+            onValueChange={(value) =>
+              setRenditionLabel(value === "__source__" ? "" : (value ?? ""))
+            }
+            items={[
+              { value: "__source__", label: t("Source") },
+              ...video.renditions.map((rendition) => ({
+                value: rendition.label,
+                label: `${rendition.label} (${rendition.heightPx}p)`,
+              })),
+            ]}
+          >
+            <SelectTrigger className="h-7 w-40">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="__source__">{t("Source")}</SelectItem>
+                {video.renditions.map((rendition) => (
+                  <SelectItem key={rendition.label} value={rendition.label}>
+                    {rendition.label} ({rendition.heightPx}p)
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 /**

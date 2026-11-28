@@ -147,8 +147,29 @@ export type LearnerResource = {
   url: string
 }
 
+export type LearnerVideoCaption = {
+  language: string
+  label: string
+  url: string
+}
+
+export type LearnerVideoRendition = {
+  label: string
+  heightPx: number
+  url: string
+}
+
+export type LearnerVideo = {
+  streamUrl: string
+  mimeType: string
+  durationSeconds: number | null
+  completionThresholdPercent: number
+  captions: LearnerVideoCaption[]
+  renditions: LearnerVideoRendition[]
+}
+
 export type LessonMedia = {
-  video: null
+  video: LearnerVideo | null
   resources: LearnerResource[]
 }
 

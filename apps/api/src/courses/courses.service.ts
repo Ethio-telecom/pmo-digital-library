@@ -18,6 +18,9 @@ import {
   db,
   enrollment,
   lesson,
+  lessonVideo,
+  lessonVideoCaption,
+  lessonVideoRendition,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import {
@@ -203,6 +206,75 @@ export class CoursesService {
       resourcesByLesson.set(resource.lessonId, list)
     }
 
+    // Attach the single lesson video (with caption/rendition summary) per lesson.
+    const videoRows =
+      lessonIds.length > 0
+        ? await db
+            .select()
+            .from(lessonVideo)
+            .where(inArray(lessonVideo.lessonId, lessonIds))
+        : []
+    const captionsByVideo = new Map<string, number>()
+    const renditionsByVideo = new Map<
+      string,
+      Array<{ id: string; label: string; heightPx: number }>
+    >()
+    const videoIds = videoRows.map((row) => row.id)
+    if (videoIds.length > 0) {
+      const captionRows = await db
+        .select({ videoId: lessonVideoCaption.videoId })
+        .from(lessonVideoCaption)
+        .where(inArray(lessonVideoCaption.videoId, videoIds))
+      for (const caption of captionRows) {
+        captionsByVideo.set(
+          caption.videoId,
+          (captionsByVideo.get(caption.videoId) ?? 0) + 1
+        )
+      }
+      const renditionRows = await db
+        .select({
+          id: lessonVideoRendition.id,
+          videoId: lessonVideoRendition.videoId,
+          label: lessonVideoRendition.label,
+          heightPx: lessonVideoRendition.heightPx,
+        })
+        .from(lessonVideoRendition)
+        .where(inArray(lessonVideoRendition.videoId, videoIds))
+        .orderBy(asc(lessonVideoRendition.heightPx))
+      for (const rendition of renditionRows) {
+        const list = renditionsByVideo.get(rendition.videoId) ?? []
+        list.push({
+          id: rendition.id,
+          label: rendition.label,
+          heightPx: rendition.heightPx,
+        })
+        renditionsByVideo.set(rendition.videoId, list)
+      }
+    }
+    const videoByLesson = new Map<
+      string,
+      {
+        id: string
+        mimeType: string
+        sizeBytes: number
+        durationSeconds: number | null
+        completionThresholdPercent: number
+        captionCount: number
+        renditions: Array<{ id: string; label: string; heightPx: number }>
+      }
+    >()
+    for (const row of videoRows) {
+      videoByLesson.set(row.lessonId, {
+        id: row.id,
+        mimeType: row.mimeType,
+        sizeBytes: row.sizeBytes,
+        durationSeconds: row.durationSeconds,
+        completionThresholdPercent: row.completionThresholdPercent,
+        captionCount: captionsByVideo.get(row.id) ?? 0,
+        renditions: renditionsByVideo.get(row.id) ?? [],
+      })
+    }
+
     return {
       ...row,
       modules: row.modules.map((module) => ({
@@ -210,6 +282,7 @@ export class CoursesService {
         lessons: module.lessons.map((lessonRow) => ({
           ...lessonRow,
           resources: resourcesByLesson.get(lessonRow.id) ?? [],
+          video: videoByLesson.get(lessonRow.id) ?? null,
         })),
       })),
       enrollmentCount: enrolled?.value ?? 0,

@@ -221,7 +221,7 @@ export const MEDIA_ALLOWED_MIME: Record<MediaKind, readonly string[]> = {
   image: ["image/png", "image/jpeg", "image/webp"],
 }
 
-/** Max bytes for a document/audio/image upload (video has a larger limit later). */
+/** Max bytes for a document/audio/image upload. */
 export const MEDIA_MAX_BYTES = 100 * 1024 * 1024
 
 /** The media kind for an allowlisted content type, or null when unsupported. */
@@ -233,16 +233,115 @@ export function mediaKindForMime(contentType: string): MediaKind | null {
   return null
 }
 
-export const MEDIA_UPLOAD_PURPOSES = ["resource"] as const
+/** Allowlisted MIME types for an attached lesson video (progressive sources). */
+export const VIDEO_ALLOWED_MIME = [
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+] as const
 
-export const mediaUploadUrlInputSchema = z.object({
-  purpose: z.enum(MEDIA_UPLOAD_PURPOSES),
-  kind: z.enum(MEDIA_KINDS),
+/** Max bytes for a lesson video upload (larger than other materials). */
+export const VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024
+
+/** Allowlisted MIME type for subtitle/caption track uploads. */
+export const CAPTION_ALLOWED_MIME = ["text/vtt"] as const
+export const CAPTION_MAX_BYTES = 2 * 1024 * 1024
+
+export const VIDEO_COMPLETION_THRESHOLD_DEFAULT = 90
+export const VIDEO_COMPLETION_THRESHOLD_MIN = 1
+export const VIDEO_COMPLETION_THRESHOLD_MAX = 100
+
+/** True when the content type is an allowlisted video source. */
+export function isAllowedVideoMime(contentType: string): boolean {
+  return VIDEO_ALLOWED_MIME.includes(
+    contentType.trim().toLowerCase() as (typeof VIDEO_ALLOWED_MIME)[number]
+  )
+}
+
+export const MEDIA_UPLOAD_PURPOSES = ["resource", "video"] as const
+
+/**
+ * Upload-URL request. `resource` uploads must name a material `kind`; `video`
+ * uploads supply the video MIME `contentType` and carry no `kind`.
+ */
+export const mediaUploadUrlInputSchema = z
+  .object({
+    purpose: z.enum(MEDIA_UPLOAD_PURPOSES),
+    kind: z.enum(MEDIA_KINDS).optional(),
+    filename: z.string().trim().min(1).max(255),
+    contentType: z.string().trim().min(1).max(255),
+    sizeBytes: z.number().int().positive(),
+  })
+  .refine((value) => value.purpose !== "resource" || value.kind !== undefined, {
+    message: "A material kind is required.",
+    path: ["kind"],
+  })
+export type MediaUploadUrlInput = z.output<typeof mediaUploadUrlInputSchema>
+
+export const videoCreateInputSchema = z.object({
+  objectKey: z.string().trim().min(1).max(512),
+  durationSeconds: z
+    .number()
+    .int()
+    .positive()
+    .max(24 * 60 * 60)
+    .optional(),
+  completionThresholdPercent: z
+    .number()
+    .int()
+    .min(VIDEO_COMPLETION_THRESHOLD_MIN)
+    .max(VIDEO_COMPLETION_THRESHOLD_MAX)
+    .default(VIDEO_COMPLETION_THRESHOLD_DEFAULT),
+})
+export type VideoCreateInput = z.output<typeof videoCreateInputSchema>
+
+export const captionUploadUrlInputSchema = z.object({
+  language: z
+    .string()
+    .trim()
+    .min(2, "Language is required.")
+    .max(20)
+    .regex(
+      /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/,
+      "Use a language tag like 'en'."
+    ),
+  label: z.string().trim().min(1, "Label is required.").max(80),
   filename: z.string().trim().min(1).max(255),
-  contentType: z.string().trim().min(1).max(255),
   sizeBytes: z.number().int().positive(),
 })
-export type MediaUploadUrlInput = z.output<typeof mediaUploadUrlInputSchema>
+export type CaptionUploadUrlInput = z.output<typeof captionUploadUrlInputSchema>
+
+export const captionCreateInputSchema = z.object({
+  objectKey: z.string().trim().min(1).max(512),
+  language: z
+    .string()
+    .trim()
+    .min(2)
+    .max(20)
+    .regex(
+      /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/,
+      "Use a language tag like 'en'."
+    ),
+  label: z.string().trim().min(1, "Label is required.").max(80),
+})
+export type CaptionCreateInput = z.output<typeof captionCreateInputSchema>
+
+export const renditionUploadUrlInputSchema = z.object({
+  label: z.string().trim().min(1, "Label is required.").max(40),
+  heightPx: z.number().int().positive().max(10000),
+  filename: z.string().trim().min(1).max(255),
+  sizeBytes: z.number().int().positive(),
+})
+export type RenditionUploadUrlInput = z.output<
+  typeof renditionUploadUrlInputSchema
+>
+
+export const renditionCreateInputSchema = z.object({
+  objectKey: z.string().trim().min(1).max(512),
+  label: z.string().trim().min(1, "Label is required.").max(40),
+  heightPx: z.number().int().positive().max(10000),
+})
+export type RenditionCreateInput = z.output<typeof renditionCreateInputSchema>
 
 export const resourceCreateInputSchema = z.object({
   objectKey: z.string().trim().min(1).max(512),
