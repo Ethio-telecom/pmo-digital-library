@@ -12,40 +12,40 @@ describe("role permissions", () => {
   it("groups adjacent permissions under one subject", () => {
     expect(
       groupPermissionsBySubject([
-        { subject: "Project", id: "1" },
-        { subject: "Project", id: "2" },
-        { subject: "Task", id: "3" },
+        { subject: "Course", id: "1" },
+        { subject: "Course", id: "2" },
+        { subject: "Employee", id: "3" },
       ])
     ).toEqual([
       {
-        subject: "Project",
+        subject: "Course",
         permissions: [
-          { subject: "Project", id: "1" },
-          { subject: "Project", id: "2" },
+          { subject: "Course", id: "1" },
+          { subject: "Course", id: "2" },
         ],
       },
-      { subject: "Task", permissions: [{ subject: "Task", id: "3" }] },
+      { subject: "Employee", permissions: [{ subject: "Employee", id: "3" }] },
     ])
   })
 
   it("sorts picker groups by subject and action", () => {
     expect(
       groupPermissionsForPicker([
-        { subject: "Task", action: "update", id: "3" },
-        { subject: "Project", action: "read", id: "2" },
-        { subject: "Project", action: "create", id: "1" },
+        { subject: "Employee", action: "update", id: "3" },
+        { subject: "Course", action: "read", id: "2" },
+        { subject: "Course", action: "create", id: "1" },
       ])
     ).toEqual([
       {
-        subject: "Project",
+        subject: "Course",
         permissions: [
-          { subject: "Project", action: "create", id: "1" },
-          { subject: "Project", action: "read", id: "2" },
+          { subject: "Course", action: "create", id: "1" },
+          { subject: "Course", action: "read", id: "2" },
         ],
       },
       {
-        subject: "Task",
-        permissions: [{ subject: "Task", action: "update", id: "3" }],
+        subject: "Employee",
+        permissions: [{ subject: "Employee", action: "update", id: "3" }],
       },
     ])
   })
@@ -54,14 +54,14 @@ describe("role permissions", () => {
     const permissions = [
       {
         id: "1",
-        subject: "Project",
+        subject: "Course",
         action: "read",
         inverted: false,
         fields: [] as string[],
       },
       {
         id: "2",
-        subject: "Task",
+        subject: "Employee",
         action: "update",
         inverted: true,
         fields: ["title"],
@@ -69,7 +69,7 @@ describe("role permissions", () => {
       },
     ]
 
-    expect(filterPermissionsBySearch(permissions, "project")).toEqual([
+    expect(filterPermissionsBySearch(permissions, "course")).toEqual([
       permissions[0],
     ])
     expect(filterPermissionsBySearch(permissions, "deny")).toEqual([
@@ -88,7 +88,7 @@ describe("role permissions", () => {
   })
 
   it("generates readable stable keys", () => {
-    expect(slugifyRoleKey(" Project Manager ")).toBe("project-manager")
+    expect(slugifyRoleKey(" Course Manager ")).toBe("course-manager")
     expect(slugifyRoleKey("A".repeat(60))).toHaveLength(40)
   })
   it("only labels unconditional, unrestricted grants as full access", () => {

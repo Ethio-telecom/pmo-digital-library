@@ -43,6 +43,13 @@
       "when": 1795784761121,
       "tag": "0005_moaning_morph",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795858468868,
+      "tag": "0006_mature_rattler",
+      "breakpoints": true
     }
   ]
 }

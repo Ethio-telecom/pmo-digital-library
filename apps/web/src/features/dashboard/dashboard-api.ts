@@ -5,9 +5,9 @@ import type { DashboardStats } from "./dashboard-stats"
 
 export type DashboardSummary = {
   stats: DashboardStats
-  daily: Array<{ date: string; projects: number; tasks: number }>
-  priorities: Array<{ priority: "low" | "medium" | "high"; count: number }>
-  assignees: Array<{ assignee: string; onSchedule: number; overdue: number }>
+  daily: Array<{ date: string; enrollments: number; certificates: number }>
+  enrollmentStatus: Array<{ status: "active" | "completed"; count: number }>
+  topCourses: Array<{ title: string; enrollments: number }>
 }
 
 export const dashboardQueryOptions = queryOptions({

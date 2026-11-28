@@ -432,7 +432,7 @@ export function RolesForm({
                             }
                           }}
                           aria-invalid={isInvalid}
-                          placeholder="Project manager"
+                          placeholder="Course coordinator"
                           autoComplete="off"
                         />
                         <FieldDescription>
@@ -464,7 +464,7 @@ export function RolesForm({
                             field.handleChange(e.target.value)
                           }}
                           aria-invalid={isInvalid}
-                          placeholder="project-manager"
+                          placeholder="course-coordinator"
                           autoComplete="off"
                           spellCheck={false}
                           disabled={keyLocked}
@@ -501,7 +501,7 @@ export function RolesForm({
                             onBlur={field.handleBlur}
                             onChange={(e) => field.handleChange(e.target.value)}
                             aria-invalid={isInvalid}
-                            placeholder="Can manage assigned projects and their tasks."
+                            placeholder="Can manage assigned courses and their lessons."
                             rows={4}
                             className="min-h-24 resize-none"
                           />

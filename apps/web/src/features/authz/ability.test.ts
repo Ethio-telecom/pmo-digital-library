@@ -11,39 +11,42 @@ describe("app ability", () => {
   it("lets admins manage every subject", () => {
     const ability = createAppAbility([{ action: "manage", subject: "all" }])
 
-    expect(ability.can("create", "Task")).toBe(true)
-    expect(ability.can("delete", "Project")).toBe(true)
+    expect(ability.can("create", "Course")).toBe(true)
+    expect(ability.can("delete", "Enrollment")).toBe(true)
     expect(
-      ability.can("create", subject("Task", { assigneeId: "someone-else" }))
+      ability.can("create", subject("Course", { authorId: "someone-else" }))
     ).toBe(true)
   })
 
-  it("lets users create only tasks assigned to them", () => {
+  it("lets users create only enrollments tied to them", () => {
     const userId = "user-1"
     const ability = createAppAbility([
       {
         action: "create",
-        subject: "Task",
-        conditions: { assigneeId: userId },
+        subject: "Enrollment",
+        conditions: { employeeId: userId },
       },
-      { action: "read", subject: "Project" },
-      { action: "read", subject: "Task" },
+      { action: "read", subject: "Course" },
+      { action: "read", subject: "Enrollment" },
     ])
 
-    expect(ability.can("create", "Task")).toBe(true)
-    expect(ability.can("create", subject("Task", { assigneeId: userId }))).toBe(
-      true
-    )
+    expect(ability.can("create", "Enrollment")).toBe(true)
     expect(
-      ability.can("create", subject("Task", { assigneeId: "someone-else" }))
+      ability.can("create", subject("Enrollment", { employeeId: userId }))
+    ).toBe(true)
+    expect(
+      ability.can(
+        "create",
+        subject("Enrollment", { employeeId: "someone-else" })
+      )
     ).toBe(false)
-    expect(ability.can("read", "Project")).toBe(true)
-    expect(ability.can("read", "Task")).toBe(true)
-    expect(ability.can("read", "Tag")).toBe(false)
+    expect(ability.can("read", "Course")).toBe(true)
+    expect(ability.can("read", "Enrollment")).toBe(true)
+    expect(ability.can("read", "Certificate")).toBe(false)
     expect(ability.can("read", "User")).toBe(false)
     expect(ability.can("read", "Role")).toBe(false)
-    expect(ability.can("create", "Project")).toBe(false)
-    expect(ability.can("update", "Task")).toBe(false)
+    expect(ability.can("create", "Course")).toBe(false)
+    expect(ability.can("update", "Enrollment")).toBe(false)
   })
 })
 
@@ -57,31 +60,31 @@ describe("page ability", () => {
 
   it("gates sidebar pages on read access", () => {
     const ability = createAppAbility([
-      { action: "read", subject: "Task" },
-      { action: "create", subject: "Task" },
+      { action: "read", subject: "Course" },
+      { action: "create", subject: "Course" },
     ])
 
-    expect(canAccessPage(ability, { action: "read", subject: "Task" })).toBe(
+    expect(canAccessPage(ability, { action: "read", subject: "Course" })).toBe(
       true
     )
-    expect(canAccessPage(ability, { action: "read", subject: "Project" })).toBe(
-      false
-    )
+    expect(
+      canAccessPage(ability, { action: "read", subject: "Employee" })
+    ).toBe(false)
     expect(canAccessPage(ability, { action: "read", subject: "User" })).toBe(
       false
     )
     expect(
-      canReadSubject([{ action: "read", subject: "Project" }], "Project")
+      canReadSubject([{ action: "read", subject: "Course" }], "Course")
     ).toBe(true)
     expect(
-      canReadSubject([{ action: "read", subject: "Project" }], "Tag")
+      canReadSubject([{ action: "read", subject: "Course" }], "Certificate")
     ).toBe(false)
   })
 
   it("lets manage-all rules open every sidebar page", () => {
     const ability = createAppAbility([{ action: "manage", subject: "all" }])
 
-    expect(canAccessPage(ability, { action: "read", subject: "Project" })).toBe(
+    expect(canAccessPage(ability, { action: "read", subject: "Course" })).toBe(
       true
     )
     expect(canAccessPage(ability, { action: "read", subject: "User" })).toBe(
@@ -93,12 +96,12 @@ describe("page ability", () => {
   })
 
   it("redirects away from pages the user cannot read", () => {
-    expect(() => requirePageAbility([], "read", "Project")).toThrow()
+    expect(() => requirePageAbility([], "read", "Course")).toThrow()
     expect(() =>
       requirePageAbility(
-        [{ action: "read", subject: "Project" }],
+        [{ action: "read", subject: "Course" }],
         "read",
-        "Project"
+        "Course"
       )
     ).not.toThrow()
   })

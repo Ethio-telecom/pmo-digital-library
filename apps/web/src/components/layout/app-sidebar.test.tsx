@@ -37,9 +37,17 @@ vi.mock("@tanstack/react-router", () => ({
 
 const navMain = [
   { title: "Dashboard", url: "/dashboard" as const },
-  { title: "Projects", url: "/projects" as const, subject: "Project" as const },
-  { title: "Tasks", url: "/tasks" as const, subject: "Task" as const },
-  { title: "Tags", url: "/tags" as const, subject: "Tag" as const },
+  { title: "Courses", url: "/courses" as const, subject: "Course" as const },
+  {
+    title: "Employees",
+    url: "/employees" as const,
+    subject: "Employee" as const,
+  },
+  {
+    title: "Enrollments",
+    url: "/enrollments" as const,
+    subject: "Enrollment" as const,
+  },
 ]
 
 const navSecondary = [
@@ -102,18 +110,18 @@ describe("sidebar abilities", () => {
 
   it("shows every sidebar item the user can read", () => {
     renderNav([
-      { action: "read", subject: "Project" },
-      { action: "read", subject: "Task" },
-      { action: "read", subject: "Tag" },
+      { action: "read", subject: "Course" },
+      { action: "read", subject: "Employee" },
+      { action: "read", subject: "Enrollment" },
       { action: "read", subject: "User" },
       { action: "read", subject: "Role" },
       { action: "read", subject: "AuditLog" },
     ])
 
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Tasks" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Tags" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Courses" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Employees" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Enrollments" })).toBeTruthy()
     expect(screen.getByRole("link", { name: "Users" })).toBeTruthy()
     expect(screen.getByRole("link", { name: "Roles" })).toBeTruthy()
     expect(screen.getByText("Settings")).toBeTruthy()
@@ -121,29 +129,28 @@ describe("sidebar abilities", () => {
   })
 
   it("hides sidebar items and the settings group the user cannot read", () => {
-    renderNav([{ action: "read", subject: "Task" }])
+    renderNav([{ action: "read", subject: "Course" }])
 
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Tasks" })).toBeTruthy()
-    expect(screen.queryByRole("link", { name: "Projects" })).toBeNull()
-    expect(screen.queryByRole("link", { name: "Tags" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Courses" })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: "Employees" })).toBeNull()
+    expect(screen.queryByRole("link", { name: "Enrollments" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Roles" })).toBeNull()
     expect(screen.queryByText("Settings")).toBeNull()
     expect(screen.queryByRole("link", { name: "Audit Logs" })).toBeNull()
   })
 
-  it("shows only projects and tasks for the user role", () => {
+  it("shows only courses and employees for a limited role", () => {
     renderNav([
-      { action: "read", subject: "Project" },
-      { action: "read", subject: "Task" },
-      { action: "create", subject: "Task" },
+      { action: "read", subject: "Course" },
+      { action: "read", subject: "Employee" },
     ])
 
     expect(screen.getByRole("link", { name: "Dashboard" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Projects" })).toBeTruthy()
-    expect(screen.getByRole("link", { name: "Tasks" })).toBeTruthy()
-    expect(screen.queryByRole("link", { name: "Tags" })).toBeNull()
+    expect(screen.getByRole("link", { name: "Courses" })).toBeTruthy()
+    expect(screen.getByRole("link", { name: "Employees" })).toBeTruthy()
+    expect(screen.queryByRole("link", { name: "Enrollments" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Users" })).toBeNull()
     expect(screen.queryByRole("link", { name: "Roles" })).toBeNull()
     expect(screen.queryByText("Settings")).toBeNull()

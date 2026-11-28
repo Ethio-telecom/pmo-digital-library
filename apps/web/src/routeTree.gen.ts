@@ -25,12 +25,7 @@ import { Route as MainLearningIndexRouteImport } from './routes/_main/learning/i
 import { Route as MainLearningCourseIdRouteImport } from './routes/_main/learning/$courseId'
 import { Route as MainNotificationsIndexRouteImport } from './routes/_main/notifications/index'
 import { Route as MainProfileIndexRouteImport } from './routes/_main/profile/index'
-import { Route as MainProjectsIndexRouteImport } from './routes/_main/projects/index'
-import { Route as MainProjectsProjectIdRouteImport } from './routes/_main/projects/$projectId'
 import { Route as MainSettingsRolesRouteRouteImport } from './routes/_main/settings/roles/route'
-import { Route as MainTagsIndexRouteImport } from './routes/_main/tags/index'
-import { Route as MainTasksIndexRouteImport } from './routes/_main/tasks/index'
-import { Route as MainTasksTaskIdRouteImport } from './routes/_main/tasks/$taskId'
 import { Route as MainSettingsRolesIndexRouteImport } from './routes/_main/settings/roles/index'
 import { Route as MainSettingsRolesPermissionsRouteImport } from './routes/_main/settings/roles/permissions'
 import { Route as MainSettingsUsersIndexRouteImport } from './routes/_main/settings/users/index'
@@ -114,34 +109,9 @@ const MainProfileIndexRoute = MainProfileIndexRouteImport.update({
   path: '/profile/',
   getParentRoute: () => MainRouteRoute,
 } as any)
-const MainProjectsIndexRoute = MainProjectsIndexRouteImport.update({
-  id: '/projects/',
-  path: '/projects/',
-  getParentRoute: () => MainRouteRoute,
-} as any)
-const MainProjectsProjectIdRoute = MainProjectsProjectIdRouteImport.update({
-  id: '/projects/$projectId',
-  path: '/projects/$projectId',
-  getParentRoute: () => MainRouteRoute,
-} as any)
 const MainSettingsRolesRouteRoute = MainSettingsRolesRouteRouteImport.update({
   id: '/settings/roles',
   path: '/settings/roles',
-  getParentRoute: () => MainRouteRoute,
-} as any)
-const MainTagsIndexRoute = MainTagsIndexRouteImport.update({
-  id: '/tags/',
-  path: '/tags/',
-  getParentRoute: () => MainRouteRoute,
-} as any)
-const MainTasksIndexRoute = MainTasksIndexRouteImport.update({
-  id: '/tasks/',
-  path: '/tasks/',
-  getParentRoute: () => MainRouteRoute,
-} as any)
-const MainTasksTaskIdRoute = MainTasksTaskIdRouteImport.update({
-  id: '/tasks/$taskId',
-  path: '/tasks/$taskId',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const MainSettingsRolesIndexRoute = MainSettingsRolesIndexRouteImport.update({
@@ -169,8 +139,6 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
-  '/projects/$projectId': typeof MainProjectsProjectIdRoute
-  '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
   '/certificates/': typeof MainCertificatesIndexRoute
   '/courses/': typeof MainCoursesIndexRoute
@@ -180,9 +148,6 @@ export interface FileRoutesByFullPath {
   '/learning/': typeof MainLearningIndexRoute
   '/notifications/': typeof MainNotificationsIndexRoute
   '/profile/': typeof MainProfileIndexRoute
-  '/projects/': typeof MainProjectsIndexRoute
-  '/tags/': typeof MainTagsIndexRoute
-  '/tasks/': typeof MainTasksIndexRoute
   '/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
   '/settings/roles/': typeof MainSettingsRolesIndexRoute
   '/settings/users/': typeof MainSettingsUsersIndexRoute
@@ -194,8 +159,6 @@ export interface FileRoutesByTo {
   '/certificates/verify': typeof CertificatesVerifyRoute
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
-  '/projects/$projectId': typeof MainProjectsProjectIdRoute
-  '/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
   '/certificates': typeof MainCertificatesIndexRoute
   '/courses': typeof MainCoursesIndexRoute
@@ -205,9 +168,6 @@ export interface FileRoutesByTo {
   '/learning': typeof MainLearningIndexRoute
   '/notifications': typeof MainNotificationsIndexRoute
   '/profile': typeof MainProfileIndexRoute
-  '/projects': typeof MainProjectsIndexRoute
-  '/tags': typeof MainTagsIndexRoute
-  '/tasks': typeof MainTasksIndexRoute
   '/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
   '/settings/roles': typeof MainSettingsRolesIndexRoute
   '/settings/users': typeof MainSettingsUsersIndexRoute
@@ -222,8 +182,6 @@ export interface FileRoutesById {
   '/_main/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/_main/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/_main/learning/$courseId': typeof MainLearningCourseIdRoute
-  '/_main/projects/$projectId': typeof MainProjectsProjectIdRoute
-  '/_main/tasks/$taskId': typeof MainTasksTaskIdRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
   '/_main/certificates/': typeof MainCertificatesIndexRoute
   '/_main/courses/': typeof MainCoursesIndexRoute
@@ -233,9 +191,6 @@ export interface FileRoutesById {
   '/_main/learning/': typeof MainLearningIndexRoute
   '/_main/notifications/': typeof MainNotificationsIndexRoute
   '/_main/profile/': typeof MainProfileIndexRoute
-  '/_main/projects/': typeof MainProjectsIndexRoute
-  '/_main/tags/': typeof MainTagsIndexRoute
-  '/_main/tasks/': typeof MainTasksIndexRoute
   '/_main/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
   '/_main/settings/roles/': typeof MainSettingsRolesIndexRoute
   '/_main/settings/users/': typeof MainSettingsUsersIndexRoute
@@ -250,8 +205,6 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/courses/$courseId'
     | '/learning/$courseId'
-    | '/projects/$projectId'
-    | '/tasks/$taskId'
     | '/audit-logs/'
     | '/certificates/'
     | '/courses/'
@@ -261,9 +214,6 @@ export interface FileRouteTypes {
     | '/learning/'
     | '/notifications/'
     | '/profile/'
-    | '/projects/'
-    | '/tags/'
-    | '/tasks/'
     | '/settings/roles/permissions'
     | '/settings/roles/'
     | '/settings/users/'
@@ -275,8 +225,6 @@ export interface FileRouteTypes {
     | '/certificates/verify'
     | '/courses/$courseId'
     | '/learning/$courseId'
-    | '/projects/$projectId'
-    | '/tasks/$taskId'
     | '/audit-logs'
     | '/certificates'
     | '/courses'
@@ -286,9 +234,6 @@ export interface FileRouteTypes {
     | '/learning'
     | '/notifications'
     | '/profile'
-    | '/projects'
-    | '/tags'
-    | '/tasks'
     | '/settings/roles/permissions'
     | '/settings/roles'
     | '/settings/users'
@@ -302,8 +247,6 @@ export interface FileRouteTypes {
     | '/_main/settings/roles'
     | '/_main/courses/$courseId'
     | '/_main/learning/$courseId'
-    | '/_main/projects/$projectId'
-    | '/_main/tasks/$taskId'
     | '/_main/audit-logs/'
     | '/_main/certificates/'
     | '/_main/courses/'
@@ -313,9 +256,6 @@ export interface FileRouteTypes {
     | '/_main/learning/'
     | '/_main/notifications/'
     | '/_main/profile/'
-    | '/_main/projects/'
-    | '/_main/tags/'
-    | '/_main/tasks/'
     | '/_main/settings/roles/permissions'
     | '/_main/settings/roles/'
     | '/_main/settings/users/'
@@ -443,46 +383,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainProfileIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
-    '/_main/projects/': {
-      id: '/_main/projects/'
-      path: '/projects'
-      fullPath: '/projects/'
-      preLoaderRoute: typeof MainProjectsIndexRouteImport
-      parentRoute: typeof MainRouteRoute
-    }
-    '/_main/projects/$projectId': {
-      id: '/_main/projects/$projectId'
-      path: '/projects/$projectId'
-      fullPath: '/projects/$projectId'
-      preLoaderRoute: typeof MainProjectsProjectIdRouteImport
-      parentRoute: typeof MainRouteRoute
-    }
     '/_main/settings/roles': {
       id: '/_main/settings/roles'
       path: '/settings/roles'
       fullPath: '/settings/roles'
       preLoaderRoute: typeof MainSettingsRolesRouteRouteImport
-      parentRoute: typeof MainRouteRoute
-    }
-    '/_main/tags/': {
-      id: '/_main/tags/'
-      path: '/tags'
-      fullPath: '/tags/'
-      preLoaderRoute: typeof MainTagsIndexRouteImport
-      parentRoute: typeof MainRouteRoute
-    }
-    '/_main/tasks/': {
-      id: '/_main/tasks/'
-      path: '/tasks'
-      fullPath: '/tasks/'
-      preLoaderRoute: typeof MainTasksIndexRouteImport
-      parentRoute: typeof MainRouteRoute
-    }
-    '/_main/tasks/$taskId': {
-      id: '/_main/tasks/$taskId'
-      path: '/tasks/$taskId'
-      fullPath: '/tasks/$taskId'
-      preLoaderRoute: typeof MainTasksTaskIdRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/_main/settings/roles/': {
@@ -529,8 +434,6 @@ interface MainRouteRouteChildren {
   MainSettingsRolesRouteRoute: typeof MainSettingsRolesRouteRouteWithChildren
   MainCoursesCourseIdRoute: typeof MainCoursesCourseIdRoute
   MainLearningCourseIdRoute: typeof MainLearningCourseIdRoute
-  MainProjectsProjectIdRoute: typeof MainProjectsProjectIdRoute
-  MainTasksTaskIdRoute: typeof MainTasksTaskIdRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
   MainCertificatesIndexRoute: typeof MainCertificatesIndexRoute
   MainCoursesIndexRoute: typeof MainCoursesIndexRoute
@@ -540,9 +443,6 @@ interface MainRouteRouteChildren {
   MainLearningIndexRoute: typeof MainLearningIndexRoute
   MainNotificationsIndexRoute: typeof MainNotificationsIndexRoute
   MainProfileIndexRoute: typeof MainProfileIndexRoute
-  MainProjectsIndexRoute: typeof MainProjectsIndexRoute
-  MainTagsIndexRoute: typeof MainTagsIndexRoute
-  MainTasksIndexRoute: typeof MainTasksIndexRoute
   MainSettingsUsersIndexRoute: typeof MainSettingsUsersIndexRoute
 }
 
@@ -550,8 +450,6 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainSettingsRolesRouteRoute: MainSettingsRolesRouteRouteWithChildren,
   MainCoursesCourseIdRoute: MainCoursesCourseIdRoute,
   MainLearningCourseIdRoute: MainLearningCourseIdRoute,
-  MainProjectsProjectIdRoute: MainProjectsProjectIdRoute,
-  MainTasksTaskIdRoute: MainTasksTaskIdRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,
   MainCertificatesIndexRoute: MainCertificatesIndexRoute,
   MainCoursesIndexRoute: MainCoursesIndexRoute,
@@ -561,9 +459,6 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainLearningIndexRoute: MainLearningIndexRoute,
   MainNotificationsIndexRoute: MainNotificationsIndexRoute,
   MainProfileIndexRoute: MainProfileIndexRoute,
-  MainProjectsIndexRoute: MainProjectsIndexRoute,
-  MainTagsIndexRoute: MainTagsIndexRoute,
-  MainTasksIndexRoute: MainTasksIndexRoute,
   MainSettingsUsersIndexRoute: MainSettingsUsersIndexRoute,
 }
 

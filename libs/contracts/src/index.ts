@@ -2,25 +2,6 @@ import { z } from "zod"
 
 export const idSchema = z.string().trim().min(1)
 
-export const projectInputSchema = z.object({
-  name: z.string().trim().min(1, "Name is required.").max(80),
-  description: z.string().trim().min(1, "Description is required.").max(100),
-  tagIds: z.array(idSchema).max(10).default([]),
-})
-export type ProjectInput = z.output<typeof projectInputSchema>
-
-const csvToArray = z
-  .string()
-  .optional()
-  .transform((value) =>
-    value
-      ? value
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean)
-      : []
-  )
-
 export const LIST_FILTER_OPERATORS = [
   "equals",
   "contains",
@@ -136,32 +117,6 @@ const emptyToNull = z
     return trimmed ? trimmed : null
   })
 
-export const TASK_STATUSES = ["todo", "in_progress", "done"] as const
-export const TASK_PRIORITIES = ["low", "medium", "high"] as const
-export const TASK_STATUS_LABELS = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-} as const satisfies Record<(typeof TASK_STATUSES)[number], string>
-export const TASK_PRIORITY_LABELS = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-} as const satisfies Record<(typeof TASK_PRIORITIES)[number], string>
-export const taskInputSchema = z.object({
-  title: z.string().trim().min(1, "Title is required.").max(80),
-  description: emptyToNull.pipe(z.string().max(500).nullable()),
-  status: z.enum(TASK_STATUSES).default("todo"),
-  priority: z.enum(TASK_PRIORITIES).default("medium"),
-  projectId: emptyToNull,
-  assigneeId: emptyToNull,
-  dueDate: emptyToNull.refine(
-    (value) => value === null || /^\d{4}-\d{2}-\d{2}$/.test(value),
-    "Enter a valid date."
-  ),
-})
-export type TaskInput = z.output<typeof taskInputSchema>
-
 export const employeeInputSchema = z.object({
   employeeNumber: z
     .string()
@@ -265,22 +220,6 @@ export const CERTIFICATE_STATUS_LABELS = {
   revoked: "Revoked",
 } as const satisfies Record<(typeof CERTIFICATE_STATUSES)[number], string>
 
-export const tagInputSchema = z.object({
-  label: z.string().trim().min(1, "Label is required.").max(40),
-  color: z
-    .string()
-    .trim()
-    .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
-    .transform((value) => {
-      const expanded =
-        value.length === 4
-          ? `#${[...value.slice(1)].map((char) => char + char).join("")}`
-          : value
-      return expanded.toLowerCase()
-    }),
-})
-export type TagInput = z.output<typeof tagInputSchema>
-
 export const userInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(80),
   roleId: idSchema.optional(),
@@ -325,9 +264,6 @@ export type RoleUpdateInput = z.output<typeof roleUpdateInputSchema>
 export const ACTIONS = ["manage", "create", "read", "update", "delete"] as const
 export const SUBJECTS = [
   "all",
-  "Project",
-  "Task",
-  "Tag",
   "Employee",
   "Course",
   "Enrollment",
@@ -370,43 +306,6 @@ export const auditListQuerySchema = pageQuerySchema
     message: "End date must be on or after start date.",
   })
 export type AuditListQuery = z.output<typeof auditListQuerySchema>
-export const projectListQuerySchema = listQuerySchema({
-  filterFields: ["name", "description", "tags", "createdAt"],
-  dateFields: ["createdAt"],
-  sortFields: ["name", "description", "createdAt", "updatedAt"],
-  defaultSort: "createdAt",
-}).extend({ tagIds: csvToArray })
-export type ProjectListQuery = z.output<typeof projectListQuerySchema>
-export const tagListQuerySchema = listQuerySchema({
-  filterFields: ["label", "color", "createdAt"],
-  dateFields: ["createdAt"],
-  sortFields: ["label", "color", "createdAt"],
-  defaultSort: "createdAt",
-})
-export type TagListQuery = z.output<typeof tagListQuerySchema>
-export const taskListQuerySchema = listQuerySchema({
-  filterFields: [
-    "title",
-    "project",
-    "status",
-    "priority",
-    "assignee",
-    "dueDate",
-    "createdAt",
-  ],
-  dateFields: ["dueDate", "createdAt"],
-  sortFields: [
-    "title",
-    "project",
-    "status",
-    "priority",
-    "assignee",
-    "dueDate",
-    "createdAt",
-  ],
-  defaultSort: "createdAt",
-})
-export type TaskListQuery = z.output<typeof taskListQuerySchema>
 export const employeeListQuerySchema = listQuerySchema({
   filterFields: ["employeeNumber", "name", "email", "createdAt"],
   dateFields: ["createdAt"],

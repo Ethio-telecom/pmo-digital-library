@@ -10,7 +10,7 @@ A pnpm + Turborepo workspace for building authenticated, permission-aware produc
 - `libs/db` — Drizzle schema, client, and migrations (`@et/db`)
 - `libs/authz` — CASL permissions, `@UsePermision()`, and Drizzle conditions (`@et/authz`)
 
-Always included: accounts and sessions, roles and permissions with delegation, audit logging, logging, metrics, rate limiting, and realtime notifications. Projects, Tasks, and Tags are connected demo domains to study and replace.
+Always included: accounts and sessions, roles and permissions with delegation, audit logging, logging, metrics, rate limiting, and realtime notifications. Courses, Employees, Enrollments, and Certificates form the connected LMS example to study and replace.
 
 Optional features, each in its own folders:
 

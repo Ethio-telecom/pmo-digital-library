@@ -23,12 +23,8 @@ export type AppAbility = MongoAbility<[Action, AppSubject]>
 export type AppAbilityRule = RawRuleOf<AppAbility>
 
 export const ROLE_ADMIN = "admin"
-export const ROLE_USER = "user"
 export const ROLE_LEARNER = "learner"
 export const USER_ID_PLACEHOLDER = "${user.id}"
-
-const CRUD_ACTIONS = ["create", "read", "update", "delete"] as const
-const CATALOG_SUBJECTS = ["Project", "Task", "Role", "User", "Tag"] as const
 
 type SeedPermission = {
   id: string
@@ -58,16 +54,6 @@ function adminPermissions(): SeedPermission[] {
   ]
 }
 
-function catalogPermissions(): SeedPermission[] {
-  return CATALOG_SUBJECTS.flatMap((recordSubject) =>
-    CRUD_ACTIONS.map((action) => ({
-      id: `perm_${action}_${recordSubject.toLowerCase()}`,
-      action,
-      subject: recordSubject,
-    }))
-  )
-}
-
 export const SEEDED_ROLES: SeedRole[] = [
   {
     id: "role_admin",
@@ -75,18 +61,6 @@ export const SEEDED_ROLES: SeedRole[] = [
     name: "Admin",
     description: "Full access to every record and action.",
     permissions: adminPermissions(),
-  },
-  {
-    id: "role_user",
-    key: ROLE_USER,
-    name: "User",
-    description:
-      "Can manage projects, tasks and tags, and read the user directory.",
-    permissions: catalogPermissions().filter(
-      (p) =>
-        !["Role", "User"].includes(p.subject) ||
-        (p.subject === "User" && p.action === "read")
-    ),
   },
   {
     id: "role_learner",

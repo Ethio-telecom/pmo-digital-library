@@ -1,17 +1,17 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import {
+  course,
   db,
+  employee,
+  enrollment,
   permission,
-  project,
-  projectTag,
   role,
   rolePermission,
-  tag,
-  task,
+  user,
   userRole,
 } from "@et/db"
-import { like } from "drizzle-orm"
+import { inArray, like } from "drizzle-orm"
 
 import { AppModule } from "../src/app.module.js"
 import { AuditService } from "../src/audit/audit.service.js"
@@ -58,13 +58,18 @@ test("HTTP access, related records, and complete dashboard totals", {
     body: JSON.stringify(value),
   })
 
+  const employeeUserIds: string[] = []
+  const courseIds: string[] = []
+  const authUserIds: string[] = []
+
   try {
     const admin = await signUp("admin-security@example.invalid")
+    authUserIds.push(admin.userId)
     const roles = await db.query.userRole.findMany({
       where: (table, { eq }) => eq(table.userId, admin.userId),
     })
     assert.equal(roles.length, 0, "public sign-up must not grant a demo role")
-    assert.equal((await request("/api/v1/projects", admin.cookie)).status, 403)
+    assert.equal((await request("/api/v1/courses", admin.cookie)).status, 403)
     assert.equal(
       (await request("/api/v1/audit-logs", admin.cookie)).status,
       403
@@ -86,18 +91,23 @@ test("HTTP access, related records, and complete dashboard totals", {
       .values({ userId: admin.userId, roleId: "test-admin-role" })
 
     const invalid = await request(
-      "/api/v1/projects",
+      "/api/v1/courses",
       admin.cookie,
-      jsonPost({ name: "", description: "x" })
+      jsonPost({ code: "", title: "" })
     )
     assert.equal(invalid.status, 400, await invalid.text())
 
-    const projects = Array.from({ length: 125 }, (_, index) => ({
-      id: `dashboard-project-${index}`,
-      name: `Project ${index}`,
+    const courses = Array.from({ length: 125 }, (_, index) => ({
+      id: `dashboard-course-${index}`,
+      code: `C-${String(index).padStart(3, "0")}`,
+      title: `Course ${index}`,
       description: "Dashboard count fixture",
+      status: index === 124 ? ("published" as const) : ("draft" as const),
     }))
-    await db.insert(project).values(projects)
+    courseIds.push(...courses.map((row) => row.id))
+    courseIds.push(...courses.map((row) => row.id))
+    await db.insert(course).values(courses)
+
     const summaryResponse = await request("/api/v1/dashboard", admin.cookie)
     assert.equal(
       summaryResponse.status,
@@ -105,128 +115,95 @@ test("HTTP access, related records, and complete dashboard totals", {
       await summaryResponse.clone().text()
     )
     const summary = (await summaryResponse.json()) as {
-      stats: { projectCount: number }
+      stats: { courseCount: number; publishedCourseCount: number }
       daily: unknown[]
     }
-    assert.equal(summary.stats.projectCount, 125)
+    assert.equal(summary.stats.courseCount, 125)
+    assert.equal(summary.stats.publishedCourseCount, 1)
     assert.equal(summary.daily.length, 90)
 
-    const projectSearch = await request(
-      "/api/v1/projects?page=1&perPage=1&search=Project%20124",
+    const courseSearch = await request(
+      "/api/v1/courses?page=1&perPage=1&search=Course%20124",
       admin.cookie
     )
-    assert.equal(projectSearch.status, 200, await projectSearch.clone().text())
-    const searchedProjects = (await projectSearch.json()) as {
-      items: Array<{ name: string }>
+    assert.equal(courseSearch.status, 200, await courseSearch.clone().text())
+    const searchedCourses = (await courseSearch.json()) as {
+      items: Array<{ title: string }>
       total: number
     }
-    assert.equal(searchedProjects.total, 1)
-    assert.equal(searchedProjects.items[0]?.name, "Project 124")
+    assert.equal(searchedCourses.total, 1)
+    assert.equal(searchedCourses.items[0]?.title, "Course 124")
 
-    const projectFilter = await request(
-      "/api/v1/projects?page=1&perPage=1&filter=name:equals:Project%20124",
+    const courseFilter = await request(
+      "/api/v1/courses?page=1&perPage=1&filter=code:equals:C-124",
       admin.cookie
     )
-    assert.equal(projectFilter.status, 200, await projectFilter.clone().text())
-    assert.equal(((await projectFilter.json()) as { total: number }).total, 1)
-    const sortedProjects = await request(
-      "/api/v1/projects?page=1&perPage=1&sort=name:desc",
+    assert.equal(courseFilter.status, 200, await courseFilter.clone().text())
+    assert.equal(((await courseFilter.json()) as { total: number }).total, 1)
+    const sortedCourses = await request(
+      "/api/v1/courses?page=1&perPage=1&sort=code:desc",
       admin.cookie
     )
-    assert.equal(sortedProjects.status, 200)
+    assert.equal(sortedCourses.status, 200)
     assert.equal(
-      ((await sortedProjects.json()) as { items: Array<{ name: string }> })
-        .items[0]?.name,
-      "Project 99"
+      ((await sortedCourses.json()) as { items: Array<{ code: string }> })
+        .items[0]?.code,
+      "C-124"
     )
     assert.equal(
       (
         await request(
-          "/api/v1/projects?filter=name:before:2026-01-01",
+          "/api/v1/courses?filter=title:before:2026-01-01",
           admin.cookie
         )
       ).status,
       400
     )
 
-    // Tag and Task list pages search, filter, and sort before paginating.
-    await db.insert(tag).values(
-      Array.from({ length: 30 }, (_, index) => ({
-        id: `list-tag-${index}`,
-        label: `Label ${String(index).padStart(2, "0")}`,
-        color: index === 7 ? "#ff0000" : "#00ff00",
+    // Employee list page searches, filters, and sorts before paginating.
+    const employees = Array.from({ length: 30 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      employeeNumber: `EMP-${String(index).padStart(2, "0")}`,
+    }))
+    employeeUserIds.push(...employees.map((row) => row.id))
+    await db.insert(user).values(
+      employees.map((row) => ({
+        id: row.id,
+        name: `Employee ${row.employeeNumber}`,
+        email: `${row.id}@example.invalid`,
       }))
     )
+    await db.insert(employee).values(employees)
+
     type ListPage = { items: Array<Record<string, unknown>>; total: number }
     async function listPage(path: string) {
       const response = await request(path, admin.cookie)
       assert.equal(response.status, 200, await response.clone().text())
       return (await response.json()) as ListPage
     }
-    const searchedTags = await listPage(
-      "/api/v1/tags/page?page=1&perPage=5&search=Label%202"
+    const searchedEmployees = await listPage(
+      "/api/v1/employees?page=1&perPage=5&search=EMP-1"
     )
-    assert.equal(searchedTags.total, 10)
-    assert.equal(searchedTags.items.length, 5)
-    const coloredTags = await listPage(
-      "/api/v1/tags/page?page=1&perPage=5&filter=color:equals:%23ff0000"
+    assert.equal(searchedEmployees.total, 10)
+    assert.equal(searchedEmployees.items.length, 5)
+    const filteredEmployees = await listPage(
+      "/api/v1/employees?page=1&perPage=5&filter=employeeNumber:equals:EMP-07"
     )
-    assert.deepEqual(
-      coloredTags.items.map((item) => item.label),
-      ["Label 07"]
+    assert.equal(filteredEmployees.total, 1)
+    assert.equal(filteredEmployees.items[0]?.employeeNumber, "EMP-07")
+    const sortedEmployees = await listPage(
+      "/api/v1/employees?page=1&perPage=1&sort=employeeNumber:desc"
     )
-    assert.equal(coloredTags.total, 1)
-    const sortedTags = await listPage(
-      "/api/v1/tags/page?page=2&perPage=10&sort=label:asc"
-    )
-    assert.equal(sortedTags.items[0]?.label, "Label 10")
+    assert.equal(sortedEmployees.items[0]?.employeeNumber, "EMP-29")
     assert.equal(
       (
         await request(
-          "/api/v1/tags/page?sort=label:asc&filter=label:after:x",
+          "/api/v1/employees?filter=createdAt:contains:2026",
           admin.cookie
         )
       ).status,
       400
     )
-
-    await db.insert(task).values(
-      Array.from({ length: 24 }, (_, index) => ({
-        id: `list-task-${index}`,
-        title: `Task ${String(index).padStart(2, "0")}`,
-        status: (["todo", "in_progress", "done"] as const)[index % 3],
-        priority: "medium" as const,
-        projectId: index < 4 ? "dashboard-project-124" : null,
-        assigneeId: index === 5 ? admin.userId : null,
-      }))
-    )
-    const inProgress = await listPage(
-      "/api/v1/tasks/page?page=1&perPage=3&filter=status:contains:progress"
-    )
-    assert.equal(inProgress.total, 8)
-    assert.equal(inProgress.items.length, 3)
-    const byProject = await listPage(
-      "/api/v1/tasks/page?page=1&perPage=2&filter=project:equals:Project%20124"
-    )
-    assert.equal(byProject.total, 4)
-    const withoutProject = await listPage(
-      "/api/v1/tasks/page?page=1&perPage=2&filter=project:notContains:124"
-    )
-    assert.equal(withoutProject.total, 20)
-    const byAssignee = await listPage(
-      `/api/v1/tasks/page?page=1&perPage=2&filter=assignee:startsWith:admin-security`
-    )
-    assert.deepEqual(
-      byAssignee.items.map((item) => item.title),
-      ["Task 05"]
-    )
-    const sortedTasks = await listPage(
-      "/api/v1/tasks/page?page=1&perPage=1&search=Task&sort=title:desc"
-    )
-    assert.equal(sortedTasks.items[0]?.title, "Task 23")
-    assert.equal(sortedTasks.total, 24)
-    await db.delete(task).where(like(task.id, "list-task-%"))
-    await db.delete(tag).where(like(tag.id, "list-tag-%"))
 
     const auditResourceId = `security-audit-${crypto.randomUUID()}`
     await new AuditService().record({
@@ -259,142 +236,167 @@ test("HTTP access, related records, and complete dashboard totals", {
       400
     )
 
-    const member = await signUp("task-security@example.invalid")
+    // Learner-scoped access: enrollments are visible only to their owner.
+    const member = await signUp("learner-security@example.invalid")
+    authUserIds.push(member.userId)
     assert.equal(
       (await request("/api/v1/audit-logs", member.cookie)).status,
       403
     )
-    await db
-      .insert(role)
-      .values({ id: "test-task-role", key: "test-task", name: "Test task" })
+    await db.insert(role).values({
+      id: "test-learner-role",
+      key: "test-learner",
+      name: "Test learner",
+    })
     await db.insert(permission).values([
-      { id: "test-create-task", action: "create", subject: "Task" },
-      { id: "test-read-task", action: "read", subject: "Task" },
+      {
+        id: "test-read-enrollment",
+        action: "read",
+        subject: "Enrollment",
+        conditions: { employeeId: "${user.id}" },
+      },
+      {
+        id: "test-create-enrollment",
+        action: "create",
+        subject: "Enrollment",
+        conditions: { employeeId: "${user.id}" },
+      },
+      {
+        id: "test-read-employee",
+        action: "read",
+        subject: "Employee",
+        conditions: { id: "${user.id}" },
+      },
+      {
+        id: "test-read-course",
+        action: "read",
+        subject: "Course",
+        conditions: { status: "published" },
+      },
     ])
     await db.insert(rolePermission).values([
-      { roleId: "test-task-role", permissionId: "test-create-task" },
-      { roleId: "test-task-role", permissionId: "test-read-task" },
+      { roleId: "test-learner-role", permissionId: "test-read-enrollment" },
+      { roleId: "test-learner-role", permissionId: "test-create-enrollment" },
+      { roleId: "test-learner-role", permissionId: "test-read-employee" },
+      { roleId: "test-learner-role", permissionId: "test-read-course" },
     ])
     await db
       .insert(userRole)
-      .values({ userId: member.userId, roleId: "test-task-role" })
+      .values({ userId: member.userId, roleId: "test-learner-role" })
 
-    const taskInput = {
-      title: "Task",
-      description: null,
-      status: "todo",
-      priority: "medium",
-      projectId: projects[0]!.id,
-      assigneeId: null,
-      dueDate: null,
+    await db.insert(employee).values({
+      id: member.userId,
+      employeeNumber: "EMP-MEMBER",
+    })
+    employeeUserIds.push(member.userId)
+
+    const adminEmployeeId = crypto.randomUUID()
+    await db.insert(user).values({
+      id: adminEmployeeId,
+      name: "Admin employee",
+      email: `${adminEmployeeId}@example.invalid`,
+    })
+    await db
+      .insert(employee)
+      .values({ id: adminEmployeeId, employeeNumber: "EMP-ADMIN" })
+    employeeUserIds.push(adminEmployeeId)
+
+    const enrollmentInput = {
+      courseId: "dashboard-course-124",
+      employeeId: member.userId,
     }
-    const forbiddenLink = await request(
-      "/api/v1/tasks",
+    const forbiddenEmployee = await request(
+      "/api/v1/enrollments",
       member.cookie,
-      jsonPost(taskInput)
+      jsonPost({
+        courseId: "dashboard-course-124",
+        employeeId: adminEmployeeId,
+      })
     )
-    assert.equal(forbiddenLink.status, 400, await forbiddenLink.text())
-    const forbiddenAssignee = await request(
-      "/api/v1/tasks",
+    assert.equal(forbiddenEmployee.status, 403, await forbiddenEmployee.text())
+    const createdEnrollment = await request(
+      "/api/v1/enrollments",
       member.cookie,
-      jsonPost({ ...taskInput, projectId: null, assigneeId: admin.userId })
+      jsonPost(enrollmentInput)
     )
-    assert.equal(forbiddenAssignee.status, 400, await forbiddenAssignee.text())
-    const unlinked = await request(
-      "/api/v1/tasks",
-      member.cookie,
-      jsonPost({ ...taskInput, projectId: null })
+    assert.equal(
+      createdEnrollment.status,
+      201,
+      await createdEnrollment.clone().text()
     )
-    assert.equal(unlinked.status, 201, await unlinked.text())
-    const linked = await request(
-      "/api/v1/tasks",
+    const adminEnrollment = await request(
+      "/api/v1/enrollments",
       admin.cookie,
-      jsonPost({ ...taskInput, assigneeId: admin.userId })
+      jsonPost({
+        courseId: "dashboard-course-124",
+        employeeId: adminEmployeeId,
+      })
     )
-    assert.equal(linked.status, 201, await linked.text())
-    const visible = await request("/api/v1/tasks", member.cookie)
-    assert.equal(visible.status, 200)
-    assert.equal(((await visible.json()) as unknown[]).length, 1)
-    const taskPage = await request(
-      "/api/v1/tasks/page?page=1&perPage=1",
-      admin.cookie
+    assert.equal(
+      adminEnrollment.status,
+      201,
+      await adminEnrollment.clone().text()
     )
-    assert.equal(taskPage.status, 200)
-    const pagedTasks = (await taskPage.json()) as {
-      items: Array<{ id: string }>
-      total: number
-    }
-    assert.equal(pagedTasks.items.length, 1)
-    assert.equal(pagedTasks.total, 2)
-    const secondTaskPage = await request(
-      "/api/v1/tasks/page?page=2&perPage=1",
-      admin.cookie
-    )
-    assert.equal(secondTaskPage.status, 200)
-    const secondTask = (await secondTaskPage.json()) as {
-      items: Array<{ id: string }>
-      total: number
-    }
-    assert.equal(secondTask.items.length, 1)
-    assert.equal(secondTask.total, 2)
-    assert.notEqual(secondTask.items[0]?.id, pagedTasks.items[0]?.id)
-    const memberTaskPage = await request(
-      "/api/v1/tasks/page?page=1&perPage=1",
+
+    const memberEnrollments = await request(
+      "/api/v1/enrollments?page=1&perPage=10",
       member.cookie
     )
-    assert.equal(memberTaskPage.status, 200)
-    assert.equal(((await memberTaskPage.json()) as { total: number }).total, 1)
+    assert.equal(memberEnrollments.status, 200)
     assert.equal(
-      (await request("/api/v1/tasks/page?perPage=101", admin.cookie)).status,
-      400
-    )
-    assert.equal(
-      (await request("/api/v1/tags/page", member.cookie)).status,
-      403
-    )
-    const createdTag = await request(
-      "/api/v1/tags",
-      admin.cookie,
-      jsonPost({ label: "Security test tag", color: "#123456" })
-    )
-    assert.equal(createdTag.status, 201, await createdTag.clone().text())
-    const tagRow = (await createdTag.json()) as { id: string }
-    await db
-      .insert(projectTag)
-      .values({ projectId: projects[0]!.id, tagId: tagRow.id })
-    const taggedProjects = await request(
-      "/api/v1/projects?filter=tags:equals:Security%20test%20tag&perPage=1",
-      admin.cookie
-    )
-    assert.equal(
-      taggedProjects.status,
-      200,
-      await taggedProjects.clone().text()
-    )
-    assert.equal(((await taggedProjects.json()) as { total: number }).total, 1)
-    const tagPage = await request(
-      "/api/v1/tags/page?page=2&perPage=1",
-      admin.cookie
-    )
-    assert.equal(tagPage.status, 200)
-    const pagedTags = (await tagPage.json()) as {
-      items: unknown[]
-      total: number
-    }
-    assert.equal(pagedTags.items.length, 0)
-    assert.equal(pagedTags.total, 1)
-    assert.equal(
-      (await request("/api/v1/tags/page?page=0", admin.cookie)).status,
-      400
+      ((await memberEnrollments.json()) as { total: number }).total,
+      1
     )
     const memberDashboard = await request("/api/v1/dashboard", member.cookie)
     assert.equal(memberDashboard.status, 200)
     const memberSummary = (await memberDashboard.json()) as {
-      stats: { projectCount: number; taskCount: number }
+      stats: {
+        courseCount: number
+        employeeCount: number
+        enrollmentCount: number
+      }
     }
-    assert.equal(memberSummary.stats.projectCount, 0)
-    assert.equal(memberSummary.stats.taskCount, 1)
+    assert.equal(memberSummary.stats.courseCount, 1)
+    assert.equal(memberSummary.stats.employeeCount, 1)
+    assert.equal(memberSummary.stats.enrollmentCount, 1)
   } finally {
+    await db
+      .delete(enrollment)
+      .where(
+        inArray(
+          enrollment.courseId,
+          courseIds.length ? courseIds : ["__none__"]
+        )
+      )
+    await db
+      .delete(rolePermission)
+      .where(
+        inArray(rolePermission.roleId, ["test-admin-role", "test-learner-role"])
+      )
+    await db
+      .delete(permission)
+      .where(
+        inArray(permission.id, [
+          "test-manage-all",
+          "test-read-enrollment",
+          "test-create-enrollment",
+          "test-read-employee",
+          "test-read-course",
+        ])
+      )
+    await db
+      .delete(role)
+      .where(inArray(role.id, ["test-admin-role", "test-learner-role"]))
+    if (employeeUserIds.length)
+      await db.delete(employee).where(inArray(employee.id, employeeUserIds))
+    if (courseIds.length)
+      await db.delete(course).where(like(course.id, "dashboard-course-%"))
+    await db.delete(userRole).where(inArray(userRole.userId, authUserIds))
+    if (authUserIds.length)
+      await db.delete(user).where(inArray(user.id, authUserIds))
+    if (employeeUserIds.length)
+      await db.delete(user).where(inArray(user.id, employeeUserIds))
+
     await app.close()
   }
 })

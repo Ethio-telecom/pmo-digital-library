@@ -8,7 +8,7 @@ export function DashboardPage() {
     <div className="flex flex-col gap-4 pt-2 pb-4 md:gap-6 md:pt-3 md:pb-6">
       <PageHeader
         title="Dashboard"
-        subtitle="Overview of projects, tasks, and recent activity."
+        subtitle="Overview of courses, enrollments, certificates, and recent learning activity."
       />
       <SectionCards />
       <div className="px-4 lg:px-6">

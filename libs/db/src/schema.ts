@@ -39,17 +39,3 @@ export {
   lessonRelations,
 } from "./schemas/learning-schema.js"
 export { notification } from "./schemas/notification-schema.js"
-export { project } from "./schemas/project-schema.js"
-export {
-  projectRelations,
-  projectTag,
-  projectTagRelations,
-  tag,
-  tagRelations,
-} from "./schemas/tag-schema.js"
-export {
-  task,
-  taskPriority,
-  taskRelations,
-  taskStatus,
-} from "./schemas/task-schema.js"

@@ -16,9 +16,6 @@ import type { Action } from "./ability"
 import type { PageSubject } from "./page-ability"
 
 const SUBJECT_LABELS: Record<PageSubject, string> = {
-  Project: "projects",
-  Task: "tasks",
-  Tag: "tags",
   Employee: "employees",
   Course: "courses",
   Enrollment: "enrollments",

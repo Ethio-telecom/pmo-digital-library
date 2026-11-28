@@ -1,187 +1,143 @@
 import { AuthzService } from "@et/authz"
-import { db, project, projectTag, task, user } from "@et/db"
+import { certificate, course, db, employee, enrollment } from "@et/db"
 import { Inject, Injectable } from "@nestjs/common"
-import {
-  and,
-  eq,
-  exists,
-  gte,
-  isNull,
-  lt,
-  ne,
-  or,
-  type SQL,
-  sql,
-} from "drizzle-orm"
-
-import { visibleTasks } from "../tasks/task-visibility.js"
+import { and, eq, gte, type SQL, sql } from "drizzle-orm"
 
 const countWhere = (condition: SQL) =>
   sql<number>`count(*) filter (where ${condition})`.mapWith(Number)
 
 const dateKey = (date: Date) => date.toISOString().slice(0, 10)
 
+/**
+ * Product dashboard for the learning loop. Every count and chart is scoped by
+ * the actor's read conditions, so an admin sees the whole catalog while a
+ * learner sees only their own enrollments and certificates.
+ */
 @Injectable()
 export class DashboardService {
   constructor(@Inject(AuthzService) private readonly authz: AuthzService) {}
 
   async summary(userId: string) {
     const ability = await this.authz.abilityForUser(userId)
-    const projects = and(
-      this.authz.conditions(ability, "read", "Project"),
-      isNull(project.deletedAt)
-    )!
-    const tasks = and(
-      visibleTasks(
-        this.authz.conditions(ability, "read", "Task"),
-        this.authz.conditions(ability, "read", "Project"),
-        this.authz.conditions(ability, "read", "User")
-      )
-    )!
-    const now = new Date()
-    const today = dateKey(now)
-    const monthStart = new Date(
-      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
+    const courseScope = this.authz.conditions(ability, "read", "Course")
+    const employeeScope = this.authz.conditions(ability, "read", "Employee")
+    const enrollmentScope = this.authz.conditions(ability, "read", "Enrollment")
+    const certificateScope = this.authz.conditions(
+      ability,
+      "read",
+      "Certificate"
     )
+
+    const now = new Date()
     const firstDay = new Date(now)
     firstDay.setUTCDate(firstDay.getUTCDate() - 89)
     firstDay.setUTCHours(0, 0, 0, 0)
-    const overdue = and(ne(task.status, "done"), lt(task.dueDate, today))!
-    const projectDay = sql<string>`to_char(${project.createdAt}, 'YYYY-MM-DD')`
-    const taskDay = sql<string>`to_char(${task.createdAt}, 'YYYY-MM-DD')`
 
-    const projectStats = await db
+    const courseStats = await db
       .select({
         total: sql<number>`count(*)`.mapWith(Number),
-        thisMonth: countWhere(gte(project.createdAt, monthStart)),
-        tagged: countWhere(
-          exists(
-            db
-              .select({ id: projectTag.projectId })
-              .from(projectTag)
-              .where(and(eq(projectTag.projectId, project.id)))
-          )
-        ),
+        published: countWhere(eq(course.status, "published")),
       })
-      .from(project)
-      .where(projects)
-    const taskStats = await db
+      .from(course)
+      .where(courseScope)
+
+    const employeeStats = await db
+      .select({ total: sql<number>`count(*)`.mapWith(Number) })
+      .from(employee)
+      .where(employeeScope)
+
+    const enrollmentStats = await db
       .select({
         total: sql<number>`count(*)`.mapWith(Number),
-        todo: countWhere(eq(task.status, "todo")),
-        inProgress: countWhere(eq(task.status, "in_progress")),
-        done: countWhere(eq(task.status, "done")),
-        highPriorityOpen: countWhere(
-          and(ne(task.status, "done"), eq(task.priority, "high"))!
-        ),
-        overdue: countWhere(overdue),
+        active: countWhere(eq(enrollment.status, "active")),
+        completed: countWhere(eq(enrollment.status, "completed")),
       })
-      .from(task)
-      .where(tasks)
-    const projectDays = await db
-      .select({
-        date: projectDay,
-        count: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(project)
-      .where(and(projects, gte(project.createdAt, firstDay)))
-      .groupBy(projectDay)
-    const taskDays = await db
-      .select({ date: taskDay, count: sql<number>`count(*)`.mapWith(Number) })
-      .from(task)
-      .where(and(tasks, gte(task.createdAt, firstDay)))
-      .groupBy(taskDay)
-    const priorities = await db
-      .select({
-        priority: task.priority,
-        count: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(task)
-      .where(tasks)
-      .groupBy(task.priority)
-    const assignees = await db
-      .select({
-        assignee: sql<string>`coalesce(${user.name}, 'Unassigned')`,
-        onSchedule: countWhere(
-          and(
-            ne(task.status, "done"),
-            or(isNull(task.dueDate), gte(task.dueDate, today))
-          )!
-        ),
-        overdue: countWhere(overdue),
-      })
-      .from(task)
-      .leftJoin(user, eq(task.assigneeId, user.id))
-      .where(and(tasks, ne(task.status, "done")))
-      .groupBy(user.name)
+      .from(enrollment)
+      .where(enrollmentScope)
 
-    const projectCount = projectStats[0]?.total ?? 0
-    const taskCount = taskStats[0]?.total ?? 0
-    const doneCount = taskStats[0]?.done ?? 0
+    const certificateStats = await db
+      .select({ total: sql<number>`count(*)`.mapWith(Number) })
+      .from(certificate)
+      .where(certificateScope)
+
+    const enrollmentDay = sql<string>`to_char(${enrollment.createdAt}, 'YYYY-MM-DD')`
+    const certificateDay = sql<string>`to_char(${certificate.issuedAt}, 'YYYY-MM-DD')`
+
+    const enrollmentDays = await db
+      .select({
+        date: enrollmentDay,
+        count: sql<number>`count(*)`.mapWith(Number),
+      })
+      .from(enrollment)
+      .where(and(enrollmentScope, gte(enrollment.createdAt, firstDay)))
+      .groupBy(enrollmentDay)
+
+    const certificateDays = await db
+      .select({
+        date: certificateDay,
+        count: sql<number>`count(*)`.mapWith(Number),
+      })
+      .from(certificate)
+      .where(and(certificateScope, gte(certificate.issuedAt, firstDay)))
+      .groupBy(certificateDay)
+
+    const topCourses = await db
+      .select({
+        title: course.title,
+        enrollments: sql<number>`count(*)`.mapWith(Number),
+      })
+      .from(enrollment)
+      .innerJoin(course, eq(course.id, enrollment.courseId))
+      .where(and(enrollmentScope, courseScope))
+      .groupBy(course.id, course.title)
+      .orderBy(sql`count(*) desc`)
+      .limit(7)
+
+    const enrollmentCount = enrollmentStats[0]?.total ?? 0
+    const completedCount = enrollmentStats[0]?.completed ?? 0
+
     const daily = new Map<
       string,
-      { date: string; projects: number; tasks: number }
+      { date: string; enrollments: number; certificates: number }
     >()
     for (let offset = 89; offset >= 0; offset--) {
       const date = new Date(now)
       date.setUTCDate(date.getUTCDate() - offset)
       const key = dateKey(date)
-      daily.set(key, { date: key, projects: 0, tasks: 0 })
+      daily.set(key, { date: key, enrollments: 0, certificates: 0 })
     }
-    for (const row of projectDays) {
+    for (const row of enrollmentDays) {
       const point = daily.get(row.date)
-      if (point) point.projects = row.count
+      if (point) point.enrollments = row.count
     }
-    for (const row of taskDays) {
+    for (const row of certificateDays) {
       const point = daily.get(row.date)
-      if (point) point.tasks = row.count
-    }
-
-    const rankedAssignees = assignees
-      .map(({ assignee, onSchedule, overdue: overdueCount }) => ({
-        assignee,
-        onSchedule,
-        overdue: overdueCount,
-      }))
-      .sort(
-        (a, b) =>
-          b.onSchedule + b.overdue - a.onSchedule - a.overdue ||
-          a.assignee.localeCompare(b.assignee)
-      )
-    const visibleAssignees = rankedAssignees.slice(0, 7)
-    if (rankedAssignees.length > 8) {
-      visibleAssignees.push(
-        rankedAssignees.slice(7).reduce(
-          (other, row) => ({
-            assignee: "Other",
-            onSchedule: other.onSchedule + row.onSchedule,
-            overdue: other.overdue + row.overdue,
-          }),
-          { assignee: "Other", onSchedule: 0, overdue: 0 }
-        )
-      )
-    } else if (rankedAssignees.length === 8) {
-      visibleAssignees.push(rankedAssignees[7]!)
+      if (point) point.certificates = row.count
     }
 
     return {
       stats: {
-        projectCount,
-        projectsThisMonth: projectStats[0]?.thisMonth ?? 0,
-        taggedProjectCount: projectStats[0]?.tagged ?? 0,
-        taskCount,
-        openTaskCount: taskCount - doneCount,
-        todoCount: taskStats[0]?.todo ?? 0,
-        inProgressCount: taskStats[0]?.inProgress ?? 0,
-        doneCount,
-        highPriorityOpenCount: taskStats[0]?.highPriorityOpen ?? 0,
-        overdueCount: taskStats[0]?.overdue ?? 0,
+        courseCount: courseStats[0]?.total ?? 0,
+        publishedCourseCount: courseStats[0]?.published ?? 0,
+        employeeCount: employeeStats[0]?.total ?? 0,
+        enrollmentCount,
+        activeEnrollmentCount: enrollmentStats[0]?.active ?? 0,
+        completedEnrollmentCount: completedCount,
         completionPercent:
-          taskCount === 0 ? 0 : Math.round((doneCount / taskCount) * 100),
+          enrollmentCount === 0
+            ? 0
+            : Math.round((completedCount / enrollmentCount) * 100),
+        certificateCount: certificateStats[0]?.total ?? 0,
       },
       daily: [...daily.values()],
-      priorities,
-      assignees: visibleAssignees,
+      enrollmentStatus: [
+        { status: "active" as const, count: enrollmentStats[0]?.active ?? 0 },
+        {
+          status: "completed" as const,
+          count: enrollmentStats[0]?.completed ?? 0,
+        },
+      ],
+      topCourses,
     }
   }
 }

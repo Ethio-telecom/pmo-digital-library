@@ -14,9 +14,6 @@ type NavMainItem = {
   title: string
   url:
     | "/dashboard"
-    | "/projects"
-    | "/tasks"
-    | "/tags"
     | "/employees"
     | "/courses"
     | "/enrollments"

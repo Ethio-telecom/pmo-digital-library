@@ -12,7 +12,7 @@ vi.mock("@tanstack/react-query", () => ({
     data: [
       {
         id: "permission-1",
-        subject: "Project",
+        subject: "Course",
         action: "read",
         conditions: null,
         fields: [],
@@ -80,7 +80,7 @@ describe("RolesForm", () => {
     expect(screen.queryByLabelText("Search available permissions")).toBeNull()
 
     fireEvent.change(screen.getByLabelText("Name"), {
-      target: { value: "Project manager" },
+      target: { value: "Course manager" },
     })
     fireEvent.click(screen.getByRole("button", { name: "Continue" }))
 
@@ -93,7 +93,7 @@ describe("RolesForm", () => {
 
     expect(screen.getByLabelText("Name")).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>("Name").value).toBe(
-      "Project manager"
+      "Course manager"
     )
   })
 })

@@ -9,7 +9,7 @@ Active delivery area: the **MVP — Online learning loop**, the first increment.
 | # | Increment | Phase | Status |
 |---|-----------|-------|--------|
 | A | Starter platform infrastructure (accounts, RBAC, audit, notifications, user/role admin) | Existing | existing |
-| 1 | MVP — Online learning loop | Current | in-progress |
+| 1 | MVP — Online learning loop | Current | done |
 
 ## Existing / Released
 
@@ -25,7 +25,7 @@ Repository-grounded, reused as-is (always included in the kit, not product requi
 
 ## Current Increment
 
-### 1. MVP — Online learning loop · in-progress
+### 1. MVP — Online learning loop · done
 
 **Issue:** #1
 
@@ -151,7 +151,7 @@ flowchart LR
 
 **Demo / proof:** Complete the final mandatory lesson → a certificate is auto-issued; verify its code to see valid details; an unknown code returns invalid; a not-yet-eligible learner has no certificate.
 
-#### S6 — Replace starter demo domains · planned
+#### S6 — Replace starter demo domains · done
 **Issue:** #7
 
 **Outcome:** The Project/Task/Tag demo domains are removed and navigation, search, dashboard, empty states, permission subjects, and seed reflect only the LMS product; the LMS journey is the verified browser scenario.
@@ -173,16 +173,18 @@ Deferred capabilities/requirements from `docs/product/prd.md` not selected for t
 - `CAP-03` Organizational structure — no org hierarchy needed for a thin single-course loop.
 - `CAP-04` Training programs & plans · `CAP-05` Training needs assessment — administration-layer capabilities, not required to prove learner value.
 - `CAP-06` remainder — categories (CRS-003), multiple instructors (CRS-005), course prerequisites (CRS-007), review/publish approval (CRS-010), version history (CRS-011); only create/publish/online/completion are in S2.
-- `CAP-07` remainder — file/object-storage uploads (CNT-003), external embeds (CNT-004), multiple resources per lesson (CNT-008), content version history (CNT-010), preview (CNT-009); S2 uses text lesson content.
+- `CAP-07` remainder — file/object-storage uploads (CNT-003), downloadable/view-only materials, instructor replace/remove of materials, external embeds (CNT-004), multiple resources per lesson (CNT-008), content version history (CNT-010), preview (CNT-009); S2 uses text lesson content. Video/document storage and streaming specifics are defined in `CAP-23` (see below).
 - `CAP-08` remainder — self-request (ENR-001), nomination (ENR-002), configurable approval (ENR-004), prerequisite validation (ENR-007), mandatory enrollment (ENR-008), enrollment notifications (ENR-009); S3 uses direct assignment.
-- `CAP-09` remainder — video progress tracking (LRN-007).
-- `CAP-10`–`CAP-14` — classroom/ILT, attendance, assessments, assignments, evaluations (later increments).
+- `CAP-09` remainder — in-browser video streaming with playback controls, last-position resume, video completion/viewing progress, and subtitles/multiple resolutions (core e-learning module requirements, with `CAP-23`); S4 tracks text-lesson completion only.
+- `CAP-10`–`CAP-14` — classroom/ILT, attendance, assessments, assignments, evaluations (later increments). `CAP-14` course discussions and instructor interaction are also deferred.
 - `CAP-15` remainder — configurable templates (CRT-002), PDF download (CRT-005), expiry notifications (CRT-008), revocation workflow (CRT-007 partial); S5 issues and verifies only.
 - `CAP-16` Mandatory/compliance training — later increment.
 - `CAP-17` Notifications — product email/in-app events deferred; reusable infrastructure retained.
 - `CAP-18`–`CAP-19` Reporting and role dashboards beyond learner home — later increment.
 - `CAP-20` Audit — infrastructure reused (events recorded); no dedicated audit UI work in this increment.
 - `CAP-21` System administration/configuration, branding, integrations — later increment.
+- `CAP-22` Multi-organization support (per-organization isolation, shared course library) — later increment; the MVP ships single-organization.
+- `CAP-23` Video and content storage/streaming/limits/quotas/backup — later increment; the MVP uses text lesson content with no uploads.
 - `CAP-01` `Should` items — MFA (AUTH-010) and SSO (AUTH-011) deferred; existing login/RBAC reused.
 
 ## Product Learnings

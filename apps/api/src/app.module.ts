@@ -24,10 +24,7 @@ import { PinoLoggerModule } from "./observability/logging/logger.module.js"
 import { RequestLoggingModule } from "./observability/logging/request-logging.module.js"
 import { ObservabilityModule } from "./observability/observability.module.js"
 import { PermissionsModule } from "./permissions/permissions.module.js"
-import { ProjectsModule } from "./projects/projects.module.js"
 import { RolesModule } from "./roles/roles.module.js"
-import { TagsModule } from "./tags/tags.module.js"
-import { TasksModule } from "./tasks/tasks.module.js"
 import { UsersModule } from "./users/users.module.js"
 
 @Injectable()
@@ -60,11 +57,8 @@ class DatabaseShutdown implements OnApplicationShutdown {
     CoursesModule,
     EnrollmentsModule,
     CertificatesModule,
-    ProjectsModule,
     RolesModule,
     PermissionsModule,
-    TagsModule,
-    TasksModule,
     UsersModule,
     AuditModule,
   ],
