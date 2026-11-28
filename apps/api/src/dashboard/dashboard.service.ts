@@ -33,65 +33,75 @@ export class DashboardService {
     firstDay.setUTCDate(firstDay.getUTCDate() - 89)
     firstDay.setUTCHours(0, 0, 0, 0)
 
-    const courseStats = await db
-      .select({
-        total: sql<number>`count(*)`.mapWith(Number),
-        published: countWhere(eq(course.status, "published")),
-      })
-      .from(course)
-      .where(courseScope)
-
-    const employeeStats = await db
-      .select({ total: sql<number>`count(*)`.mapWith(Number) })
-      .from(employee)
-      .where(employeeScope)
-
-    const enrollmentStats = await db
-      .select({
-        total: sql<number>`count(*)`.mapWith(Number),
-        active: countWhere(eq(enrollment.status, "active")),
-        completed: countWhere(eq(enrollment.status, "completed")),
-      })
-      .from(enrollment)
-      .where(enrollmentScope)
-
-    const certificateStats = await db
-      .select({ total: sql<number>`count(*)`.mapWith(Number) })
-      .from(certificate)
-      .where(certificateScope)
-
     const enrollmentDay = sql<string>`to_char(${enrollment.createdAt}, 'YYYY-MM-DD')`
     const certificateDay = sql<string>`to_char(${certificate.issuedAt}, 'YYYY-MM-DD')`
 
-    const enrollmentDays = await db
-      .select({
-        date: enrollmentDay,
-        count: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(enrollment)
-      .where(and(enrollmentScope, gte(enrollment.createdAt, firstDay)))
-      .groupBy(enrollmentDay)
+    const [
+      courseStats,
+      employeeStats,
+      enrollmentStats,
+      certificateStats,
+      enrollmentDays,
+      certificateDays,
+      topCourses,
+    ] = await Promise.all([
+      db
+        .select({
+          total: sql<number>`count(*)`.mapWith(Number),
+          published: countWhere(eq(course.status, "published")),
+        })
+        .from(course)
+        .where(courseScope),
 
-    const certificateDays = await db
-      .select({
-        date: certificateDay,
-        count: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(certificate)
-      .where(and(certificateScope, gte(certificate.issuedAt, firstDay)))
-      .groupBy(certificateDay)
+      db
+        .select({ total: sql<number>`count(*)`.mapWith(Number) })
+        .from(employee)
+        .where(employeeScope),
 
-    const topCourses = await db
-      .select({
-        title: course.title,
-        enrollments: sql<number>`count(*)`.mapWith(Number),
-      })
-      .from(enrollment)
-      .innerJoin(course, eq(course.id, enrollment.courseId))
-      .where(and(enrollmentScope, courseScope))
-      .groupBy(course.id, course.title)
-      .orderBy(sql`count(*) desc`)
-      .limit(7)
+      db
+        .select({
+          total: sql<number>`count(*)`.mapWith(Number),
+          active: countWhere(eq(enrollment.status, "active")),
+          completed: countWhere(eq(enrollment.status, "completed")),
+        })
+        .from(enrollment)
+        .where(enrollmentScope),
+
+      db
+        .select({ total: sql<number>`count(*)`.mapWith(Number) })
+        .from(certificate)
+        .where(certificateScope),
+
+      db
+        .select({
+          date: enrollmentDay,
+          count: sql<number>`count(*)`.mapWith(Number),
+        })
+        .from(enrollment)
+        .where(and(enrollmentScope, gte(enrollment.createdAt, firstDay)))
+        .groupBy(enrollmentDay),
+
+      db
+        .select({
+          date: certificateDay,
+          count: sql<number>`count(*)`.mapWith(Number),
+        })
+        .from(certificate)
+        .where(and(certificateScope, gte(certificate.issuedAt, firstDay)))
+        .groupBy(certificateDay),
+
+      db
+        .select({
+          title: course.title,
+          enrollments: sql<number>`count(*)`.mapWith(Number),
+        })
+        .from(enrollment)
+        .innerJoin(course, eq(course.id, enrollment.courseId))
+        .where(and(enrollmentScope, courseScope))
+        .groupBy(course.id, course.title)
+        .orderBy(sql`count(*) desc`)
+        .limit(7),
+    ])
 
     const enrollmentCount = enrollmentStats[0]?.total ?? 0
     const completedCount = enrollmentStats[0]?.completed ?? 0

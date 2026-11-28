@@ -50,6 +50,13 @@
       "when": 1795858468868,
       "tag": "0006_mature_rattler",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795863408123,
+      "tag": "0007_cynical_chimera",
+      "breakpoints": true
     }
   ]
 }

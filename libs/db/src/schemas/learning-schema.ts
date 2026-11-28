@@ -196,6 +196,7 @@ export const enrollment = pgTable(
       .where(sql`${table.status} = 'active'`),
     index("enrollment_employee_status_idx").on(table.employeeId, table.status),
     index("enrollment_course_status_idx").on(table.courseId, table.status),
+    index("enrollment_created_at_idx").on(table.createdAt),
   ]
 )
 
@@ -328,6 +329,7 @@ export const certificate = pgTable(
       table.verificationCode
     ),
     index("certificate_employee_idx").on(table.employeeId),
+    index("certificate_issued_at_idx").on(table.issuedAt),
   ]
 )
 

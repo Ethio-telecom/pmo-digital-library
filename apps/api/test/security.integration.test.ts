@@ -105,7 +105,6 @@ test("HTTP access, related records, and complete dashboard totals", {
       status: index === 124 ? ("published" as const) : ("draft" as const),
     }))
     courseIds.push(...courses.map((row) => row.id))
-    courseIds.push(...courses.map((row) => row.id))
     await db.insert(course).values(courses)
 
     const summaryResponse = await request("/api/v1/dashboard", admin.cookie)
