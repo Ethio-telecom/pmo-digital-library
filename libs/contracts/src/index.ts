@@ -202,6 +202,62 @@ export const lessonUpdateInputSchema = lessonInputSchema.extend({
 })
 export type LessonUpdateInput = z.output<typeof lessonUpdateInputSchema>
 
+export const MEDIA_KINDS = ["document", "audio", "image"] as const
+export type MediaKind = (typeof MEDIA_KINDS)[number]
+export const MEDIA_KIND_LABELS = {
+  document: "Document",
+  audio: "Audio",
+  image: "Image",
+} as const satisfies Record<MediaKind, string>
+
+/** Allowlisted MIME types per media kind. Video types are added in a later slice. */
+export const MEDIA_ALLOWED_MIME: Record<MediaKind, readonly string[]> = {
+  document: [
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ],
+  audio: ["audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav"],
+  image: ["image/png", "image/jpeg", "image/webp"],
+}
+
+/** Max bytes for a document/audio/image upload (video has a larger limit later). */
+export const MEDIA_MAX_BYTES = 100 * 1024 * 1024
+
+/** The media kind for an allowlisted content type, or null when unsupported. */
+export function mediaKindForMime(contentType: string): MediaKind | null {
+  const normalized = contentType.trim().toLowerCase()
+  for (const kind of MEDIA_KINDS) {
+    if (MEDIA_ALLOWED_MIME[kind].includes(normalized)) return kind
+  }
+  return null
+}
+
+export const MEDIA_UPLOAD_PURPOSES = ["resource"] as const
+
+export const mediaUploadUrlInputSchema = z.object({
+  purpose: z.enum(MEDIA_UPLOAD_PURPOSES),
+  kind: z.enum(MEDIA_KINDS),
+  filename: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(255),
+  sizeBytes: z.number().int().positive(),
+})
+export type MediaUploadUrlInput = z.output<typeof mediaUploadUrlInputSchema>
+
+export const resourceCreateInputSchema = z.object({
+  objectKey: z.string().trim().min(1).max(512),
+  kind: z.enum(MEDIA_KINDS),
+  title: z.string().trim().min(1, "Title is required.").max(200),
+  downloadAllowed: z.boolean().default(true),
+})
+export type ResourceCreateInput = z.output<typeof resourceCreateInputSchema>
+
+export const resourceUpdateInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  downloadAllowed: z.boolean().optional(),
+})
+export type ResourceUpdateInput = z.output<typeof resourceUpdateInputSchema>
+
 export const ENROLLMENT_STATUSES = ["active", "completed"] as const
 export const ENROLLMENT_STATUS_LABELS = {
   active: "Active",

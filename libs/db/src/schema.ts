@@ -38,4 +38,10 @@ export {
   lessonProgressRelations,
   lessonRelations,
 } from "./schemas/learning-schema.js"
+export {
+  courseResource,
+  courseResourceRelations,
+  mediaKind,
+  organizationStorage,
+} from "./schemas/media-schema.js"
 export { notification } from "./schemas/notification-schema.js"

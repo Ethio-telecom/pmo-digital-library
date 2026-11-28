@@ -6,6 +6,7 @@ import {
   employee,
   enrollment,
   lesson,
+  organizationStorage,
 } from "@et/db"
 import { sql } from "drizzle-orm"
 import { z } from "zod"
@@ -215,6 +216,17 @@ async function seedLearnerEnrollment(learnerId: string) {
 async function seed() {
   await seedRolesAndPermissions()
   console.log("Seeded admin and learner role definitions")
+
+  await db
+    .insert(organizationStorage)
+    .values({
+      id: "default",
+      quotaBytes: Number(
+        process.env.STORAGE_QUOTA_BYTES ?? 50 * 1024 * 1024 * 1024
+      ),
+    })
+    .onConflictDoNothing({ target: organizationStorage.id })
+  console.log("Seeded default organization storage quota")
 
   const adminId = await ensureUser(seedAdmin)
   const learnerId = await ensureUser(seedLearner)

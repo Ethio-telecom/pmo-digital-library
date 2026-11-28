@@ -33,6 +33,7 @@ const INTEGRATION_FILES = [
   "test/courses.integration.test.ts",
   "test/enrollments.integration.test.ts",
   "test/learning-progress.integration.test.ts",
+  "test/media.integration.test.ts",
   "test/certificates.integration.test.ts",
   "test/audit.integration.test.ts",
   "test/notifications.integration.test.ts",
@@ -42,6 +43,8 @@ function databaseEnv(databaseUrl) {
   return {
     ...process.env,
     DATABASE_URL: databaseUrl,
+    // Keep integration tests hermetic: never require MinIO/S3.
+    STORAGE_DRIVER: "memory",
     PERMISSION_INTEGRATION_TEST: "1",
     AUDIT_INTEGRATION_TEST: "1",
     NOTIFICATION_INTEGRATION_TEST: "1",

@@ -13,6 +13,7 @@ import {
 import {
   course,
   courseModule,
+  courseResource,
   type DatabaseTransaction,
   db,
   enrollment,
@@ -172,7 +173,47 @@ export class CoursesService {
       .from(enrollment)
       .where(eq(enrollment.courseId, id))
 
-    return { ...row, enrollmentCount: enrolled?.value ?? 0 }
+    // Attach resources per lesson (separate query avoids a circular schema join).
+    const lessonIds = row.modules.flatMap((module) =>
+      module.lessons.map((lessonRow) => lessonRow.id)
+    )
+    const resourceRows = await db
+      .select()
+      .from(courseResource)
+      .where(
+        lessonIds.length > 0
+          ? inArray(courseResource.lessonId, lessonIds)
+          : sql`false`
+      )
+      .orderBy(asc(courseResource.createdAt))
+    const resources = resourceRows.map((resource) => ({
+      id: resource.id,
+      lessonId: resource.lessonId,
+      kind: resource.kind,
+      title: resource.title,
+      mimeType: resource.mimeType,
+      sizeBytes: resource.sizeBytes,
+      downloadAllowed: resource.downloadAllowed,
+      createdAt: resource.createdAt,
+    }))
+    const resourcesByLesson = new Map<string, typeof resources>()
+    for (const resource of resources) {
+      const list = resourcesByLesson.get(resource.lessonId) ?? []
+      list.push(resource)
+      resourcesByLesson.set(resource.lessonId, list)
+    }
+
+    return {
+      ...row,
+      modules: row.modules.map((module) => ({
+        ...module,
+        lessons: module.lessons.map((lessonRow) => ({
+          ...lessonRow,
+          resources: resourcesByLesson.get(lessonRow.id) ?? [],
+        })),
+      })),
+      enrollmentCount: enrolled?.value ?? 0,
+    }
   }
 
   async create(userId: string, input: CourseInput) {

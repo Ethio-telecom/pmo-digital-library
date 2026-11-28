@@ -137,6 +137,41 @@ export async function completeLesson(
   )
 }
 
+export type LearnerResource = {
+  id: string
+  kind: "document" | "audio" | "image"
+  title: string
+  mimeType: string
+  sizeBytes: number
+  downloadAllowed: boolean
+  url: string
+}
+
+export type LessonMedia = {
+  video: null
+  resources: LearnerResource[]
+}
+
+export async function getLessonMedia(lessonId: string): Promise<LessonMedia> {
+  return api<LessonMedia>(
+    `/api/v1/learning/lessons/${encodeURIComponent(lessonId)}/media`
+  )
+}
+
+export async function getResourceUrl(
+  resourceId: string
+): Promise<{ url: string; disposition: "inline" | "attachment" }> {
+  return api<{ url: string; disposition: "inline" | "attachment" }>(
+    `/api/v1/learning/resources/${encodeURIComponent(resourceId)}/url`
+  )
+}
+
+export const lessonMediaQueryOptions = (lessonId: string) =>
+  queryOptions({
+    queryKey: ["learning", "media", lessonId] as const,
+    queryFn: () => getLessonMedia(lessonId),
+  })
+
 export const enrollmentPageQueryOptions = (query: ListQuery) =>
   queryOptions({
     queryKey: ["enrollments", "page", query] as const,

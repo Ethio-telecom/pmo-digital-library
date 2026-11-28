@@ -1,5 +1,6 @@
 import {
   useMutation,
+  useQuery,
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
@@ -10,8 +11,14 @@ import {
   ChevronRightIcon,
   CircleIcon,
   CopyIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  ImageIcon,
   ListChecksIcon,
   LockIcon,
+  MusicIcon,
+  PaperclipIcon,
 } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -19,12 +26,15 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   completeLesson,
+  getResourceUrl,
   learnerCourseQueryOptions,
+  lessonMediaQueryOptions,
 } from "@/features/enrollments"
 import type {
   LearnerCertificate,
   LearnerCourse,
   LearnerLesson,
+  LearnerResource,
 } from "@/features/enrollments/enrollments-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { cn } from "@/lib/utils"
@@ -320,6 +330,8 @@ function LessonBody({
         {lesson.content || t("No content for this lesson.")}
       </div>
 
+      {lesson.locked ? null : <LessonResources lessonId={lesson.id} />}
+
       <div className="flex flex-wrap items-center gap-3 border-t pt-4">
         {lesson.completed ? (
           <span className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
@@ -348,5 +360,94 @@ function LessonBody({
         )}
       </div>
     </section>
+  )
+}
+
+const RESOURCE_ICONS = {
+  document: FileTextIcon,
+  audio: MusicIcon,
+  image: ImageIcon,
+} as const
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/**
+ * The lesson's attached materials. Downloadable files open in a new tab; view-only
+ * files request a short-lived inline URL and open it (no download link is offered).
+ */
+function LessonResources({ lessonId }: Readonly<{ lessonId: string }>) {
+  const { t } = useI18n()
+  const { data, isLoading } = useQuery(lessonMediaQueryOptions(lessonId))
+  const resources = data?.resources ?? []
+
+  if (isLoading || resources.length === 0) return null
+
+  return (
+    <div className="flex flex-col gap-2 border-t pt-4">
+      <div className="flex items-center gap-2 text-sm font-medium">
+        <PaperclipIcon className="size-4 text-muted-foreground" />
+        {t("Materials")}
+      </div>
+      <ul className="flex flex-col divide-y rounded-md border">
+        {resources.map((resource) => (
+          <ResourceRow key={resource.id} resource={resource} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ResourceRow({ resource }: Readonly<{ resource: LearnerResource }>) {
+  const { t } = useI18n()
+  const Icon = RESOURCE_ICONS[resource.kind]
+
+  const open = useMutation({
+    mutationFn: () => getResourceUrl(resource.id),
+    onSuccess: ({ url }) => {
+      window.open(url, "_blank", "noopener,noreferrer")
+    },
+    onError: (error) =>
+      toast.error(
+        error instanceof Error ? error.message : t("Unable to open material")
+      ),
+  })
+
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+      <div className="flex min-w-0 items-center gap-2">
+        <Icon className="size-4 shrink-0 text-muted-foreground" />
+        <span className="truncate text-sm">{resource.title}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {formatBytes(resource.sizeBytes)}
+        </span>
+        {resource.downloadAllowed ? null : (
+          <Badge variant="outline" className="text-xs text-muted-foreground">
+            {t("View only")}
+          </Badge>
+        )}
+      </div>
+      <Button
+        variant="ghost"
+        size="sm"
+        disabled={open.isPending}
+        onClick={() => open.mutate()}
+      >
+        {resource.downloadAllowed ? (
+          <>
+            <DownloadIcon data-icon="inline-start" />
+            {t("Download")}
+          </>
+        ) : (
+          <>
+            <ExternalLinkIcon data-icon="inline-start" />
+            {t("Open")}
+          </>
+        )}
+      </Button>
+    </li>
   )
 }

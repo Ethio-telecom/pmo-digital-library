@@ -209,7 +209,7 @@ flowchart LR
 
 ### Vertical slices
 
-#### S1 — Media storage foundation and learning resources · planned
+#### S1 — Media storage foundation and learning resources · done
 **Issue:** _added by `/to-issues`_
 
 **Outcome:** An instructor uploads a document/audio/image resource to a course lesson; an enrolled learner opens it; a view-only resource cannot be downloaded while a download-allowed one can; storage is real object storage behind a gated, backend-authorized download.

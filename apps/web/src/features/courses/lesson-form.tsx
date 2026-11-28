@@ -32,6 +32,7 @@ import { useI18n } from "@/features/i18n/i18n-provider"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
 import type { Lesson } from "./courses-api"
 import { addLesson, updateLesson } from "./courses-api"
+import { LessonMaterials } from "./lesson-materials"
 
 const formSchema = z.object({
   title: z
@@ -239,6 +240,14 @@ export function LessonForm({
             />
           </FieldGroup>
         </form>
+        {lesson ? (
+          <div className="shrink-0 pt-2">
+            <LessonMaterials
+              lesson={lesson}
+              structureLocked={structureLocked}
+            />
+          </div>
+        ) : null}
         <DialogFooter className="-mx-6 -mb-6 shrink-0">
           <DialogClose render={<Button variant="outline" />}>
             {t("Cancel")}

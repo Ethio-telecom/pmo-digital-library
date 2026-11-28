@@ -57,6 +57,13 @@
       "when": 1795863408123,
       "tag": "0007_cynical_chimera",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795864097057,
+      "tag": "0008_organic_trish_tilby",
+      "breakpoints": true
     }
   ]
 }

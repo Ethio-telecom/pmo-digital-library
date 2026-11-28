@@ -56,6 +56,18 @@ export type Lesson = {
   position: number
   createdAt: string
   updatedAt: string
+  resources?: CourseResource[]
+}
+
+export type CourseResource = {
+  id: string
+  lessonId: string
+  kind: "document" | "audio" | "image"
+  title: string
+  mimeType: string
+  sizeBytes: number
+  downloadAllowed: boolean
+  createdAt: string
 }
 
 export type CourseModule = {
@@ -177,3 +189,67 @@ export const courseQueryOptions = (id: string) =>
     queryKey: ["courses", id] as const,
     queryFn: () => getCourse(id),
   })
+
+export type MediaUploadUrl = { uploadUrl: string; objectKey: string }
+
+/** Requests a presigned upload URL, PUTs the bytes to storage, and returns the key. */
+export async function uploadResourceFile(
+  lessonId: string,
+  input: {
+    kind: "document" | "audio" | "image"
+    file: File
+    contentType: string
+  }
+): Promise<string> {
+  const presign = await api<MediaUploadUrl>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/media/upload-url`,
+    json("POST", {
+      purpose: "resource",
+      kind: input.kind,
+      filename: input.file.name,
+      contentType: input.contentType,
+      sizeBytes: input.file.size,
+    })
+  )
+  const put = await fetch(presign.uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": input.contentType },
+    body: input.file,
+  })
+  if (!put.ok) throw new Error("Upload failed")
+  return presign.objectKey
+}
+
+export async function attachResource(
+  lessonId: string,
+  input: {
+    objectKey: string
+    kind: "document" | "audio" | "image"
+    title: string
+    downloadAllowed: boolean
+  }
+): Promise<CourseResource> {
+  return api<CourseResource>(
+    `/api/v1/lessons/${encodeURIComponent(lessonId)}/resources`,
+    json("POST", input)
+  )
+}
+
+export async function updateResource(
+  resourceId: string,
+  input: { title?: string; downloadAllowed?: boolean }
+): Promise<CourseResource> {
+  return api<CourseResource>(
+    `/api/v1/resources/${encodeURIComponent(resourceId)}`,
+    json("PATCH", input)
+  )
+}
+
+export async function deleteResource(
+  resourceId: string
+): Promise<{ ok: true }> {
+  return api<{ ok: true }>(
+    `/api/v1/resources/${encodeURIComponent(resourceId)}`,
+    { method: "DELETE" }
+  )
+}
