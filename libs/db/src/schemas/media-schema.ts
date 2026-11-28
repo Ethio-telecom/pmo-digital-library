@@ -11,7 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { user } from "./auth-schema.js"
-import { lesson } from "./learning-schema.js"
+import { enrollment, lesson } from "./learning-schema.js"
 
 /**
  * Downloadable/view-only learning materials. Bytes live in object storage; this
@@ -154,6 +154,51 @@ export const lessonVideoRenditionRelations = relations(
     }),
   })
 )
+
+/**
+ * A learner's mutable playback position and watched progress for one lesson
+ * video, unique per (enrollment, lesson). Distinct from `lesson_progress` (which
+ * records *completion*, immutable and timestamped): this row accumulates viewing
+ * across sessions so the player can resume and complete at the threshold
+ * (LRN-004, LRN-007). Completion is still written once to `lesson_progress`.
+ */
+export const videoProgress = pgTable(
+  "video_progress",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lesson.id, { onDelete: "cascade" }),
+    positionSeconds: integer("position_seconds").default(0).notNull(),
+    durationSeconds: integer("duration_seconds"),
+    percent: integer("percent").default(0).notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("video_progress_enrollment_lesson_uidx").on(
+      table.enrollmentId,
+      table.lessonId
+    ),
+  ]
+)
+
+export const videoProgressRelations = relations(videoProgress, ({ one }) => ({
+  enrollment: one(enrollment, {
+    fields: [videoProgress.enrollmentId],
+    references: [enrollment.id],
+  }),
+  lesson: one(lesson, {
+    fields: [videoProgress.lessonId],
+    references: [lesson.id],
+  }),
+}))
 
 /**
  * Per-organization storage quota. Single seeded row (`id = 'default'`) this

@@ -19,8 +19,10 @@ import {
   LockIcon,
   MusicIcon,
   PaperclipIcon,
+  PlayCircleIcon,
+  RotateCcwIcon,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -37,6 +39,7 @@ import {
   getResourceUrl,
   learnerCourseQueryOptions,
   lessonMediaQueryOptions,
+  recordVideoProgress,
 } from "@/features/enrollments"
 import type {
   LearnerCertificate,
@@ -285,6 +288,17 @@ function CourseOutline({
                   >
                     {lesson.title}
                   </span>
+                  {lesson.hasVideo && !lesson.completed ? (
+                    <span
+                      className="flex items-center gap-1 text-[0.7rem] text-muted-foreground tabular-nums"
+                      title={t("Video watched")}
+                    >
+                      <PlayCircleIcon className="size-3.5 shrink-0" />
+                      {lesson.videoPercent > 0
+                        ? `${lesson.videoPercent}%`
+                        : null}
+                    </span>
+                  ) : null}
                   {lesson.isMandatory ? null : (
                     <span className="text-xs text-muted-foreground">
                       {t("Optional")}
@@ -335,7 +349,9 @@ function LessonBody({
         ) : null}
       </div>
 
-      {lesson.locked ? null : <LessonVideoPlayer lessonId={lesson.id} />}
+      {lesson.locked ? null : (
+        <LessonVideoPlayer key={lesson.id} lesson={lesson} />
+      )}
 
       <div className="text-sm leading-6 whitespace-pre-wrap text-foreground/90 wrap-anywhere">
         {lesson.content || t("No content for this lesson.")}
@@ -386,17 +402,83 @@ function formatBytes(bytes: number) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** `m:ss` (or `h:mm:ss`) for a resume cue. */
+function formatDuration(totalSeconds: number) {
+  const seconds = Math.max(0, Math.floor(totalSeconds))
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const secs = seconds % 60
+  const mm = hours > 0 ? String(minutes).padStart(2, "0") : String(minutes)
+  const ss = String(secs).padStart(2, "0")
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`
+}
+
 /**
  * The lesson's video (if any): an inline player streaming from a signed,
  * range-capable URL, with subtitle tracks and a resolution selector when the
  * source provides them (no transcoding; only instructor-uploaded tracks appear).
  * A view-only video exposes no download affordance (BR-021).
+ *
+ * Playback is remembered: the last watched position is restored on open, the
+ * position/watched progress is posted (throttled) while playing and on pause /
+ * seek / tab-hide, and crossing the video's completion threshold completes the
+ * lesson via the same completion flow the "Mark complete" button uses.
  */
-function LessonVideoPlayer({ lessonId }: Readonly<{ lessonId: string }>) {
+function LessonVideoPlayer({ lesson }: Readonly<{ lesson: LearnerLesson }>) {
   const { t } = useI18n()
-  const { data } = useQuery(lessonMediaQueryOptions(lessonId))
+  const queryClient = useQueryClient()
+  const { data } = useQuery(lessonMediaQueryOptions(lesson.id))
   const video = data?.video ?? null
   const [renditionLabel, setRenditionLabel] = useState<string>("")
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const lastSentRef = useRef(0)
+  const initialPercent = video?.percent ?? 0
+
+  // Post the current position (rounded), skipping duplicate posts. Used by the
+  // throttled timer and by pause/seek/tab-hide. Errors are ignored: the next
+  // tick retries; a dropped progress ping must never disrupt playback.
+  const sendProgress = useRef(() => {
+    const element = videoRef.current
+    if (!element) return
+    const positionSeconds = Math.floor(element.currentTime)
+    if (positionSeconds === lastSentRef.current) return
+    lastSentRef.current = positionSeconds
+    recordVideoProgress(lesson.id, {
+      positionSeconds,
+      ...(Number.isFinite(element.duration) && element.duration > 0
+        ? { durationSeconds: Math.round(element.duration) }
+        : {}),
+    })
+      .then((result) => {
+        // When this watch crosses the threshold, the lesson completes (and the
+        // course may complete). Refresh so the outline, progress header, and
+        // completion banner reflect it immediately.
+        if (result.lessonCompleted) {
+          void queryClient.invalidateQueries({ queryKey: ["learning"] })
+        }
+      })
+      .catch(() => undefined)
+  })
+
+  useEffect(() => {
+    // Throttle: every ~15s of playback.
+    const timer = window.setInterval(() => {
+      const element = videoRef.current
+      if (element && !element.paused) sendProgress.current()
+    }, 15_000)
+    // Flush on pause, seek completion, and when the tab is hidden/closed.
+    const flush = () => sendProgress.current()
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") sendProgress.current()
+    }
+    document.addEventListener("visibilitychange", onVisibility)
+    window.addEventListener("pagehide", flush)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener("visibilitychange", onVisibility)
+      window.removeEventListener("pagehide", flush)
+    }
+  }, [])
 
   if (!video) return null
 
@@ -404,17 +486,41 @@ function LessonVideoPlayer({ lessonId }: Readonly<{ lessonId: string }>) {
     (rendition) => rendition.label === renditionLabel
   )
   const source = activeRendition?.url ?? video.streamUrl
+  const resumeAt = video.lastPositionSeconds
+  const startsMidway = resumeAt > 1
 
   return (
     <div className="flex flex-col gap-2">
+      {startsMidway ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <RotateCcwIcon className="size-3.5" />
+          {t("Resuming where you left off")} · {formatDuration(resumeAt)}
+          {initialPercent > 0 ? ` (${initialPercent}%)` : ""}
+        </p>
+      ) : null}
       {/* biome-ignore lint/a11y/useMediaCaption: captions are optional; tracks render below when provided */}
       <video
         key={source}
+        ref={videoRef}
         controls
         controlsList="nodownload noplaybackrate"
         disablePictureInPicture
         preload="metadata"
         className="aspect-video w-full rounded-md bg-black"
+        onLoadedMetadata={() => {
+          // Restore the saved position once metadata (and duration) is known.
+          const element = videoRef.current
+          if (element && startsMidway) {
+            const max = Number.isFinite(element.duration)
+              ? element.duration - 1
+              : resumeAt
+            element.currentTime = Math.max(0, Math.min(resumeAt, max))
+            lastSentRef.current = Math.floor(element.currentTime)
+          }
+        }}
+        onPause={() => sendProgress.current()}
+        onSeeked={() => sendProgress.current()}
+        onEnded={() => sendProgress.current()}
       >
         <source src={source} type={video.mimeType} />
         {video.captions.map((caption) => (

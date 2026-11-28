@@ -49,5 +49,7 @@ export {
   lessonVideoRenditionRelations,
   mediaKind,
   organizationStorage,
+  videoProgress,
+  videoProgressRelations,
 } from "./schemas/media-schema.js"
 export { notification } from "./schemas/notification-schema.js"

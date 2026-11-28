@@ -4,6 +4,8 @@ import {
   type EnrollmentListQuery,
   enrollmentInputSchema,
   enrollmentListQuerySchema,
+  type VideoProgressInput,
+  videoProgressInputSchema,
 } from "@et/contracts"
 import {
   Body,
@@ -76,6 +78,22 @@ export class LearningController {
     return this.enrollments.completeLesson(
       session.user.id,
       lessonId,
+      conditions
+    )
+  }
+
+  @Post("lessons/:lessonId/video-progress")
+  @UsePermision("update", "Enrollment")
+  videoProgress(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Body({ schema: videoProgressInputSchema }) body: VideoProgressInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.enrollments.recordVideoProgress(
+      session.user.id,
+      lessonId,
+      body,
       conditions
     )
   }

@@ -26,6 +26,7 @@ import {
   lessonVideoCaption,
   lessonVideoRendition,
   organizationStorage,
+  videoProgress,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import { and, count, eq, type SQL, sql } from "drizzle-orm"
@@ -746,7 +747,7 @@ export class MediaService {
   private async assertLearnerEnrollment(
     conditions: SQL,
     courseId: string
-  ): Promise<void> {
+  ): Promise<{ enrollmentId: string }> {
     const row = await db.query.enrollment.findFirst({
       columns: { id: true },
       where: and(conditions, eq(enrollment.courseId, courseId)),
@@ -754,6 +755,7 @@ export class MediaService {
     if (!row) {
       apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
     }
+    return { enrollmentId: row.id }
   }
 
   /** Loads a lesson's video with its caption tracks and renditions, or null. */
@@ -780,7 +782,10 @@ export class MediaService {
     })
     if (!moduleRow) apiError(HttpStatus.NOT_FOUND, "Module not found")
 
-    await this.assertLearnerEnrollment(conditions, moduleRow.courseId)
+    const { enrollmentId } = await this.assertLearnerEnrollment(
+      conditions,
+      moduleRow.courseId
+    )
 
     const resources = await db.query.courseResource.findMany({
       where: eq(courseResource.lessonId, lessonId),
@@ -803,10 +808,20 @@ export class MediaService {
       mimeType: string
       durationSeconds: number | null
       completionThresholdPercent: number
+      lastPositionSeconds: number
+      percent: number
       captions: Array<{ language: string; label: string; url: string }>
       renditions: Array<{ label: string; heightPx: number; url: string }>
     } | null = null
     if (videoRow) {
+      // The learner's own saved viewing position for resume (LRN-004).
+      const progressRow = await db.query.videoProgress.findFirst({
+        columns: { positionSeconds: true, percent: true },
+        where: and(
+          eq(videoProgress.enrollmentId, enrollmentId),
+          eq(videoProgress.lessonId, lessonId)
+        ),
+      })
       const streamUrl = await this.storage.presignStream(videoRow.objectKey, {
         contentType: videoRow.mimeType,
       })
@@ -815,6 +830,8 @@ export class MediaService {
         mimeType: videoRow.mimeType,
         durationSeconds: videoRow.durationSeconds,
         completionThresholdPercent: videoRow.completionThresholdPercent,
+        lastPositionSeconds: progressRow?.positionSeconds ?? 0,
+        percent: progressRow?.percent ?? 0,
         captions: await Promise.all(
           videoRow.captions.map(async (caption) => ({
             language: caption.language,

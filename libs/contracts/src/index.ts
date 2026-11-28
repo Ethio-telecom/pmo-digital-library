@@ -251,6 +251,27 @@ export const VIDEO_COMPLETION_THRESHOLD_DEFAULT = 90
 export const VIDEO_COMPLETION_THRESHOLD_MIN = 1
 export const VIDEO_COMPLETION_THRESHOLD_MAX = 100
 
+/**
+ * Learner playback update. `positionSeconds` is the last watched position;
+ * `durationSeconds` is the media duration the client measured. The API computes
+ * watched percent against the video's recorded duration (falling back to the
+ * client value), persists it, and completes the video lesson at the threshold.
+ */
+export const videoProgressInputSchema = z.object({
+  positionSeconds: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60 * 60),
+  durationSeconds: z
+    .number()
+    .int()
+    .positive()
+    .max(24 * 60 * 60)
+    .optional(),
+})
+export type VideoProgressInput = z.output<typeof videoProgressInputSchema>
+
 /** True when the content type is an allowlisted video source. */
 export function isAllowedVideoMime(contentType: string): boolean {
   return VIDEO_ALLOWED_MIME.includes(

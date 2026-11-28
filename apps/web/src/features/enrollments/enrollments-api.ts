@@ -61,6 +61,8 @@ export type LearnerLesson = {
   completed: boolean
   completedAt: string | null
   locked: boolean
+  hasVideo: boolean
+  videoPercent: number
 }
 
 export type LearnerModule = {
@@ -164,6 +166,8 @@ export type LearnerVideo = {
   mimeType: string
   durationSeconds: number | null
   completionThresholdPercent: number
+  lastPositionSeconds: number
+  percent: number
   captions: LearnerVideoCaption[]
   renditions: LearnerVideoRendition[]
 }
@@ -184,6 +188,24 @@ export async function getResourceUrl(
 ): Promise<{ url: string; disposition: "inline" | "attachment" }> {
   return api<{ url: string; disposition: "inline" | "attachment" }>(
     `/api/v1/learning/resources/${encodeURIComponent(resourceId)}/url`
+  )
+}
+
+export type VideoProgressResult = {
+  percent: number
+  videoCompleted: boolean
+  lessonCompleted: boolean
+  progress: Progress
+  completed: boolean
+}
+
+export async function recordVideoProgress(
+  lessonId: string,
+  input: { positionSeconds: number; durationSeconds?: number }
+): Promise<VideoProgressResult> {
+  return api<VideoProgressResult>(
+    `/api/v1/learning/lessons/${encodeURIComponent(lessonId)}/video-progress`,
+    json("POST", input)
   )
 }
 
