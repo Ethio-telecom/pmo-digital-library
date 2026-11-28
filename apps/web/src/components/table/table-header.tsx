@@ -36,6 +36,8 @@ export function TableHeader<TData extends RowData>({
   filters,
   columnLabels = {},
   tools,
+  view,
+  showColumns = true,
   children,
 }: {
   table: ReactTable<typeof dataTableFeatures, TData>
@@ -52,6 +54,10 @@ export function TableHeader<TData extends RowData>({
   }
   columnLabels?: Record<string, string>
   tools?: ReactNode
+  /** An optional display switch (e.g. table ⇄ cards) shown before column visibility. */
+  view?: ReactNode
+  /** Whether to show the column-visibility menu; hide it in non-table views. */
+  showColumns?: boolean
   children?: ReactNode
 }) {
   const { t } = useI18n()
@@ -90,44 +96,49 @@ export function TableHeader<TData extends RowData>({
       <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2">
         {filters ? <TableFilters label={label} {...filters} /> : null}
         {tools}
-        <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            <Columns3Icon data-icon="inline-start" />
-            {t("Columns")}
-            <ChevronDownIcon data-icon="inline-end" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-36">
-            <DropdownMenuGroup>
-              {table
-                .getAllColumns()
-                .filter(
-                  (column) =>
-                    column.getCanHide() &&
-                    (column.accessorFn !== undefined ||
-                      typeof column.columnDef.header === "string")
-                )
-                .map((column) => {
-                  const header = column.columnDef.header
-                  const name =
-                    typeof header === "string"
-                      ? header
-                      : (columnLabels[column.id] ?? column.id)
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={column.id}
-                      className="capitalize"
-                      checked={column.getIsVisible()}
-                      onCheckedChange={(value) =>
-                        column.toggleVisibility(!!value)
-                      }
-                    >
-                      {t(name)}
-                    </DropdownMenuCheckboxItem>
+        {view}
+        {showColumns ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={<Button variant="outline" size="sm" />}
+            >
+              <Columns3Icon data-icon="inline-start" />
+              {t("Columns")}
+              <ChevronDownIcon data-icon="inline-end" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-36">
+              <DropdownMenuGroup>
+                {table
+                  .getAllColumns()
+                  .filter(
+                    (column) =>
+                      column.getCanHide() &&
+                      (column.accessorFn !== undefined ||
+                        typeof column.columnDef.header === "string")
                   )
-                })}
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                  .map((column) => {
+                    const header = column.columnDef.header
+                    const name =
+                      typeof header === "string"
+                        ? header
+                        : (columnLabels[column.id] ?? column.id)
+                    return (
+                      <DropdownMenuCheckboxItem
+                        key={column.id}
+                        className="capitalize"
+                        checked={column.getIsVisible()}
+                        onCheckedChange={(value) =>
+                          column.toggleVisibility(!!value)
+                        }
+                      >
+                        {t(name)}
+                      </DropdownMenuCheckboxItem>
+                    )
+                  })}
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
         {children}
       </div>
     </div>

@@ -209,4 +209,10 @@ export const amharic: Record<string, string> = {
   "No courses match this filter": "ከዚህ ማጣሪያ ጋር የሚዛመድ ኮርስ የለም",
   "Try a different status filter to see your courses.":
     "ኮርሶችዎን ለማየት ሌላ የሁኔታ ማጣሪያ ይሞክሩ።",
+  Display: "ማሳያ",
+  Table: "ሠንጠረዥ",
+  Cards: "ካርዶች",
+  "No courses match your search": "ከፍለጋዎ ጋር የሚዛመድ ኮርስ የለም",
+  "Try a different search or filter to see more courses.":
+    "ተጨማሪ ኮርሶችን ለማየት ሌላ ፍለጋ ወይም ማጣሪያ ይሞክሩ።",
 }
