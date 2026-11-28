@@ -34,10 +34,10 @@ it("describes creation and failed login without treating new values as an update
   expect(
     eventSummary({
       ...event,
-      action: "PROJECT_CREATED",
-      resourceType: "project",
+      action: "COURSE_CREATED",
+      resourceType: "course",
     })
-  ).toBe("Project created")
+  ).toBe("Course created")
   expect(
     eventSummary({
       ...event,

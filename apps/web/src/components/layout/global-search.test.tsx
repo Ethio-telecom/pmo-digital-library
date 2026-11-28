@@ -21,9 +21,16 @@ vi.mock("@tanstack/react-query", async (original) => ({
   ...(await original<object>()),
   useQuery: (options: { queryKey: readonly unknown[]; enabled?: boolean }) => {
     state.queries.push(options)
-    if (options.queryKey[0] === "tasks") {
+    if (options.queryKey[0] === "employees") {
       return {
-        data: [{ id: "task-1", title: "Plan launch" }],
+        data: [
+          {
+            id: "employee-1",
+            employeeNumber: "EMP-0001",
+            name: "Ada Lovelace",
+            email: "ada@example.test",
+          },
+        ],
         isFetching: false,
       }
     }
@@ -47,36 +54,36 @@ afterEach(() => {
   state.queries.length = 0
 })
 
-it("opens with Ctrl+K and navigates to a matching task", () => {
+it("opens with Ctrl+K and navigates to a matching employee", () => {
   render(<GlobalSearch />)
   fireEvent.keyDown(document, { key: "k", ctrlKey: true })
   fireEvent.change(
     screen.getByRole("combobox", { name: "Search pages and records" }),
     {
-      target: { value: "launch" },
+      target: { value: "ada" },
     }
   )
-  fireEvent.click(screen.getByText("Plan launch"))
+  fireEvent.click(screen.getByText("Ada Lovelace"))
   expect(state.navigate).toHaveBeenCalledWith({
-    to: "/tasks/$taskId",
-    params: { taskId: "task-1" },
+    to: "/employees",
+    search: { q: "Ada Lovelace" },
   })
   expect(screen.queryByRole("dialog")).toBeNull()
 })
 
 it("hides forbidden pages and never runs their queries", () => {
-  state.denied.add("Task")
+  state.denied.add("Employee")
   render(<GlobalSearch />)
   fireEvent.click(screen.getByRole("button", { name: "Search" }))
-  expect(screen.queryByText("Tasks")).toBeNull()
+  expect(screen.queryByText("Employees")).toBeNull()
   fireEvent.change(
     screen.getByRole("combobox", { name: "Search pages and records" }),
     {
-      target: { value: "launch" },
+      target: { value: "ada" },
     }
   )
-  expect(screen.queryByText("Plan launch")).toBeNull()
+  expect(screen.queryByText("Ada Lovelace")).toBeNull()
   expect(
-    state.queries.find((query) => query.queryKey[0] === "tasks")?.enabled
+    state.queries.find((query) => query.queryKey[0] === "employees")?.enabled
   ).toBe(false)
 })

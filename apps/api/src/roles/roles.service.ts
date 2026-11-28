@@ -10,7 +10,7 @@ import {
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import { and, eq, inArray, ne, type SQL } from "drizzle-orm"
-import { ROLE_ADMIN, ROLE_USER } from "../authz/permissions.js"
+import { ROLE_ADMIN, ROLE_LEARNER } from "../authz/permissions.js"
 import {
   type AuditRecorder,
   auditChanges,
@@ -19,7 +19,7 @@ import {
 import { apiError } from "../http/api-error.js"
 import { assertDelegation, ensureRoleManager } from "./role-management.js"
 
-const isSystemRole = (key: string) => [ROLE_ADMIN, ROLE_USER].includes(key)
+const isSystemRole = (key: string) => [ROLE_ADMIN, ROLE_LEARNER].includes(key)
 const roleRelations = {
   rolePermissions: { with: { permission: true } },
   userRoles: { columns: { userId: true } },

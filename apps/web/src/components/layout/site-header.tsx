@@ -14,17 +14,19 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useAppAbility } from "@/features/authz"
+import { courseQueryOptions } from "@/features/courses/courses-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { LanguageSelect } from "@/features/i18n/language-select" // feature:i18n
 import { NotificationBell } from "@/features/notifications/notification-bell"
-import { projectQueryOptions } from "@/features/projects/projects-api"
-import { tasksQueryOptions } from "@/features/tasks/tasks-api"
 
 const pageTitles = [
   { to: "/dashboard", title: "Dashboard" },
-  { to: "/projects", title: "Projects" },
-  { to: "/tasks", title: "Tasks" },
-  { to: "/tags", title: "Tags" },
+  { to: "/courses", title: "Courses" },
+  { to: "/employees", title: "Employees" },
+  { to: "/enrollments", title: "Enrollments" },
+  { to: "/learning", title: "My Learning" },
+  { to: "/certificates", title: "Certificates" },
+  { to: "/profile", title: "My Profile" },
   { to: "/settings/users", title: "Users" },
   { to: "/settings/roles", title: "Roles" },
   { to: "/audit-logs", title: "Audit Logs" },
@@ -35,27 +37,16 @@ export function SiteHeader() {
   const { t } = useI18n()
   const matchRoute = useMatchRoute()
   const ability = useAppAbility()
-  const projectMatch = matchRoute({ to: "/projects/$projectId" })
-  const taskMatch = matchRoute({ to: "/tasks/$taskId" })
-  const projectId = projectMatch ? projectMatch.projectId : ""
-  const taskId = taskMatch ? taskMatch.taskId : ""
-  const { data: project } = useQuery({
-    ...projectQueryOptions(projectId),
-    enabled: Boolean(projectId) && ability.can("read", "Project"),
-  })
-  const { data: tasks } = useQuery({
-    ...tasksQueryOptions,
-    enabled: Boolean(taskId) && ability.can("read", "Task"),
+  const courseMatch = matchRoute({ to: "/courses/$courseId" })
+  const courseId = courseMatch ? courseMatch.courseId : ""
+  const { data: course } = useQuery({
+    ...courseQueryOptions(courseId),
+    enabled: Boolean(courseId) && ability.can("read", "Course"),
   })
   const title =
     pageTitles.find((page) => matchRoute({ to: page.to, fuzzy: true }))
-      ?.title ?? "Ethio telecom"
-  const detailTitle = projectId
-    ? (project?.name ?? t("Project"))
-    : taskId
-      ? (tasks?.find((task) => task.id === taskId)?.title ?? t("Task"))
-      : null
-  const parentPath = projectId ? "/projects" : "/tasks"
+      ?.title ?? "PMO Office"
+  const detailTitle = courseId ? (course?.title ?? t("Course")) : null
 
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
@@ -69,8 +60,8 @@ export function SiteHeader() {
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap text-base font-medium">
               <BreadcrumbItem className="shrink-0">
-                <BreadcrumbLink render={<Link to={parentPath} />}>
-                  {t(title)}
+                <BreadcrumbLink render={<Link to="/courses" />}>
+                  {t("Courses")}
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />

@@ -2,9 +2,9 @@
 
 ## Product Goal
 
-Give a single corporate organization one centralized platform to plan, organize, deliver, monitor, and evaluate employee training and professional development. The product connects training administration, learning delivery, and evaluation/compliance through shared employee, course, enrollment, and training records — covering self-paced online learning, instructor-led classroom training, and blended programs. It replaces fragmented, manual training administration with a consistent, auditable, permission-aware system that tracks mandatory/compliance training, progress, assessment outcomes, attendance, and certification.
+Give corporate organizations a centralized platform to plan, organize, deliver, monitor, and evaluate employee training and professional development — deployed for a single organization or for multiple organizations with isolated data (see CAP-22). The product connects training administration, learning delivery, and evaluation/compliance through shared employee, course, enrollment, and training records — covering self-paced online learning (including in-browser video streaming and downloadable/view-only document materials), instructor-led classroom training, and blended programs. It replaces fragmented, manual training administration with a consistent, auditable, permission-aware system that tracks mandatory/compliance training, progress, assessment outcomes, attendance, and certification.
 
-The product is a corporate training management platform, not a video-watching website. Its core business processes are connected lifecycles:
+The product is a corporate training management platform, not merely a video-watching website, but complete e-learning delivery — video lessons, document/audio materials, assessments, and certificates — is a first-class part of it. Its core business processes are connected lifecycles:
 
 - **Training administration:** training needs → training plans → programs → courses → approval.
 - **Learning delivery:** enrollment → online learning / classroom → assessment → completion.
@@ -13,6 +13,7 @@ The product is a corporate training management platform, not a video-watching we
 ## Users / Actors
 
 - **Super Administrator** — System-wide configuration, administrative accounts, roles, permissions, integrations, audit logs, and system monitoring.
+- **Platform Administrator** — Optional cross-organization administration for multi-organization deployments: manages the shared course library and platform-wide settings across organizations (see CAP-22).
 - **LMS Administrator** — User accounts, departments, categories, training operations, course administration, and general system operations.
 - **HR Administrator** — Employee profiles, imports, mandatory training rules, compliance monitoring, and employee training history.
 - **Training Manager** — Training needs, annual plans, program creation, approvals, resources, and training effectiveness.
@@ -75,6 +76,12 @@ flowchart TD
 - **BR-016** — Certificate revocation shall preserve the original issuance record.
 - **BR-017** — Course content changes shall not silently alter historical completion evidence.
 - **BR-018** — Training and enrollment approvals shall follow configured authorization rules.
+- **BR-019** — Uploaded learning content shall be validated against configured file-type and file-size limits before storage; unsupported or oversized files are rejected.
+- **BR-020** — Learning materials marked view-only shall not be downloadable by learners; download-allowed materials may be saved.
+- **BR-021** — Video and document content shall be served only to authorized, enrolled learners and assigned instructors through access-controlled delivery.
+- **BR-022** — An organization shall not exceed its configured storage quota; uploads that would exceed the quota are rejected.
+- **BR-023** — Every course, material, employee, enrollment, assignment, report, and learning record shall belong to exactly one organization, and tenant data shall not cross organization boundaries except through the shared course library.
+- **BR-024** — Content in the shared course library shall be managed by a platform administrator, while each adopting organization's learning records, progress, and completions remain its own.
 
 ## Lifecycles
 
@@ -348,27 +355,29 @@ flowchart LR
 
 ### CAP-07 — Learning Content and Curriculum Management
 
-**Goal:** Build and maintain the lesson-level curriculum and learning materials learners consume.
+**Goal:** Build and maintain the lesson-level curriculum and learning materials learners consume, including uploaded video and document resources stored in object storage.
 
 **Actors:** Instructors (assigned), LMS Administrator; all others read.
 
 **Requirements:**
-- Create, edit, reorder, and archive course modules.
-- Create lessons within modules.
-- Upload documents, videos, audio, presentations, and images.
+- Create, edit, reorder, and archive course modules; create lessons within modules; organize content as course → module → lesson (and optionally topic groupings within a module).
+- **Upload and store video lessons** to object storage (see CAP-23 for storage, streaming, size limits, supported formats, quotas, and backup).
+- **Upload and store learning materials:** PDF documents, PowerPoint presentations, Word documents, audio files, images, and other permitted material types.
+- **Support downloadable and view-only materials:** each resource is flagged download-allowed or view-only, and view-only resources must not expose a direct download URL.
+- **Allow instructors to update, replace, or remove learning materials**, with the previous version retained where version history applies.
 - Embed external learning resources where permitted. `(Should)`
 - Configure lesson availability and sequential completion rules.
 - Mark lessons as mandatory or optional.
 - Track learner access and lesson completion.
-- Support multiple learning resources per lesson.
+- Support multiple learning resources of mixed types per lesson.
 - Preview content before publishing.
 - Maintain content version history. `(Should)`
-- Validate file types, sizes, and access permissions.
+- Validate file types, sizes, and access permissions on upload; reject unsupported or oversized files with a deliberate 4xx.
 
 **Dependencies:** CAP-06
 
 **Open Questions:**
-- What file-type, size, and storage limits apply per organization and per lesson?
+- What file-type, size, and storage limits apply per organization and per lesson? (Default formats, per-file sizes, and per-organization storage quotas are defined in CAP-23; whether they are configurable per organization remains open.)
 
 ### CAP-08 — Enrollment Management
 
@@ -402,17 +411,22 @@ flowchart LR
 **Requirements:**
 - Provide a personalized learner dashboard.
 - Display enrolled courses, modules, and lessons.
-- Track lesson and course progress.
+- Track lesson and course progress, including completed and pending lessons.
+- Allow learners to learn at their own pace.
 - Allow learners to resume from their last learning activity.
 - Enforce configured prerequisite lesson completion.
 - Display course completion requirements and deadlines.
-- Track video progress where technically supported. `(Should)`
+- **Play video lessons directly inside the LMS via streamed playback** (no download required) with standard playback controls: play, pause, seek, volume, and fullscreen.
+- **Remember and restore the learner's last playback position** per video lesson.
+- **Track video completion and viewing progress** (percent watched / watched position) and mark a video lesson complete under the configured completion rule.
+- **Support subtitles/captions and multiple video resolutions** where the source provides them.
 - Record relevant learning activity timestamps.
 
-**Dependencies:** CAP-07, CAP-08
+**Dependencies:** CAP-07, CAP-08, CAP-23
 
 **Open Questions:**
-- Which completion rules (lesson completion, assessment pass, attendance) combine into course completion per course?
+- Which completion rules (lesson completion, assessment pass, video watched %, attendance) combine into course completion per course?
+- What watched-percentage or position threshold marks a video lesson complete by default?
 
 ### CAP-10 — Classroom and Instructor-Led Training
 
@@ -506,14 +520,15 @@ flowchart LR
 
 ### CAP-14 — Course Evaluation and Training Feedback
 
-**Goal:** Collect and aggregate learner feedback to measure course and instructor effectiveness.
+**Goal:** Collect learner feedback and enable course discussions and instructor interaction, and aggregate feedback to measure course and instructor effectiveness.
 
-**Actors:** Employees / Learners (respond), Training Manager and Instructors (analyze).
+**Actors:** Employees / Learners (respond / discuss), Instructors (interact), Training Manager and Instructors (analyze).
 
 **Requirements:**
 - Create configurable training evaluation questionnaires.
 - Support rating-scale and text-based questions.
 - Support anonymous feedback where configured. `(Should)`
+- **Provide per-course discussion threads where learners can post questions and feedback and instructors can reply** (instructor interaction). `(Should)`
 - Aggregate course and instructor evaluation results.
 - Generate course effectiveness reports. `(Should)`
 
@@ -521,6 +536,7 @@ flowchart LR
 
 **Open Questions:**
 - When is feedback anonymous vs attributed, and who may view individual responses?
+- Are course discussions moderated, and who can view or remove posts?
 
 ### CAP-15 — Certification Management
 
@@ -644,7 +660,7 @@ flowchart LR
 
 ### CAP-21 — System Administration and Configuration
 
-**Goal:** Let administrators configure organization-wide settings that govern the whole product for one organization.
+**Goal:** Let administrators configure organization-wide settings that govern the whole product for one organization (each organization configures its own instance settings; see CAP-22 for multi-organization isolation).
 
 **Actors:** Super Administrator, LMS Administrator.
 
@@ -656,15 +672,59 @@ flowchart LR
 - Configure course completion rules and assessment defaults.
 - Configure attendance thresholds and certificate validity rules.
 - Configure certificate and notification templates.
-- Configure file upload limits and allowed extensions.
+- Configure file upload limits, allowed extensions, and per-organization storage quotas.
 - Configure training categories and training periods.
 - Configure approval workflows and reminder schedules.
-- Support exactly one organization and one organizational hierarchy, without tenant isolation or tenant switching in the initial system.
+- Settings are organization-scoped: each organization maintains its own configuration and data isolation (see CAP-22).
 
 **Dependencies:** CAP-17, CAP-18
 
 **Open Questions:**
 - Which settings are organization-wide vs. overridable per department, course, or program?
+
+### CAP-22 — Multi-Organization Support
+
+**Goal:** Support multiple organizations on one platform with isolated courses, content, people, assignments, reports, and records, while allowing an optional platform-managed shared course library.
+
+**Actors:** Platform Administrator (shared library / cross-organization administration), and per-organization Super Administrator, LMS Administrator, and HR Administrator.
+
+**Requirements:**
+- Every course, learning material, video/document/audio asset, employee, instructor, administrator, training program, learning assignment, report, and learning record belongs to exactly one organization.
+- Each organization maintains its own **courses and learning materials**, **videos and document storage**, **employees, instructors, and administrators**, **training programs and learning assignments**, and **reports and learning records**.
+- Enforce tenant data isolation on every backend query and mutation; a user may only access data for organizations they are a member of. Authorization is enforced by backend services, not by navigation.
+- A **Platform Administrator** may optionally curate and manage a **shared course library** that multiple organizations can access. Courses shared from the library are read-only copies or references in the consuming organization; each organization's learning records, progress, and completions remain its own.
+- Organizations cannot see each other's people, content, progress, or reports unless content is explicitly shared via the shared course library.
+- Organization membership and roles are administered per organization; a platform administrator's cross-organization rights are explicitly granted and audited.
+
+**Dependencies:** CAP-01, CAP-02, CAP-06, CAP-07, CAP-08, CAP-15
+
+**Open Questions:**
+- Is multi-organization mandatory in the initial release, or a later increment layered on a single-organization deployment? (The MVP scope currently ships single-organization; this capability specifies the target requirements.)
+- When a shared-library course is adopted by an organization, is it copied at adoption time or referenced live?
+- Who governs platform-administrator access and the shared course library, and how are cross-organization actions audited?
+
+### CAP-23 — Video and Content Storage, Streaming, and Delivery
+
+**Goal:** Reliably store, stream, and deliver video and document learning content with defined limits, access control, quotas, and backup.
+
+**Actors:** Super Administrator and LMS Administrator (configure), Instructors (upload), platform/DevOps (operate); Employees / Learners (consume).
+
+**Requirements:**
+- **Storage:** Store uploaded videos and documents in object storage (e.g. S3-compatible), not in the application database; keep only metadata and object keys in the database.
+- **Video streaming:** Stream video for in-browser playback (HTTP range/segmented streaming) without requiring a full download; support adaptive/multiple resolutions and subtitle tracks where available.
+- **File-size limits:** Enforce configurable maximum file size per file and per upload type (default defined per organization); reject oversized uploads with a deliberate 4xx before storing.
+- **Supported formats:** Accept a defined allowlist of formats — at minimum video (e.g. MP4/H.264, WebM), documents (PDF, DOCX, PPTX), audio (MP3, M4A), and images (PNG, JPEG); reject unsupported types.
+- **Access permissions:** Serve content only to authorized learners/instructors through authenticated, time-limited URLs or a gated streaming endpoint; view-only materials must not expose a downloadable source; enforce access at the backend per enrollment/authorization.
+- **Storage quotas:** Enforce a per-organization storage quota (and optionally per-course limits); surface usage and block uploads that would exceed the quota.
+- **Backup:** Back up object storage/documents/media on a defined schedule consistent with the platform backup targets (see Backup and Disaster Recovery); backups encrypted and restorable.
+- **Retention:** Retain or purge media per organization retention policy without breaking historical completion records.
+
+**Dependencies:** CAP-07, CAP-09, CAP-22
+
+**Open Questions:**
+- What are the concrete default per-file size limits, allowed format allowlist, and per-organization storage quotas?
+- Is transcoding to multiple resolutions required in the initial release, or only pass-through streaming of pre-encoded sources?
+- Which object-storage provider and CDN are used per deployment, and what is the media backup/restore RPO/RTO?
 
 ## Cross-Cutting Requirements
 
@@ -706,7 +766,7 @@ flowchart LR
 - Passwords hashed with Argon2id or an appropriately configured bcrypt implementation.
 - Sensitive data encrypted at rest where applicable; backup files protected.
 - Backend authorization using least privilege; protection against common OWASP vulnerabilities (injection, XSS, CSRF, broken access control).
-- Uploaded files validated with size/type restrictions and restricted access.
+- Uploaded files validated with size/type restrictions, enforced per-organization storage quotas, and restricted access; view-only materials are served without a downloadable source (see CAP-23).
 - Rate-limited authentication; protected session and refresh-token handling.
 - MFA supported for privileged accounts. Secrets kept outside source code; restricted database credentials.
 
@@ -726,6 +786,7 @@ flowchart LR
 ### Backup and Disaster Recovery (initial targets)
 
 - Daily full database backup; transaction-log backup every 15 minutes where supported.
+- **Object storage / media backup:** back up uploaded videos and documents (object storage) on a defined schedule with the same encryption and restore guarantees as the database, so learning content is recoverable (see CAP-23).
 - **RPO** 15 minutes; **RTO** 4 hours.
 - Backup retention at least 30 days; backup encryption required; recovery tested at least quarterly.
 
@@ -760,10 +821,13 @@ flowchart LR
 
 ## Optional / Deferred Requirements
 
-- **Explicitly out of scope for the initial release:** payroll, salary processing, recruitment, leave management, and full HRIS functionality; external commercial course marketplace and public learner subscriptions; multi-tenant organization management; advanced AI tutoring and personalized recommendations; payment processing.
+- **Explicitly out of scope for the initial release:** payroll, salary processing, recruitment, leave management, and full HRIS functionality; external commercial course marketplace and public learner subscriptions; advanced AI tutoring and personalized recommendations; payment processing.
+- **Multi-organization:** specified by CAP-22 (per-organization isolation plus an optional shared course library). Whether it is mandatory in the initial release or a later increment layered on the single-organization MVP is an open question; it is no longer treated as permanently out of scope.
 - **Marked "later release" by the source MVP plan:** advanced competency analytics (`TNA` competency capabilities), AI recommendations, SCORM/xAPI, and advanced HR integration.
 - **Future interoperability (not assumed in initial release):** SCORM 1.2/2004 and xAPI.
-- **Priority-later capabilities to sequence with `/scope`:** multi-factor authentication and SSO (`Should`), SMS notifications (`Should`), multiple instructors per course (`Should`), course review/publishing approval and version history (`Should`), content version history (`Should`), video-progress tracking (`Should`), virtual meeting links (`Should`), QR-code attendance (`Could`), anonymous feedback (`Should`), course effectiveness reports (`Should`), certificate expiry notifications (`Should`), assessment randomization (`Should`), assignment resubmission (`Should`), calendar and BI integrations (`Could`).
+- **Priority-later capabilities to sequence with `/scope`:** multi-factor authentication and SSO (`Should`), SMS notifications (`Should`), multiple instructors per course (`Should`), course review/publishing approval and version history (`Should`), content version history (`Should`), adaptive transcoding to multiple resolutions where not present in the source (`Should`), course discussions (`Should`), virtual meeting links (`Should`), QR-code attendance (`Could`), anonymous feedback (`Should`), course effectiveness reports (`Should`), certificate expiry notifications (`Should`), assessment randomization (`Should`), assignment resubmission (`Should`), calendar and BI integrations (`Could`).
+
+> Video playback, resume, progress tracking, and subtitle/resolution support are **core** requirements for the e-learning module (CAP-09, CAP-23), not deferred items.
 
 ## Unresolved Product Questions
 
@@ -771,4 +835,6 @@ flowchart LR
 - Is a full competency framework (skills, proficiency levels, gap analysis in CAP-05) part of the first release, or deferred as "advanced competency analytics"?
 - What depth of configurable approval workflows is required across plans, programs, courses, and enrollments — one shared workflow model, or per-domain chains?
 - What are the organization-wide defaults for completion rules, attendance thresholds, certificate validity, retake policy, and notification events, versus per-course overrides?
-- Which single organization's retention, privacy, and branding/localization policies must the initial release encode as defaults?
+- Is multi-organization (CAP-22) required in the initial release or a later increment, and when a shared-library course is adopted is it copied or referenced live?
+- What are the default per-file size limits, allowed format allowlist, per-organization storage quotas, and media backup RPO/RTO (CAP-23)?
+- Which organizations' retention, privacy, and branding/localization policies must the initial release encode as defaults?

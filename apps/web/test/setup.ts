@@ -1,44 +1,38 @@
-/**
- * jsdom does not expose `localStorage` in this setup because Node's own
- * experimental `localStorage` global (Node 22+) is not enabled without
- * `--localstorage-file`. Provide a small in-memory Storage so tests that
- * exercise persistence work deterministically.
- */
-class MemoryStorage implements Storage {
-  private store = new Map<string, string>()
+// Vitest runs these tests under jsdom. Node 26 also ships a native
+// `localStorage` global, but without `--localstorage-file` it is `undefined`
+// and exposed as an own, non-configurable property of `globalThis`. That
+// prevents jsdom from installing its browser-like `localStorage`, so
+// `window.localStorage` ends up undefined and any storage access throws.
+// Install an in-memory implementation so tests behave like a real browser.
+function createStorage(): Storage {
+  const store = new Map<string, string>()
 
-  get length() {
-    return this.store.size
-  }
-
-  clear() {
-    this.store.clear()
-  }
-
-  getItem(key: string) {
-    return this.store.has(key) ? (this.store.get(key) as string) : null
-  }
-
-  key(index: number) {
-    return Array.from(this.store.keys())[index] ?? null
-  }
-
-  removeItem(key: string) {
-    this.store.delete(key)
-  }
-
-  setItem(key: string, value: string) {
-    this.store.set(key, String(value))
+  return {
+    get length() {
+      return store.size
+    },
+    clear() {
+      store.clear()
+    },
+    getItem(key) {
+      return store.get(key) ?? null
+    },
+    key(index) {
+      return Array.from(store.keys())[index] ?? null
+    },
+    removeItem(key) {
+      store.delete(key)
+    },
+    setItem(key, value) {
+      store.set(key, String(value))
+    },
   }
 }
 
-const storage = new MemoryStorage()
-
-Object.defineProperty(window, "localStorage", {
-  value: storage,
-  configurable: true,
-})
-Object.defineProperty(globalThis, "localStorage", {
-  value: storage,
-  configurable: true,
-})
+if ((globalThis as { localStorage?: Storage }).localStorage === undefined) {
+  Object.defineProperty(globalThis, "localStorage", {
+    value: createStorage(),
+    configurable: true,
+    writable: true,
+  })
+}

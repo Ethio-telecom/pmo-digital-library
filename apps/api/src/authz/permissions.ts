@@ -23,11 +23,8 @@ export type AppAbility = MongoAbility<[Action, AppSubject]>
 export type AppAbilityRule = RawRuleOf<AppAbility>
 
 export const ROLE_ADMIN = "admin"
-export const ROLE_USER = "user"
+export const ROLE_LEARNER = "learner"
 export const USER_ID_PLACEHOLDER = "${user.id}"
-
-const CRUD_ACTIONS = ["create", "read", "update", "delete"] as const
-const CATALOG_SUBJECTS = ["Project", "Task", "Role", "User", "Tag"] as const
 
 type SeedPermission = {
   id: string
@@ -57,16 +54,6 @@ function adminPermissions(): SeedPermission[] {
   ]
 }
 
-function catalogPermissions(): SeedPermission[] {
-  return CATALOG_SUBJECTS.flatMap((recordSubject) =>
-    CRUD_ACTIONS.map((action) => ({
-      id: `perm_${action}_${recordSubject.toLowerCase()}`,
-      action,
-      subject: recordSubject,
-    }))
-  )
-}
-
 export const SEEDED_ROLES: SeedRole[] = [
   {
     id: "role_admin",
@@ -76,16 +63,46 @@ export const SEEDED_ROLES: SeedRole[] = [
     permissions: adminPermissions(),
   },
   {
-    id: "role_user",
-    key: ROLE_USER,
-    name: "User",
-    description:
-      "Can manage projects, tasks and tags, and read the user directory.",
-    permissions: catalogPermissions().filter(
-      (p) =>
-        !["Role", "User"].includes(p.subject) ||
-        (p.subject === "User" && p.action === "read")
-    ),
+    id: "role_learner",
+    key: ROLE_LEARNER,
+    name: "Learner",
+    description: "Can view their own employee profile and training records.",
+    permissions: [
+      {
+        id: "perm_read_employee_self",
+        action: "read",
+        subject: "Employee",
+        conditions: { id: USER_ID_PLACEHOLDER },
+      },
+      {
+        // Published courses only: a draft course is never learner-visible.
+        id: "perm_read_course_published",
+        action: "read",
+        subject: "Course",
+        conditions: { status: "published" },
+      },
+      {
+        // Scoped to the learner's own enrollments (employee.id = user.id).
+        id: "perm_read_enrollment_self",
+        action: "read",
+        subject: "Enrollment",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
+      {
+        // Lesson completion writes progress on the learner's own enrollment.
+        id: "perm_update_enrollment_self",
+        action: "update",
+        subject: "Enrollment",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
+      {
+        // The learner can read only their own issued certificates.
+        id: "perm_read_certificate_self",
+        action: "read",
+        subject: "Certificate",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
+    ],
   },
 ]
 

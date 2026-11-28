@@ -34,7 +34,6 @@ import {
 } from "@/components/ui/select"
 import { Can, useCurrentUserId } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
-import { tasksQueryOptions } from "@/features/tasks/tasks-api"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
 import type { CreateUserInput, UpdateUserInput, User } from "./users-api"
 import {
@@ -116,10 +115,7 @@ export function UsersForm({
         ? updateUser(user.id, { name: input.name, roleId: input.roleId })
         : createUser(input as CreateUserInput),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries(usersQueryOptions),
-        queryClient.invalidateQueries(tasksQueryOptions),
-      ])
+      await Promise.all([queryClient.invalidateQueries(usersQueryOptions)])
 
       if (isEdit && user.id === currentUserId) {
         await router.invalidate()

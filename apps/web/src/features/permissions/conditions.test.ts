@@ -11,8 +11,8 @@ import {
 import type { ConditionField } from "./permissions-api"
 
 const fields: ConditionField[] = [
-  { name: "assigneeId", type: "string", values: [] },
-  { name: "status", type: "string", values: ["todo", "done"] },
+  { name: "employeeId", type: "string", values: [] },
+  { name: "status", type: "string", values: ["active", "completed"] },
   { name: "enabled", type: "boolean", values: [] },
   { name: "amount", type: "number", values: [] },
 ]
@@ -21,39 +21,39 @@ describe("permission condition builder", () => {
   it("creates conditions enforceable by CASL for a custom action", () => {
     const conditions = conditionsFromRows(
       [
-        { ...newCondition(), field: "assigneeId", source: "user" },
+        { ...newCondition(), field: "employeeId", source: "user" },
         {
           ...newCondition(),
           field: "status",
           operator: "$in",
-          value: "todo\ndone",
+          value: "active\ncompleted",
         },
       ],
       fields
     )!
     expect(conditions).toEqual({
-      assigneeId: { $eq: USER_ID },
-      status: { $in: ["todo", "done"] },
+      employeeId: { $eq: USER_ID },
+      status: { $in: ["active", "completed"] },
     })
     const ability = createAppAbility([
-      { action: "approve", subject: "Task", conditions },
+      { action: "approve", subject: "Enrollment", conditions },
     ])
     expect(
       ability.can(
         "approve",
-        subject("Task", { assigneeId: USER_ID, status: "todo" })
+        subject("Enrollment", { employeeId: USER_ID, status: "active" })
       )
     ).toBe(true)
     expect(
       ability.can(
         "approve",
-        subject("Task", { assigneeId: "other", status: "todo" })
+        subject("Enrollment", { employeeId: "other", status: "active" })
       )
     ).toBe(false)
     expect(
       ability.can(
         "approve",
-        subject("Task", { assigneeId: USER_ID, status: "in_progress" })
+        subject("Enrollment", { employeeId: USER_ID, status: "paused" })
       )
     ).toBe(false)
   })
@@ -61,7 +61,7 @@ describe("permission condition builder", () => {
     const input = {
       amount: { $gte: 5, $lt: 10 },
       enabled: { $eq: false },
-      assigneeId: { $ne: null },
+      employeeId: { $ne: null },
       status: { $eq: "123" },
     }
     expect(conditionsFromRows(rowsFromConditions(input)!, fields)).toEqual(
@@ -69,8 +69,10 @@ describe("permission condition builder", () => {
     )
   })
   it("keeps unsupported or lossy conditions in JSON mode", () => {
-    expect(rowsFromConditions({ status: { $not: { $eq: "done" } } })).toBeNull()
-    expect(rowsFromConditions({ status: { $in: [null, "todo"] } })).toBeNull()
+    expect(
+      rowsFromConditions({ status: { $not: { $eq: "active" } } })
+    ).toBeNull()
+    expect(rowsFromConditions({ status: { $in: [null, "active"] } })).toBeNull()
     expect(rowsFromConditions({ status: " padded " })).toBeNull()
     expect(rowsFromConditions({ status: { $in: [] } })).toBeNull()
   })
@@ -78,7 +80,7 @@ describe("permission condition builder", () => {
     expect(() => conditionsFromRows([newCondition()], fields)).toThrow(
       "Choose a field"
     )
-    const row = { ...newCondition(), field: "status", value: "todo" }
+    const row = { ...newCondition(), field: "status", value: "active" }
     expect(() =>
       conditionsFromRows([row, { ...row, id: "other" }], fields)
     ).toThrow("only once")
@@ -100,8 +102,8 @@ describe("permission condition builder", () => {
     expect(() => parseConditionsJson('"text"')).toThrow("JSON object")
     expect(() => parseConditionsJson("{")).toThrow()
     expect(conditionsFromRows([], fields)).toBeNull()
-    expect(describeConditions({ assigneeId: USER_ID })).toBe(
-      "assigneeId is current user"
+    expect(describeConditions({ employeeId: USER_ID })).toBe(
+      "employeeId is current user"
     )
   })
 })

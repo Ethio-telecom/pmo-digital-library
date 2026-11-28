@@ -6,10 +6,10 @@ import {
   auditLog,
   closeDb,
   db,
+  employee,
   permission,
   role,
   rolePermission,
-  task,
   user,
   userRole,
 } from "@et/db"
@@ -42,7 +42,7 @@ test("shared permission CRUD, role assignment and authorization", {
   })
   await assignRoleByKey("test-admin", ROLE_ADMIN)
   const authz = new AuthzService({
-    subjects: { Permission: permission, Role: role, Task: task },
+    subjects: { Permission: permission, Role: role, Employee: employee },
     loadRules: (id) =>
       id === "test-admin" ? [{ action: "manage", subject: "all" }] : [],
   })
@@ -54,35 +54,35 @@ test("shared permission CRUD, role assignment and authorization", {
   try {
     await assert.rejects(
       permissions.create("denied", {
-        subject: "Task",
+        subject: "Employee",
         action: "approve",
         conditions: null,
       }),
       /permission/
     )
     const created = await permissions.create("test-admin", {
-      subject: "Task",
+      subject: "Employee",
       action: "approve",
       conditions: {
-        assigneeId: "${user.id}",
-        status: { $in: ["todo", "done"] },
+        id: "${user.id}",
+        employeeNumber: { $in: ["EMP-1", "EMP-2"] },
       },
     })
     assert.ok(created)
     permissionId = created.id
     await assert.rejects(
       permissions.create("test-admin", {
-        subject: "Task",
+        subject: "Employee",
         action: "approve",
         conditions: {
-          assigneeId: "${user.id}",
-          status: { $in: ["todo", "done"] },
+          id: "${user.id}",
+          employeeNumber: { $in: ["EMP-1", "EMP-2"] },
         },
       }),
       apiMessage(/already exists/)
     )
     const other = await permissions.create("test-admin", {
-      subject: "Task",
+      subject: "Employee",
       action: "revoke",
       conditions: null,
     })
@@ -91,11 +91,11 @@ test("shared permission CRUD, role assignment and authorization", {
         "test-admin",
         other.id,
         {
-          subject: "Task",
+          subject: "Employee",
           action: "approve",
           conditions: {
-            assigneeId: "${user.id}",
-            status: { $in: ["todo", "done"] },
+            id: "${user.id}",
+            employeeNumber: { $in: ["EMP-1", "EMP-2"] },
           },
         },
         sql`true`
@@ -130,7 +130,7 @@ test("shared permission CRUD, role assignment and authorization", {
       permissions.update(
         "test-admin",
         created.id,
-        { subject: "Task", action: "revoke", conditions: null },
+        { subject: "Employee", action: "revoke", conditions: null },
         sql`false`
       ),
       apiMessage(/not found/)
@@ -139,7 +139,7 @@ test("shared permission CRUD, role assignment and authorization", {
       permissions.update(
         "denied",
         created.id,
-        { subject: "Task", action: "revoke", conditions: null },
+        { subject: "Employee", action: "revoke", conditions: null },
         sql`true`
       ),
       /permission/
@@ -164,21 +164,25 @@ test("shared permission CRUD, role assignment and authorization", {
     assert.equal(
       ability.can(
         "approve",
-        subject("Task", { assigneeId: userId, status: "todo" })
+        subject("Employee", { id: userId, employeeNumber: "EMP-1" })
       ),
       true
     )
     assert.equal(
       ability.can(
         "approve",
-        subject("Task", { assigneeId: "someone-else", status: "todo" })
+        subject("Employee", { id: "someone-else", employeeNumber: "EMP-1" })
       ),
       false
     )
     await permissions.update(
       "test-admin",
       created.id,
-      { subject: "Task", action: "grant", conditions: { status: "done" } },
+      {
+        subject: "Employee",
+        action: "grant",
+        conditions: { employeeNumber: "EMP-2" },
+      },
       sql`true`
     )
     const shared = await roles.list(inArray(role.id, createdRoleIds))
@@ -186,7 +190,7 @@ test("shared permission CRUD, role assignment and authorization", {
     for (const item of shared)
       assert.deepEqual(
         item.permissions.map((p) => [p.id, p.action, p.conditions]),
-        [[created.id, "grant", { status: "done" }]]
+        [[created.id, "grant", { employeeNumber: "EMP-2" }]]
       )
     assert.equal(
       (await loadRulesForUser(userId)).every((rule) => rule.action === "grant"),

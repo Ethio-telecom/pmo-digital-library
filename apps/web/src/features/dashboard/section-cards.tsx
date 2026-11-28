@@ -32,141 +32,145 @@ export function SectionCards() {
   const number = (value: number) =>
     value.toLocaleString(language === "am" ? "am-ET" : "en-US")
   const ability = useAppAbility()
-  const canReadProjects = ability.can("read", "Project")
-  const canReadTasks = ability.can("read", "Task")
+  const canReadCourses = ability.can("read", "Course")
+  const canReadEmployees = ability.can("read", "Employee")
+  const canReadEnrollments = ability.can("read", "Enrollment")
+  const canReadCertificates = ability.can("read", "Certificate")
 
   const summary = useQuery(dashboardQueryOptions)
   const stats = summary.data?.stats ?? {
-    projectCount: 0,
-    projectsThisMonth: 0,
-    taggedProjectCount: 0,
-    taskCount: 0,
-    openTaskCount: 0,
-    todoCount: 0,
-    inProgressCount: 0,
-    doneCount: 0,
-    highPriorityOpenCount: 0,
-    overdueCount: 0,
+    courseCount: 0,
+    publishedCourseCount: 0,
+    employeeCount: 0,
+    enrollmentCount: 0,
+    activeEnrollmentCount: 0,
+    completedEnrollmentCount: 0,
     completionPercent: 0,
+    certificateCount: 0,
   }
-  const projectsPending = summary.isPending
-  const tasksPending = summary.isPending
+  const pending = summary.isPending
 
   return (
     <div className="grid grid-cols-1 gap-4 px-4 *:data-[slot=card]:bg-linear-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card *:data-[slot=card]:shadow-xs lg:px-6 @xl/main:grid-cols-2 @5xl/main:grid-cols-4 dark:*:data-[slot=card]:bg-card">
       <Card className="@container/card">
         <CardHeader>
-          <CardDescription>{t("Projects")}</CardDescription>
+          <CardDescription>{t("Courses")}</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {projectsPending ? "—" : formatCount(stats.projectCount)}
+            {pending ? "—" : formatCount(stats.courseCount)}
           </CardTitle>
           <CardAction>
             <Badge variant="outline">
-              {stats.projectsThisMonth > 0 ? (
+              {stats.publishedCourseCount > 0 ? (
                 <TrendingUpIcon />
               ) : (
                 <TrendingDownIcon />
               )}
-              {projectsPending
+              {pending
                 ? "—"
-                : `${stats.projectsThisMonth > 0 ? "+" : ""}${number(stats.projectsThisMonth)} ${t("this month")}`}
+                : `${number(stats.publishedCourseCount)} ${t("published")}`}
             </Badge>
           </CardAction>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
           <div className="line-clamp-1 flex gap-2 font-medium">
-            {stats.projectCount === 0
-              ? t("No projects yet")
+            {stats.courseCount === 0
+              ? t("No courses yet")
               : language === "am"
-                ? `${number(stats.taggedProjectCount)} ${t("projects tagged")}`
-                : `${stats.taggedProjectCount} ${pluralize(stats.taggedProjectCount, "project")} tagged`}
+                ? `${number(stats.publishedCourseCount)} ${t("of")} ${number(stats.courseCount)} ${t("published")}`
+                : `${stats.publishedCourseCount} of ${stats.courseCount} ${pluralize(stats.courseCount, "course")} published`}
           </div>
           <div className="text-muted-foreground">
-            {canReadProjects ? (
-              <Link to="/projects" className="hover:text-foreground">
-                {t("View all projects")}
+            {canReadCourses ? (
+              <Link to="/courses" className="hover:text-foreground">
+                {t("View all courses")}
               </Link>
             ) : (
-              t("Workspace projects")
+              t("Learning catalog")
             )}
           </div>
         </CardFooter>
       </Card>
       <Card className="@container/card">
         <CardHeader>
-          <CardDescription>{t("Open tasks")}</CardDescription>
+          <CardDescription>{t("Employees")}</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {tasksPending ? "—" : formatCount(stats.openTaskCount)}
+            {pending ? "—" : formatCount(stats.employeeCount)}
           </CardTitle>
           <CardAction>
             <Badge variant="outline">
-              {stats.highPriorityOpenCount > 0 ? (
-                <TrendingDownIcon />
-              ) : (
+              {stats.employeeCount > 0 ? (
                 <TrendingUpIcon />
+              ) : (
+                <TrendingDownIcon />
               )}
-              {tasksPending
+              {pending
                 ? "—"
-                : `${number(stats.highPriorityOpenCount)} ${t("high priority")}`}
+                : `${number(stats.employeeCount)} ${t("onboarded")}`}
             </Badge>
           </CardAction>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
           <div className="line-clamp-1 flex gap-2 font-medium">
-            {stats.openTaskCount === 0
-              ? t("Nothing waiting in the queue")
-              : `${number(stats.todoCount)} ${t("to do")} · ${number(stats.inProgressCount)} ${t("in progress")}`}
+            {stats.employeeCount === 0
+              ? t("No employees yet")
+              : language === "am"
+                ? `${number(stats.employeeCount)} ${t("employees")}`
+                : `${stats.employeeCount} ${pluralize(stats.employeeCount, "employee")} in the directory`}
           </div>
           <div className="text-muted-foreground">
-            {canReadTasks ? (
-              <Link to="/tasks" className="hover:text-foreground">
-                {t("View all tasks")}
+            {canReadEmployees ? (
+              <Link to="/employees" className="hover:text-foreground">
+                {t("View all employees")}
               </Link>
             ) : (
-              t("Active work across projects")
+              t("Team directory")
             )}
           </div>
         </CardFooter>
       </Card>
       <Card className="@container/card">
         <CardHeader>
-          <CardDescription>{t("Overdue")}</CardDescription>
+          <CardDescription>{t("Enrollments")}</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {tasksPending ? "—" : formatCount(stats.overdueCount)}
+            {pending ? "—" : formatCount(stats.activeEnrollmentCount)}
           </CardTitle>
           <CardAction>
             <Badge variant="outline">
-              {stats.overdueCount > 0 ? (
-                <TrendingDownIcon />
-              ) : (
+              {stats.activeEnrollmentCount > 0 ? (
                 <TrendingUpIcon />
+              ) : (
+                <TrendingDownIcon />
               )}
-              {tasksPending
+              {pending
                 ? "—"
-                : stats.overdueCount > 0
-                  ? t("Needs attention")
-                  : t("On schedule")}
+                : `${number(stats.activeEnrollmentCount)} ${t("active")}`}
             </Badge>
           </CardAction>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
           <div className="line-clamp-1 flex gap-2 font-medium">
-            {stats.overdueCount === 0
-              ? t("No open tasks are past due")
+            {stats.enrollmentCount === 0
+              ? t("No enrollments yet")
               : language === "am"
-                ? `${number(stats.overdueCount)} ${t("tasks past due")}`
-                : `${stats.overdueCount} ${pluralize(stats.overdueCount, "task")} past due`}
+                ? `${number(stats.completedEnrollmentCount)} ${t("of")} ${number(stats.enrollmentCount)} ${t("completed")}`
+                : `${stats.completedEnrollmentCount} of ${stats.enrollmentCount} ${pluralize(stats.enrollmentCount, "enrollment")} completed`}
           </div>
           <div className="text-muted-foreground">
-            {t("Open tasks with a due date before today")}
+            {canReadEnrollments ? (
+              <Link to="/enrollments" className="hover:text-foreground">
+                {t("View all enrollments")}
+              </Link>
+            ) : (
+              t("Active learning paths")
+            )}
           </div>
         </CardFooter>
       </Card>
       <Card className="@container/card">
         <CardHeader>
-          <CardDescription>{t("Completed")}</CardDescription>
+          <CardDescription>{t("Certificates")}</CardDescription>
           <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-            {tasksPending ? "—" : `${stats.completionPercent}%`}
+            {pending ? "—" : formatCount(stats.certificateCount)}
           </CardTitle>
           <CardAction>
             <Badge variant="outline">
@@ -175,24 +179,26 @@ export function SectionCards() {
               ) : (
                 <TrendingDownIcon />
               )}
-              {tasksPending
-                ? "—"
-                : language === "am"
-                  ? `${number(stats.doneCount)} ${t("tasks done")}`
-                  : `${formatCount(stats.doneCount)} ${pluralize(stats.doneCount, "task")} done`}
+              {pending ? "—" : `${stats.completionPercent}% ${t("completion")}`}
             </Badge>
           </CardAction>
         </CardHeader>
         <CardFooter className="flex-col items-start gap-1.5 text-sm">
           <div className="line-clamp-1 flex gap-2 font-medium">
-            {stats.taskCount === 0
-              ? t("No tasks to measure yet")
+            {stats.certificateCount === 0
+              ? t("No certificates issued yet")
               : language === "am"
-                ? `${number(stats.doneCount)} ${t("of")} ${number(stats.taskCount)} ${t("tasks finished")}`
-                : `${stats.doneCount} of ${stats.taskCount} ${pluralize(stats.taskCount, "task")} finished`}
+                ? `${number(stats.certificateCount)} ${t("issued")}`
+                : `${stats.certificateCount} ${pluralize(stats.certificateCount, "certificate")} issued`}
           </div>
           <div className="text-muted-foreground">
-            {t("Completion rate across the workspace")}
+            {canReadCertificates ? (
+              <Link to="/certificates" className="hover:text-foreground">
+                {t("View all certificates")}
+              </Link>
+            ) : (
+              t("Verified achievements")
+            )}
           </div>
         </CardFooter>
       </Card>

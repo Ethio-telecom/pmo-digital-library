@@ -12,11 +12,11 @@ describe("getGroupedColumnRowSpans", () => {
   it("spans consecutive rows that share a subject", () => {
     const spans = getGroupedColumnRowSpans(
       [
-        row("1", "Project"),
-        row("2", "Project"),
-        row("3", "Task"),
-        row("4", "Task"),
-        row("5", "Task"),
+        row("1", "Course"),
+        row("2", "Course"),
+        row("3", "Employee"),
+        row("4", "Employee"),
+        row("5", "Employee"),
         row("6", "User"),
       ],
       "subject"
@@ -34,7 +34,7 @@ describe("getGroupedColumnRowSpans", () => {
 
   it("does not span subjects that are not adjacent", () => {
     const spans = getGroupedColumnRowSpans(
-      [row("1", "Task"), row("2", "Project"), row("3", "Task")],
+      [row("1", "Employee"), row("2", "Course"), row("3", "Employee")],
       "subject"
     )
 

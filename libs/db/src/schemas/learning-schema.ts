@@ -1,0 +1,349 @@
+import { relations, sql } from "drizzle-orm"
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core"
+import { user } from "./auth-schema.js"
+
+/**
+ * Employee training profile. Shares its primary key with `user` (employee.id =
+ * user.id) so learner-scoped authorization conditions can reference it directly,
+ * while keeping training data separate from authentication records.
+ */
+export const employee = pgTable(
+  "employee",
+  {
+    id: text("id")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "restrict" }),
+    employeeNumber: text("employee_number").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("employee_employee_number_uidx").on(table.employeeNumber),
+  ]
+)
+
+export const employeeRelations = relations(employee, ({ one, many }) => ({
+  user: one(user, {
+    fields: [employee.id],
+    references: [user.id],
+  }),
+  enrollments: many(enrollment),
+  certificates: many(certificate),
+}))
+
+export const courseStatus = pgEnum("course_status", [
+  "draft",
+  "published",
+  "archived",
+])
+
+/** Classroom/blended arrive in a later increment; the MVP ships online only. */
+export const deliveryType = pgEnum("delivery_type", ["online"])
+
+/**
+ * An authorable online course. `code` is unique (BR-002); status moves through
+ * draft → published → archived and is owned solely by `CourseService`. Once any
+ * enrollment exists the course becomes archive-only (structural edits blocked).
+ */
+export const course = pgTable(
+  "course",
+  {
+    id: text("id").primaryKey(),
+    code: text("code").notNull(),
+    title: text("title").notNull(),
+    description: text("description"),
+    deliveryType: deliveryType("delivery_type").default("online").notNull(),
+    status: courseStatus("status").default("draft").notNull(),
+    capacity: integer("capacity"),
+    createdBy: text("created_by").references(() => user.id),
+    archivedAt: timestamp("archived_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_code_uidx").on(table.code),
+    index("course_status_idx").on(table.status, table.createdAt),
+  ]
+)
+
+/** An ordered grouping of lessons within a course. */
+export const courseModule = pgTable(
+  "course_module",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_module_course_position_uidx").on(
+      table.courseId,
+      table.position
+    ),
+  ]
+)
+
+/**
+ * A single text lesson in a module. `isMandatory` drives completion; when
+ * `requireSequential` is set all earlier lessons (by module+lesson position)
+ * must be complete before this one can be marked complete.
+ */
+export const lesson = pgTable(
+  "lesson",
+  {
+    id: text("id").primaryKey(),
+    moduleId: text("module_id")
+      .notNull()
+      .references(() => courseModule.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    content: text("content").default("").notNull(),
+    isMandatory: boolean("is_mandatory").default(true).notNull(),
+    requireSequential: boolean("require_sequential").default(true).notNull(),
+    position: integer("position").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_module_position_uidx").on(
+      table.moduleId,
+      table.position
+    ),
+  ]
+)
+
+export const courseRelations = relations(course, ({ many }) => ({
+  modules: many(courseModule),
+  enrollments: many(enrollment),
+}))
+
+export const courseModuleRelations = relations(
+  courseModule,
+  ({ one, many }) => ({
+    course: one(course, {
+      fields: [courseModule.courseId],
+      references: [course.id],
+    }),
+    lessons: many(lesson),
+  })
+)
+
+export const lessonRelations = relations(lesson, ({ one }) => ({
+  module: one(courseModule, {
+    fields: [lesson.moduleId],
+    references: [courseModule.id],
+  }),
+}))
+
+export const enrollmentStatus = pgEnum("enrollment_status", [
+  "active",
+  "completed",
+])
+
+/**
+ * A learner's enrollment in a course. The partial unique index permits at most
+ * one *active* enrollment per (employee, course) (BR-003) while still allowing a
+ * later re-enrollment history. `status` moves active → completed only, and is
+ * owned solely by `EnrollmentsService`.
+ */
+export const enrollment = pgTable(
+  "enrollment",
+  {
+    id: text("id").primaryKey(),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employee.id, { onDelete: "restrict" }),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "restrict" }),
+    status: enrollmentStatus("status").default("active").notNull(),
+    enrolledAt: timestamp("enrolled_at").notNull(),
+    completedAt: timestamp("completed_at"),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("enrollment_active_uidx")
+      .on(table.employeeId, table.courseId)
+      .where(sql`${table.status} = 'active'`),
+    index("enrollment_employee_status_idx").on(table.employeeId, table.status),
+    index("enrollment_course_status_idx").on(table.courseId, table.status),
+    index("enrollment_created_at_idx").on(table.createdAt),
+  ]
+)
+
+export const enrollmentRelations = relations(enrollment, ({ one, many }) => ({
+  employee: one(employee, {
+    fields: [enrollment.employeeId],
+    references: [employee.id],
+  }),
+  course: one(course, {
+    fields: [enrollment.courseId],
+    references: [course.id],
+  }),
+  progress: many(lessonProgress),
+  completion: one(courseCompletionRecord),
+  certificate: one(certificate),
+}))
+
+/**
+ * A learner's completion of one lesson within an enrollment. Timestamped
+ * (LRN-003/LRN-008); at most one row per (enrollment, lesson) so a repeat
+ * complete is a no-op (CNT-007). Rows are never hard-deleted.
+ */
+export const lessonProgress = pgTable(
+  "lesson_progress",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id")
+      .notNull()
+      .references(() => lesson.id),
+    completedAt: timestamp("completed_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("lesson_progress_enrollment_lesson_uidx").on(
+      table.enrollmentId,
+      table.lessonId
+    ),
+  ]
+)
+
+export const lessonProgressRelations = relations(lessonProgress, ({ one }) => ({
+  enrollment: one(enrollment, {
+    fields: [lessonProgress.enrollmentId],
+    references: [enrollment.id],
+  }),
+  lesson: one(lesson, {
+    fields: [lessonProgress.lessonId],
+    references: [lesson.id],
+  }),
+}))
+
+/**
+ * Evidence that an enrollment met its completion requirements (BR-005/BR-017).
+ * Written exactly once per enrollment (UNIQUE) in the same transaction that
+ * moves the enrollment to `completed`; retained as immutable history.
+ */
+export const courseCompletionRecord = pgTable(
+  "course_completion_record",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id),
+    completedAt: timestamp("completed_at").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_completion_record_enrollment_uidx").on(
+      table.enrollmentId
+    ),
+  ]
+)
+
+export const courseCompletionRecordRelations = relations(
+  courseCompletionRecord,
+  ({ one }) => ({
+    enrollment: one(enrollment, {
+      fields: [courseCompletionRecord.enrollmentId],
+      references: [enrollment.id],
+    }),
+  })
+)
+
+export const certificateStatus = pgEnum("certificate_status", [
+  "issued",
+  "revoked",
+])
+
+/**
+ * A credential issued automatically when an enrollment meets its completion
+ * requirements (CRT-001/CRT-003/CRT-004). At most one per enrollment (UNIQUE),
+ * written in the same transaction that completes the enrollment so a repeat
+ * completion never issues a second certificate. `certificateNumber` is a
+ * human-readable identifier; `verificationCode` is an opaque, high-entropy key
+ * used for public lookup (CRT-006). Issuance is retained as history and cannot
+ * be altered by ordinary users (CRT-007/BR-016): there is no delete/update path
+ * for ordinary roles. Revocation, PDF export, and templates are deferred.
+ */
+export const certificate = pgTable(
+  "certificate",
+  {
+    id: text("id").primaryKey(),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employee.id),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id),
+    certificateNumber: text("certificate_number").notNull(),
+    verificationCode: text("verification_code").notNull(),
+    status: certificateStatus("status").default("issued").notNull(),
+    issuedAt: timestamp("issued_at").notNull(),
+    revokedAt: timestamp("revoked_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("certificate_enrollment_uidx").on(table.enrollmentId),
+    uniqueIndex("certificate_number_uidx").on(table.certificateNumber),
+    uniqueIndex("certificate_verification_code_uidx").on(
+      table.verificationCode
+    ),
+    index("certificate_employee_idx").on(table.employeeId),
+    index("certificate_issued_at_idx").on(table.issuedAt),
+  ]
+)
+
+export const certificateRelations = relations(certificate, ({ one }) => ({
+  enrollment: one(enrollment, {
+    fields: [certificate.enrollmentId],
+    references: [enrollment.id],
+  }),
+  employee: one(employee, {
+    fields: [certificate.employeeId],
+    references: [employee.id],
+  }),
+  course: one(course, {
+    fields: [certificate.courseId],
+    references: [course.id],
+  }),
+}))

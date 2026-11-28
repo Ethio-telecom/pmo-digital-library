@@ -10,7 +10,7 @@ export function SignupPage() {
       <div className="flex flex-col gap-4 p-6 md:p-10">
         <div className="flex items-center justify-between gap-2">
           <Link to="/" className="inline-flex items-center">
-            <BrandLogo className="h-auto w-[168px]" />
+            <BrandLogo className="size-12" />
           </Link>
           <LanguageSelect /> {/* feature:i18n */}
         </div>

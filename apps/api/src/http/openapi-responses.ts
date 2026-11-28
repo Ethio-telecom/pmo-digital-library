@@ -1,13 +1,4 @@
-import {
-  auditLog,
-  permission,
-  project,
-  role,
-  session,
-  tag,
-  task,
-  user,
-} from "@et/db"
+import { auditLog, permission, role, session, user } from "@et/db"
 import type { OpenAPIObject, SchemaObject } from "@nestjs/swagger"
 import { getTableColumns } from "drizzle-orm"
 
@@ -70,16 +61,6 @@ const shortUser = tableSchema(user, [
   "image",
   "createdAt",
 ])
-const tagRecord = tableSchema(tag)
-const projectRecord = object({
-  ...tableSchema(project).properties,
-  tags: array(tagRecord),
-})
-const taskRecord = object({
-  ...tableSchema(task).properties,
-  project: { ...tableSchema(project, ["id", "name"]), nullable: true },
-  assignee: { ...tableSchema(user, ["id", "name", "email"]), nullable: true },
-})
 const permissionRecord = tableSchema(permission)
 const roleRecord = object({
   ...tableSchema(role).properties,
@@ -97,36 +78,31 @@ const dashboard = object({
   stats: object(
     Object.fromEntries(
       [
-        "projectCount",
-        "projectsThisMonth",
-        "taggedProjectCount",
-        "taskCount",
-        "openTaskCount",
-        "todoCount",
-        "inProgressCount",
-        "doneCount",
-        "highPriorityOpenCount",
-        "overdueCount",
+        "courseCount",
+        "publishedCourseCount",
+        "employeeCount",
+        "enrollmentCount",
+        "activeEnrollmentCount",
+        "completedEnrollmentCount",
         "completionPercent",
+        "certificateCount",
       ].map((name) => [name, count])
     )
   ),
   daily: array(
     object({
       date: { type: "string", format: "date" },
-      projects: count,
-      tasks: count,
+      enrollments: count,
+      certificates: count,
     })
   ),
-  priorities: array(
+  enrollmentStatus: array(
     object({
-      priority: { type: "string", enum: ["low", "medium", "high"] },
+      status: { type: "string", enum: ["active", "completed"] },
       count,
     })
   ),
-  assignees: array(
-    object({ assignee: { type: "string" }, onSchedule: count, overdue: count })
-  ),
+  topCourses: array(object({ title: { type: "string" }, enrollments: count })),
 })
 
 export function documentResponses(document: OpenAPIObject) {
@@ -158,11 +134,8 @@ export function documentResponses(document: OpenAPIObject) {
       ),
     },
     dashboard: { get: dashboard },
-    projects: { get: page(projectRecord), post: projectRecord },
     roles: { get: array(roleRecord), post: roleRecord },
     permissions: { get: array(permissionListRecord), post: permissionRecord },
-    tags: { get: array(tagRecord), post: tagRecord },
-    tasks: { get: array(taskRecord), post: taskRecord },
     users: { get: array(userRecord), post: userRecord },
   }
 
@@ -196,11 +169,8 @@ export function documentResponses(document: OpenAPIObject) {
           method === "delete"
             ? ok
             : {
-                projects: projectRecord,
                 roles: roleRecord,
                 permissions: permissionRecord,
-                tags: tagRecord,
-                tasks: taskRecord,
                 users: userRecord,
               }[resource ?? ""]
       } else if (resource === "users" && detail === "me") {

@@ -17,8 +17,8 @@ vi.mock("@tanstack/react-router", () => ({
 function renderCanView(rules: AppAbilityRule[]) {
   return render(
     <AppAbilityProvider rules={rules} userId="user-1">
-      <CanView a="Project">
-        <p>Projects page</p>
+      <CanView a="Course">
+        <p>Courses page</p>
       </CanView>
     </AppAbilityProvider>
   )
@@ -28,16 +28,16 @@ afterEach(cleanup)
 
 describe("CanView", () => {
   it("renders the page when the user can read the subject", () => {
-    renderCanView([{ action: "read", subject: "Project" }])
+    renderCanView([{ action: "read", subject: "Course" }])
 
-    expect(screen.getByText("Projects page")).toBeTruthy()
+    expect(screen.getByText("Courses page")).toBeTruthy()
     expect(screen.queryByText("You don't have access")).toBeNull()
   })
 
   it("renders the forbidden view when the user cannot read the subject", () => {
-    renderCanView([{ action: "read", subject: "Task" }])
+    renderCanView([{ action: "read", subject: "Certificate" }])
 
-    expect(screen.queryByText("Projects page")).toBeNull()
+    expect(screen.queryByText("Courses page")).toBeNull()
     expect(screen.getByText("You don't have access")).toBeTruthy()
     expect(
       screen

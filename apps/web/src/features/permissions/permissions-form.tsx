@@ -75,7 +75,7 @@ export function PermissionsForm({
 }) {
   const initialRows = rowsFromConditions(permission?.conditions ?? null)
   const [subject, setSubject] = useState<PermissionInput["subject"]>(
-    permission?.subject ?? "Task"
+    permission?.subject ?? "Course"
   )
   const [action, setAction] = useState(permission?.action ?? "")
   const [rows, setRows] = useState(initialRows ?? [])
@@ -299,7 +299,7 @@ export function PermissionsForm({
                   />
                   <FieldDescription>
                     Use field conditions supported by the app, such as{" "}
-                    {`{"assigneeId": "${"${user.id}"}"}`}. Empty braces mean all
+                    {`{"employeeId": "${"${user.id}"}"}`}. Empty braces mean all
                     records.
                   </FieldDescription>
                 </Field>
