@@ -1,15 +1,17 @@
 import { Link } from "@tanstack/react-router"
 import {
+  AwardIcon,
+  BookOpenIcon,
   ClipboardListIcon,
-  FolderIcon,
+  GraduationCapIcon,
+  IdCardIcon,
   LayoutDashboardIcon,
-  ListTodoIcon,
   ShieldKeyholeIcon,
-  TagIcon,
+  UserRoundIcon,
   UsersIcon,
 } from "lucide-react"
 import type * as React from "react"
-import symbolLogo from "@/assets/ethio-telecom-symbol.svg"
+import symbolLogo from "@/assets/pmo-symbol.png"
 import { BrandLogo } from "@/components/brand-logo"
 import { NavMain } from "@/components/layout/nav-main"
 import { NavSecondary } from "@/components/layout/nav-secondary"
@@ -33,25 +35,46 @@ const data = {
       icon: <LayoutDashboardIcon />,
     },
     {
-      title: "Projects",
-      url: "/projects",
-      icon: <FolderIcon />,
+      title: "Courses",
+      url: "/courses",
+      icon: <BookOpenIcon />,
       action: "read",
-      subject: "Project",
+      subject: "Course",
     },
     {
-      title: "Tasks",
-      url: "/tasks",
-      icon: <ListTodoIcon />,
+      title: "Employees",
+      url: "/employees",
+      icon: <IdCardIcon />,
       action: "read",
-      subject: "Task",
+      subject: "Employee",
     },
     {
-      title: "Tags",
-      url: "/tags",
-      icon: <TagIcon />,
+      title: "Enrollments",
+      url: "/enrollments",
+      icon: <GraduationCapIcon />,
       action: "read",
-      subject: "Tag",
+      subject: "Enrollment",
+    },
+    {
+      title: "My Learning",
+      url: "/learning",
+      icon: <GraduationCapIcon />,
+      action: "read",
+      subject: "Enrollment",
+    },
+    {
+      title: "Certificates",
+      url: "/certificates",
+      icon: <AwardIcon />,
+      action: "read",
+      subject: "Certificate",
+    },
+    {
+      title: "My Profile",
+      url: "/profile",
+      icon: <UserRoundIcon />,
+      action: "read",
+      subject: "Employee",
     },
   ] satisfies React.ComponentProps<typeof NavMain>["items"],
   navSecondary: [
@@ -100,13 +123,16 @@ export function AppSidebar({
               className="p-0! text-sidebar-foreground"
               render={<Link to="/dashboard" />}
             >
-              <span className="group-data-[collapsible=icon]:hidden">
-                <BrandLogo className="w-[150px] shrink-0" />
+              <span className="flex items-center gap-2.5 group-data-[collapsible=icon]:hidden">
+                <BrandLogo className="size-9 shrink-0" />
+                <span className="truncate text-sm font-semibold tracking-tight">
+                  PMO Office
+                </span>
               </span>
               <img
                 src={symbolLogo}
-                alt="Ethio telecom"
-                className="hidden size-8 object-contain group-data-[collapsible=icon]:block"
+                alt="Office of the Prime Minister"
+                className="hidden size-8 rounded-full object-cover group-data-[collapsible=icon]:block"
               />
             </SidebarMenuButton>
           </SidebarMenuItem>

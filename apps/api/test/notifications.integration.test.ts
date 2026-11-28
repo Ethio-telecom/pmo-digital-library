@@ -1,72 +1,54 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { AuthzService } from "@et/authz"
-import { db, notification, project, task, user } from "@et/db"
+import { db, notification, user } from "@et/db"
 import { eq } from "drizzle-orm"
 import { AppModule } from "../src/app.module.js"
 import { NotificationStreamService } from "../src/notifications/notification-stream.service.js"
 import { NotificationsService } from "../src/notifications/notifications.service.js"
-import { TasksService } from "../src/tasks/tasks.service.js"
 import { startApp } from "./start-app.js"
 
 // Runs first: the next test closes the shared database pool on shutdown.
-test("assigning a task notifies the new assignee once", {
+test("notifying a user persists one notification and publishes it once", {
   skip: process.env.NOTIFICATION_INTEGRATION_TEST !== "1",
 }, async () => {
   const actorId = crypto.randomUUID()
-  const assigneeId = crypto.randomUUID()
-  const authz = new AuthzService({
-    subjects: { Project: project, Task: task, User: user },
-    loadRules: () => [{ action: "manage", subject: "all" }],
-  })
-  const tasks = new TasksService(
-    authz,
-    new NotificationsService(new NotificationStreamService())
-  )
-  const assigned = () =>
-    db.select().from(notification).where(eq(notification.userId, assigneeId))
+  const recipientId = crypto.randomUUID()
+  const stream = new NotificationStreamService()
+  const notifications = new NotificationsService(stream)
+  const events: string[] = []
+  const subscription = stream
+    .stream(recipientId)
+    .subscribe((event) => events.push(event.type ?? ""))
+  const received = () =>
+    db.select().from(notification).where(eq(notification.userId, recipientId))
   try {
     await db.insert(user).values(
-      [actorId, assigneeId].map((id) => ({
+      [actorId, recipientId].map((id) => ({
         id,
         name: id,
         email: `${id}@example.invalid`,
         emailVerified: false,
       }))
     )
-    const input = {
-      title: "Review the launch checklist",
-      description: null,
-      status: "todo" as const,
-      priority: "medium" as const,
-      projectId: null,
-      assigneeId,
-      dueDate: null,
-    }
-    const created = await tasks.create(actorId, input)
-    const [sent] = await assigned()
-    assert.equal(sent?.type, "task.assigned")
-    assert.equal(sent?.actionUrl, `/tasks/${created.id}`)
-
-    // Editing without changing the assignee, or self-assigning, sends nothing new.
-    await tasks.update(
-      actorId,
-      created.id,
-      { ...input, title: "Renamed" },
-      eq(task.id, created.id)
-    )
-    await tasks.update(
-      actorId,
-      created.id,
-      { ...input, assigneeId: actorId },
-      eq(task.id, created.id)
-    )
-    assert.equal((await assigned()).length, 1)
-    await db.delete(task).where(eq(task.id, created.id))
+    const created = await notifications.notify({
+      userId: recipientId,
+      type: "enrollment.completed",
+      title: "Course completed",
+      message: "You have completed the onboarding course.",
+      actionUrl: "/learning",
+    })
+    const [sent] = await received()
+    assert.equal(sent?.type, "enrollment.completed")
+    assert.equal(sent?.actionUrl, "/learning")
+    assert.equal(created.id, sent?.id)
+    // A single notify call emits exactly one stream event.
+    assert.deepEqual(events, ["notification.created"])
+    await db.delete(notification).where(eq(notification.userId, recipientId))
   } finally {
-    await db.delete(notification).where(eq(notification.userId, assigneeId))
+    subscription.unsubscribe()
+    await db.delete(notification).where(eq(notification.userId, recipientId))
     await db.delete(user).where(eq(user.id, actorId))
-    await db.delete(user).where(eq(user.id, assigneeId))
+    await db.delete(user).where(eq(user.id, recipientId))
   }
 })
 

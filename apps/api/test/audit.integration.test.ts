@@ -10,14 +10,14 @@ test("audit records persist safely, query with pagination, and share transaction
   const audit = new AuditService()
   const ids: string[] = []
   const actorId = `audit-test-${crypto.randomUUID()}`
-  const resourceId = `project-${crypto.randomUUID()}`
+  const resourceId = `course-${crypto.randomUUID()}`
 
   try {
     const saved = await audit.record({
       actorId,
       actorType: "USER",
-      action: "PROJECT_UPDATED",
-      resourceType: "project",
+      action: "COURSE_UPDATED",
+      resourceType: "course",
       resourceId,
       oldValues: { status: "PENDING", passwordHash: "old-secret" },
       newValues: { status: "APPROVED", access_token: "new-secret" },
@@ -28,8 +28,8 @@ test("audit records persist safely, query with pagination, and share transaction
     ids.push(saved.id)
     assert.equal(saved.actorId, actorId)
     assert.equal(saved.actorType, "USER")
-    assert.equal(saved.action, "PROJECT_UPDATED")
-    assert.equal(saved.resourceType, "project")
+    assert.equal(saved.action, "COURSE_UPDATED")
+    assert.equal(saved.resourceType, "course")
     assert.equal(saved.resourceId, resourceId)
     assert.deepEqual(saved.oldValues, {
       status: "PENDING",
@@ -47,15 +47,15 @@ test("audit records persist safely, query with pagination, and share transaction
     const second = await audit.record({
       actorId,
       actorType: "USER",
-      action: "PROJECT_CREATED",
-      resourceType: "project",
+      action: "COURSE_CREATED",
+      resourceType: "course",
       resourceId: `${resourceId}-second`,
     })
     assert.ok(second)
     ids.push(second.id)
 
     const page = await audit.list(
-      { page: 1, perPage: 1, actorId, action: "PROJECT_UPDATED" },
+      { page: 1, perPage: 1, actorId, action: "COURSE_UPDATED" },
       sql`true`
     )
     assert.equal(page.total, 1)
@@ -97,13 +97,13 @@ test("audit records persist safely, query with pagination, and share transaction
     assert.equal(ascending.total, 2)
     assert.equal(ascending.items[0]?.id, secondPage.items[0]?.id)
 
-    const transactionId = `project-${crypto.randomUUID()}`
+    const transactionId = `course-${crypto.randomUUID()}`
     await db.transaction(async (tx) => {
       const inTransaction = await audit.record(
         {
           actorType: "SYSTEM",
-          action: "PROJECT_CREATED",
-          resourceType: "project",
+          action: "COURSE_CREATED",
+          resourceType: "course",
           resourceId: transactionId,
         },
         tx
@@ -121,14 +121,14 @@ test("audit records persist safely, query with pagination, and share transaction
       1
     )
 
-    const rollbackResourceId = `project-${crypto.randomUUID()}`
+    const rollbackResourceId = `course-${crypto.randomUUID()}`
     await assert.rejects(
       db.transaction(async (tx) => {
         const rolledBack = await audit.record(
           {
             actorType: "SERVICE",
-            action: "PROJECT_CREATED",
-            resourceType: "project",
+            action: "COURSE_CREATED",
+            resourceType: "course",
             resourceId: rollbackResourceId,
           },
           tx

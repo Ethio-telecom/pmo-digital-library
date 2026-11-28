@@ -1,16 +1,6 @@
 import type { LucideIcon } from "lucide-react"
-import { EllipsisIcon, LinkIcon, SquarePenIcon, Trash2Icon } from "lucide-react"
 import type { ReactNode } from "react"
-import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   Empty,
   EmptyContent,
@@ -20,73 +10,6 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
-import type { Subject } from "@/features/authz"
-import { Can } from "@/features/authz"
-
-export function DetailActions({
-  kind,
-  subject,
-  onEdit,
-  onDelete,
-  children,
-}: {
-  kind: string
-  subject: Extract<Subject, "Project" | "Task">
-  onEdit: () => void
-  onDelete: () => void
-  children?: ReactNode
-}) {
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href)
-      toast.success("Link copied")
-    } catch {
-      toast.error("Unable to copy link. Copy the URL from your address bar.")
-    }
-  }
-
-  return (
-    <>
-      <Can I="update" a={subject}>
-        <Button variant="outline" size="sm" onClick={onEdit}>
-          <SquarePenIcon data-icon="inline-start" />
-          Edit {kind}
-        </Button>
-      </Can>
-      {children}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`More ${kind} Actions`}
-            />
-          }
-        >
-          <EllipsisIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44">
-          <DropdownMenuGroup>
-            <DropdownMenuItem onClick={() => void copyLink()}>
-              <LinkIcon />
-              Copy Link
-            </DropdownMenuItem>
-          </DropdownMenuGroup>
-          <Can I="delete" a={subject}>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup>
-              <DropdownMenuItem variant="destructive" onClick={onDelete}>
-                <Trash2Icon />
-                Delete {kind}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </Can>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
-  )
-}
 
 export function DetailEmpty({
   icon: Icon,

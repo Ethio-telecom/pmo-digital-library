@@ -1,6 +1,6 @@
 # Scope: Corporate Learning Management System
 
-Active delivery area: the **MVP — Online learning loop**, the first increment. It proves the product's core value proposition with a thin but complete journey: an administrator publishes an online course, an employee is enrolled, the employee completes the lessons, and a verifiable certificate is issued on completion. Classroom, assessment, compliance, and org-structure capabilities follow in later increments.
+Active delivery area: **Increment 2 — E-learning content and video delivery**. Increment 1 (MVP — Online learning loop) is complete: course authoring → enrollment → text-lesson completion → verifiable certificate. This increment adds the media layer that makes it a full e-learning module — uploaded video, documents, audio, and images attached to lessons; in-browser video streaming with resume and progress; downloadable vs view-only materials; and real object storage with file limits, storage quota, access control, and backup. Assessments, classroom, compliance, multi-organization, and org structure follow in later increments.
 
 **Build approach:** Vertical Tracer Bullets — one independently verifiable user/business outcome per slice.
 
@@ -9,7 +9,8 @@ Active delivery area: the **MVP — Online learning loop**, the first increment.
 | # | Increment | Phase | Status |
 |---|-----------|-------|--------|
 | A | Starter platform infrastructure (accounts, RBAC, audit, notifications, user/role admin) | Existing | existing |
-| 1 | MVP — Online learning loop | Current | in-progress |
+| 1 | MVP — Online learning loop | Released | done |
+| 2 | E-learning content and video delivery | Current | in-progress |
 
 ## Existing / Released
 
@@ -23,11 +24,9 @@ Repository-grounded, reused as-is (always included in the kit, not product requi
 - **Administration & shell** — users, roles, permissions modules; dashboard shell; web routes for settings/users, settings/roles, audit-logs, notifications, dashboard.
 - **Demo domains (to be replaced)** — `Project`, `Task`, `Tag` schemas, API modules, web features, `SUBJECTS`, and seed data. These are examples, not product requirements; removed in S6.
 
-## Current Increment
+### 1. MVP — Online learning loop · done
 
-### 1. MVP — Online learning loop · in-progress
-
-**Issue:** _added by `/to-issues`_
+**Issue:** #1
 
 **Goal:** Deliver one complete, permission-enforced learning journey — course authoring and publishing, direct employee enrollment, self-paced lesson completion with progress tracking, and automatic issuance of a verifiable certificate on completion — so the central "learning delivery" value proposition is proven end to end.
 
@@ -73,8 +72,8 @@ flowchart LR
 
 ### Vertical slices
 
-#### S1 — Employee profile and learner access · planned
-**Issue:** _added by `/to-issues`_
+#### S1 — Employee profile and learner access · done
+**Issue:** #2
 
 **Outcome:** An administrator can create an Employee profile (unique employee number) linked to an existing user account, and that user can view their own employee profile, while unauthorized users are denied.
 
@@ -88,8 +87,8 @@ flowchart LR
 
 **Demo / proof:** Sign in as admin → create an employee for a user; a duplicate employee number is rejected. Sign in as that user → see own profile. Attempt creation as a non-privileged user → denied at the HTTP boundary.
 
-#### S2 — Course authoring and publishing · planned
-**Issue:** _added by `/to-issues`_
+#### S2 — Course authoring and publishing · done
+**Issue:** #3
 
 **Outcome:** An authorized author can create an online course with a unique code, add ordered modules and lessons with text content, mark lessons mandatory/optional with a sequential-completion rule, and publish it; unpublished courses are hidden from learners.
 
@@ -103,8 +102,8 @@ flowchart LR
 
 **Demo / proof:** Create a course with two modules and several lessons, publish it; confirm the draft was not learner-visible and the published course is. Non-privileged user cannot create/publish.
 
-#### S3 — Enrollment and learner home · planned
-**Issue:** _added by `/to-issues`_
+#### S3 — Enrollment and learner home · done
+**Issue:** #4
 
 **Outcome:** An administrator can enroll an employee into a published course; the employee sees it on their learner home and can open it; duplicate active enrollment and capacity overflow are prevented.
 
@@ -119,8 +118,8 @@ flowchart LR
 
 **Demo / proof:** Admin enrolls an employee; the employee signs in and sees the course on their home and opens its lesson list. Duplicate and over-capacity enrollment attempts are rejected; a non-enrolled learner is denied access.
 
-#### S4 — Online learning progress and completion · planned
-**Issue:** _added by `/to-issues`_
+#### S4 — Online learning progress and completion · done
+**Issue:** #5
 
 **Outcome:** An enrolled employee can consume lessons, mark them complete under sequential/prerequisite enforcement, resume where they left off, see progress, and have the course marked completed when all mandatory lessons are complete.
 
@@ -136,8 +135,8 @@ flowchart LR
 
 **Demo / proof:** Complete lessons in order (an out-of-order attempt is blocked), watch progress rise, resume after reload, and confirm completing the mandatory lessons marks the course completed.
 
-#### S5 — Certificate issuance and verification · planned
-**Issue:** _added by `/to-issues`_
+#### S5 — Certificate issuance and verification · done
+**Issue:** #6
 
 **Outcome:** On eligible completion, the system issues a certificate with a unique number and verification code; anyone can verify a certificate by its code; ineligible learners receive none.
 
@@ -151,8 +150,8 @@ flowchart LR
 
 **Demo / proof:** Complete the final mandatory lesson → a certificate is auto-issued; verify its code to see valid details; an unknown code returns invalid; a not-yet-eligible learner has no certificate.
 
-#### S6 — Replace starter demo domains · planned
-**Issue:** _added by `/to-issues`_
+#### S6 — Replace starter demo domains · done
+**Issue:** #7
 
 **Outcome:** The Project/Task/Tag demo domains are removed and navigation, search, dashboard, empty states, permission subjects, and seed reflect only the LMS product; the LMS journey is the verified browser scenario.
 
@@ -166,6 +165,113 @@ flowchart LR
 
 **Demo / proof:** The running app shows only LMS navigation; the LMS e2e journey and denial scenario pass; a search confirms no Project/Task/Tag product references remain.
 
+## Current Increment
+
+### 2. E-learning content and video delivery · in-progress
+
+**Issue:** _added by `/to-issues`_
+
+**Goal:** Let instructors attach real learning materials — uploaded video, PDF/Word/PowerPoint documents, audio, and images — to lessons, and let enrolled learners stream video in the browser (with resume and progress) and open/download documents — all served from real object storage under file-type/size limits, a per-organization storage quota, backend access control, download vs view-only rules, and media backup — so the platform becomes a complete e-learning module instead of text-only lessons.
+
+**In scope:**
+- **Learning resources** (CAP-07): upload PDF/PowerPoint/Word, audio, and images to a course/lesson; each resource carries a name, type, and a **download-allowed vs view-only** flag. Bytes live in object storage; the database keeps metadata and the object key. Instructors can list, name, **replace, and remove** resources.
+- **Video lessons** (CAP-07 + CAP-09 + CAP-23): attach one **video** to a lesson (single video per lesson this increment); **stream in-browser** via HTTP range/segmented delivery with play/pause/seek/volume/fullscreen; **restore the learner's last playback position**; **track viewing progress** and complete the video lesson at a configured threshold; surface **subtitles and multiple resolutions when the source provides them**. View-only media is never downloadable.
+- **Learner content player** (CAP-09): a lesson shows its video and/or attached resources; the learner opens or downloads per the view-only vs download rule; content is served only to authorized, enrolled learners via backend-checked, time-limited access.
+- **Authoring safety** (CAP-07 + BR-017): instructors replace/remove media on draft courses; media changes are restricted once a course has enrollments so historical completion evidence is never silently altered.
+- **Storage & delivery foundation** (CAP-23): S3-compatible object storage, presigned upload/download or a gated streaming endpoint, file-type allowlist + per-file size limit, **per-organization storage quota**, and media **backup**.
+- **RBAC** reuse: resource/video authoring under `Course` update; learner read gated by own `Enrollment` via `@Conditions`; audit of upload/replace/remove and video-progress milestones.
+
+**Out of scope (this increment):**
+- Quizzes, exams, assignments, grading — `CAP-11`, `CAP-12`.
+- Course discussions / instructor interaction threads — `CAP-14`.
+- **Adaptive transcoding** to generated renditions and CDN wiring beyond the storage origin (pass-through streaming of pre-encoded sources only).
+- External embeds (YouTube/Vimeo) — `CNT-004`; content version history — `CNT-010`; publish preview — `CNT-009`.
+- Multi-organization isolation and shared course library — `CAP-22` (org-scoped storage/quota tables are laid down, but the increment runs single-organization).
+- Classroom/ILT, attendance, assessments, reporting, notifications, org structure — `CAP-03`, `CAP-04`, `CAP-05`, `CAP-10`, `CAP-11`, `CAP-12`, `CAP-13`, `CAP-16`, `CAP-17`, `CAP-18`, `CAP-19`.
+
+**Done when:** An instructor uploads a video and a document to a lesson; an enrolled learner opens the lesson, streams the video with controls and no download for view-only, seeks and later **resumes at the saved position**, watched progress is tracked and the **video lesson completes at the threshold**; a view-only document cannot be downloaded while a download-allowed one can; unsupported/oversized uploads and uploads exceeding the org storage quota are rejected with deliberate 4xx; a non-enrolled learner is denied content at the backend; and stored media is backed up.
+
+**End-to-end user journey:** An instructor opens a course, uploads a video and a PDF to a lesson (setting download vs view-only), and publishes. An enrolled employee opens the lesson, streams the video in-browser, pauses and later returns to **resume at the saved position**; watching past the threshold marks the video lesson complete and advances progress; they open the attached PDF according to its view-only/download rule. Denied paths: a non-enrolled learner gets 403/empty on content; an unsupported or oversized file is rejected; an organization over its storage quota cannot upload.
+
+```mermaid
+flowchart LR
+  A["Instructor uploads video + PDF to a lesson<br/>(set download vs view-only)"] --> B["Instructor publishes course"]
+  B --> C["Enrolled learner opens the lesson"]
+  C --> D["Learner streams video in-browser<br/>play / pause / seek / fullscreen"]
+  D --> E["Player saves last position; on return, resumes there"]
+  E --> F{"Watched past completion threshold?"}
+  F -- No --> D
+  F -- Yes --> G["Video lesson marked complete; course progress advances"]
+  C --> H["Learner opens attached document<br/>download or view-only per flag"]
+  C -. "not enrolled / not authorized" .-> X["Denied: 403 / no content"]
+  A -. "unsupported / oversized / over quota" .-> Y["Upload rejected (4xx)"]
+```
+
+### Vertical slices
+
+#### S1 — Media storage foundation and learning resources · done
+**Issue:** _added by `/to-issues`_
+
+**Outcome:** An instructor uploads a document/audio/image resource to a course lesson; an enrolled learner opens it; a view-only resource cannot be downloaded while a download-allowed one can; storage is real object storage behind a gated, backend-authorized download.
+
+**Acceptance:**
+- An instructor uploads a PDF, PowerPoint, Word, audio, or image resource to a lesson; it persists (bytes in object storage, metadata in the DB) and appears in the lesson's resource list (CNT-003).
+- An enrolled learner can open a resource; a **download-allowed** resource is retrievable and a **view-only** resource is not exposed as a direct-download source (BR-020).
+- A non-enrolled learner and an unauthorized user are denied resource access at the backend (403), not just hidden in the UI (BR-004, BR-021).
+- Upload is validated against the file-type allowlist and per-file size limit; unsupported or oversized files are rejected with a deliberate 4xx (BR-019).
+- Download/stream URLs are time-limited/authorized; audit records resource upload (and later replace/remove).
+
+**Depends on:** none
+
+**Demo / proof:** Upload a PDF and an image to a lesson; as an enrolled learner open the PDF (download) vs the view-only image (no download); as a non-enrolled user confirm 403 on the resource endpoint; upload a `.exe` and confirm 4xx rejection.
+
+#### S2 — Video lessons with in-browser streaming · planned
+**Issue:** _added by `/to-issues`_
+
+**Outcome:** An instructor attaches a video to a lesson and an enrolled learner plays it inside the LMS with standard playback controls (no download), including subtitles and resolution options when the source provides them.
+
+**Acceptance:**
+- An instructor uploads a video to a lesson and can replace/remove it on a draft course; the video is stored in object storage and recorded on the lesson (CAP-07).
+- An enrolled learner plays the video in-browser via a streamed endpoint (HTTP range) with play, pause, seek, volume, and fullscreen controls; no full-download link is exposed for a view-only video (CAP-09, BR-021).
+- Subtitles/captions render and alternative resolutions are selectable when the source provides them; absent tracks are simply not shown.
+- A non-enrolled learner cannot stream the video (403); a learner cannot stream a video not belonging to an enrolled course.
+- Video upload obeys the file-type allowlist and size limit from S1; audit records video upload/replace.
+
+**Depends on:** S1
+
+**Demo / proof:** Upload an MP4 to a lesson, publish, enroll; as the learner play/pause/seek/fullscreen the video in the browser with no download option; toggle a subtitle track and a resolution option when present; confirm a non-enrolled user gets 403 on the stream endpoint.
+
+#### S3 — Video resume, viewing progress, and lesson completion · planned
+**Issue:** _added by `/to-issues`_
+
+**Outcome:** The learner's playback position is remembered and restored, viewing progress is tracked, and the video lesson is marked complete once the configured watch threshold is met, advancing course progress.
+
+**Acceptance:**
+- While playing, the system records the learner's last playback position per (enrollment, lesson); on reopening, the player resumes at or near that position (LRN-004).
+- Viewing progress (watched position / percent) is persisted and reflected in lesson progress (LRN-007).
+- When watched progress crosses the configured threshold, the video lesson is marked complete (timestamped) and course progress updates; optional/sequential rules from increment 1 still apply (CNT-007, LRN-005).
+- Completing video lessons toward course completion integrates with the existing completion/certificate flow (mandatory video lessons count like other mandatory lessons).
+- A learner cannot record progress against another learner's enrollment (BR-004).
+
+**Depends on:** S2
+
+**Demo / proof:** Play partway, close, reopen → resumes at the saved position; watch past the threshold → the video lesson shows complete and overall progress rises; complete all mandatory lessons → course completes and a certificate issues as before.
+
+#### S4 — Storage limits, quota, backup, and access hardening · planned
+**Issue:** _added by `/to-issues`_
+
+**Outcome:** Uploads enforce per-organization storage quota in addition to type/size limits, administrators can see quota usage, stored media is backed up, and content delivery/authorization is hardened against direct access and view-only leakage.
+
+**Acceptance:**
+- A per-organization storage quota is enforced: an upload that would exceed the quota is rejected with a deliberate 4xx and a clear message; quota usage is queryable/visible (BR-022).
+- File-type allowlist and per-file size limits are applied uniformly to every upload path (resource + video) with consistent error responses (BR-019).
+- Media backup is configured and documented (object-storage backup on the platform schedule with encryption/restore), meeting the platform backup targets (see Backup and DR).
+- Access hardening: view-only content never exposes a directly downloadable source; delivery URLs are authenticated and time-limited; the e2e scenario proves a non-privileged/unassigned user is denied (BR-021).
+
+**Depends on:** S1, S2, S3
+
+**Demo / proof:** Fill the org quota with uploads then confirm the next upload is rejected with a clear 4xx and visible usage; confirm both a document and a video hit the same type/size errors; show the backup configuration; run the e2e denial scenario.
+
 ## Deferred
 
 Deferred capabilities/requirements from `docs/product/prd.md` not selected for this increment (by PRD ID):
@@ -173,16 +279,18 @@ Deferred capabilities/requirements from `docs/product/prd.md` not selected for t
 - `CAP-03` Organizational structure — no org hierarchy needed for a thin single-course loop.
 - `CAP-04` Training programs & plans · `CAP-05` Training needs assessment — administration-layer capabilities, not required to prove learner value.
 - `CAP-06` remainder — categories (CRS-003), multiple instructors (CRS-005), course prerequisites (CRS-007), review/publish approval (CRS-010), version history (CRS-011); only create/publish/online/completion are in S2.
-- `CAP-07` remainder — file/object-storage uploads (CNT-003), external embeds (CNT-004), multiple resources per lesson (CNT-008), content version history (CNT-010), preview (CNT-009); S2 uses text lesson content.
+- `CAP-07` remainder — external embeds (CNT-004), content version history (CNT-010), preview (CNT-009); uploads of video/documents/audio/images, multiple resources per lesson, and download-vs-view-only now ship in Increment 2.
 - `CAP-08` remainder — self-request (ENR-001), nomination (ENR-002), configurable approval (ENR-004), prerequisite validation (ENR-007), mandatory enrollment (ENR-008), enrollment notifications (ENR-009); S3 uses direct assignment.
-- `CAP-09` remainder — video progress tracking (LRN-007).
-- `CAP-10`–`CAP-14` — classroom/ILT, attendance, assessments, assignments, evaluations (later increments).
+- `CAP-09` remainder — in-browser video streaming, last-position resume, and viewing progress now ship in Increment 2 (with `CAP-23`); assessment-driven progress stays with `CAP-11`.
+- `CAP-10`–`CAP-14` — classroom/ILT, attendance, assessments, assignments, evaluations (later increments). `CAP-14` course discussions and instructor interaction are also deferred.
 - `CAP-15` remainder — configurable templates (CRT-002), PDF download (CRT-005), expiry notifications (CRT-008), revocation workflow (CRT-007 partial); S5 issues and verifies only.
 - `CAP-16` Mandatory/compliance training — later increment.
 - `CAP-17` Notifications — product email/in-app events deferred; reusable infrastructure retained.
 - `CAP-18`–`CAP-19` Reporting and role dashboards beyond learner home — later increment.
 - `CAP-20` Audit — infrastructure reused (events recorded); no dedicated audit UI work in this increment.
 - `CAP-21` System administration/configuration, branding, integrations — later increment.
+- `CAP-22` Multi-organization support (per-organization isolation, shared course library) — later increment; the MVP and Increment 2 ship single-organization.
+- `CAP-23` remainder — **adaptive transcoding** to generated renditions and CDN wiring beyond the storage origin are deferred; object storage, streaming, file limits, quota, access control, and media backup ship in Increment 2.
 - `CAP-01` `Should` items — MFA (AUTH-010) and SSO (AUTH-011) deferred; existing login/RBAC reused.
 
 ## Product Learnings

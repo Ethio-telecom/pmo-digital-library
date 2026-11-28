@@ -7,11 +7,11 @@ test("accepts custom actions and CASL conditions", () => {
   for (const action of ["approve", "grant", "revoke", "workflow:approve"]) {
     assert.equal(
       permissionInputSchema.safeParse({
-        subject: "Task",
+        subject: "Employee",
         action,
         conditions: {
-          assigneeId: "${user.id}",
-          status: { $in: ["todo", "done"] },
+          id: "${user.id}",
+          employeeNumber: { $in: ["EMP-1", "EMP-2"] },
         },
       }).success,
       true
@@ -21,15 +21,15 @@ test("accepts custom actions and CASL conditions", () => {
 test("rejects unsupported operators, fields, types and wildcard conditions", () => {
   for (const conditions of [
     { unknown: "x" },
-    { status: { $regex: ".*" } },
-    { status: { $in: "todo" } },
-    { status: { $gt: "todo" } },
-    { status: 1 },
-    { $or: [{ status: "todo" }] },
+    { employeeNumber: { $regex: ".*" } },
+    { employeeNumber: { $in: "EMP-1" } },
+    { employeeNumber: { $gt: "EMP-1" } },
+    { employeeNumber: 1 },
+    { $or: [{ employeeNumber: "EMP-1" }] },
   ]) {
     assert.equal(
       permissionInputSchema.safeParse({
-        subject: "Task",
+        subject: "Employee",
         action: "read",
         conditions,
       }).success,
@@ -62,7 +62,7 @@ test("roles reference catalog IDs instead of defining permissions inline", () =>
     roleInputSchema.safeParse({
       name: "Old",
       key: "old",
-      permissions: [{ action: "read", subject: "Task" }],
+      permissions: [{ action: "read", subject: "Course" }],
     }).success,
     false
   )

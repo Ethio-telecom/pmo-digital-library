@@ -29,12 +29,12 @@ import { dashboardQueryOptions } from "./dashboard-api"
 import type { DashboardChartRange } from "./dashboard-stats"
 
 const chartConfig = {
-  projects: {
-    label: "Projects",
+  enrollments: {
+    label: "Enrollments",
     color: "var(--chart-1)",
   },
-  tasks: {
-    label: "Tasks",
+  certificates: {
+    label: "Certificates",
     color: "var(--chart-2)",
   },
 } satisfies ChartConfig
@@ -83,19 +83,19 @@ export function ChartAreaInteractive() {
 
   const rangeLabel = t(RANGE_LABELS[timeRange])
   const createdCount = chartData.reduce(
-    (total, point) => total + point.projects + point.tasks,
+    (total, point) => total + point.enrollments + point.certificates,
     0
   )
 
   return (
     <Card className="@container/card">
       <CardHeader>
-        <CardTitle>{t("Work created")}</CardTitle>
+        <CardTitle>{t("Learning activity")}</CardTitle>
         <CardDescription>
           <span className="hidden @[540px]/card:block">
             {language === "am"
-              ? `${createdCount.toLocaleString("am-ET")} ${t("projects and tasks in")} ${rangeLabel}`
-              : `${createdCount.toLocaleString("en-US")} projects and tasks ${rangeLabel.toLowerCase()}`}
+              ? `${createdCount.toLocaleString("am-ET")} ${t("enrollments and certificates in")} ${rangeLabel}`
+              : `${createdCount.toLocaleString("en-US")} enrollments and certificates ${rangeLabel.toLowerCase()}`}
           </span>
           <span className="@[540px]/card:hidden">{rangeLabel}</span>
         </CardDescription>
@@ -146,34 +146,40 @@ export function ChartAreaInteractive() {
       <CardContent className="px-2 pt-4 sm:px-6 sm:pt-6">
         <ChartContainer
           config={{
-            projects: { ...chartConfig.projects, label: t("Projects") },
-            tasks: { ...chartConfig.tasks, label: t("Tasks") },
+            enrollments: {
+              ...chartConfig.enrollments,
+              label: t("Enrollments"),
+            },
+            certificates: {
+              ...chartConfig.certificates,
+              label: t("Certificates"),
+            },
           }}
-          className="aspect-auto h-[250px] w-full"
+          className="aspect-auto h-62.5 w-full"
         >
           <AreaChart data={chartData}>
             <defs>
-              <linearGradient id="fillProjects" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="fillEnrollments" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
-                  stopColor="var(--color-projects)"
+                  stopColor="var(--color-enrollments)"
                   stopOpacity={1.0}
                 />
                 <stop
                   offset="95%"
-                  stopColor="var(--color-projects)"
+                  stopColor="var(--color-enrollments)"
                   stopOpacity={0.1}
                 />
               </linearGradient>
-              <linearGradient id="fillTasks" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="fillCertificates" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="5%"
-                  stopColor="var(--color-tasks)"
+                  stopColor="var(--color-certificates)"
                   stopOpacity={0.8}
                 />
                 <stop
                   offset="95%"
-                  stopColor="var(--color-tasks)"
+                  stopColor="var(--color-certificates)"
                   stopOpacity={0.1}
                 />
               </linearGradient>
@@ -197,17 +203,17 @@ export function ChartAreaInteractive() {
               }
             />
             <Area
-              dataKey="tasks"
+              dataKey="certificates"
               type="natural"
-              fill="url(#fillTasks)"
-              stroke="var(--color-tasks)"
+              fill="url(#fillCertificates)"
+              stroke="var(--color-certificates)"
               stackId="a"
             />
             <Area
-              dataKey="projects"
+              dataKey="enrollments"
               type="natural"
-              fill="url(#fillProjects)"
-              stroke="var(--color-projects)"
+              fill="url(#fillEnrollments)"
+              stroke="var(--color-enrollments)"
               stackId="a"
             />
           </AreaChart>

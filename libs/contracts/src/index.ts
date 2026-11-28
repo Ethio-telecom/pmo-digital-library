@@ -2,25 +2,6 @@ import { z } from "zod"
 
 export const idSchema = z.string().trim().min(1)
 
-export const projectInputSchema = z.object({
-  name: z.string().trim().min(1, "Name is required.").max(80),
-  description: z.string().trim().min(1, "Description is required.").max(100),
-  tagIds: z.array(idSchema).max(10).default([]),
-})
-export type ProjectInput = z.output<typeof projectInputSchema>
-
-const csvToArray = z
-  .string()
-  .optional()
-  .transform((value) =>
-    value
-      ? value
-          .split(",")
-          .map((item) => item.trim())
-          .filter(Boolean)
-      : []
-  )
-
 export const LIST_FILTER_OPERATORS = [
   "equals",
   "contains",
@@ -136,47 +117,164 @@ const emptyToNull = z
     return trimmed ? trimmed : null
   })
 
-export const TASK_STATUSES = ["todo", "in_progress", "done"] as const
-export const TASK_PRIORITIES = ["low", "medium", "high"] as const
-export const TASK_STATUS_LABELS = {
-  todo: "To do",
-  in_progress: "In progress",
-  done: "Done",
-} as const satisfies Record<(typeof TASK_STATUSES)[number], string>
-export const TASK_PRIORITY_LABELS = {
-  low: "Low",
-  medium: "Medium",
-  high: "High",
-} as const satisfies Record<(typeof TASK_PRIORITIES)[number], string>
-export const taskInputSchema = z.object({
-  title: z.string().trim().min(1, "Title is required.").max(80),
-  description: emptyToNull.pipe(z.string().max(500).nullable()),
-  status: z.enum(TASK_STATUSES).default("todo"),
-  priority: z.enum(TASK_PRIORITIES).default("medium"),
-  projectId: emptyToNull,
-  assigneeId: emptyToNull,
-  dueDate: emptyToNull.refine(
-    (value) => value === null || /^\d{4}-\d{2}-\d{2}$/.test(value),
-    "Enter a valid date."
-  ),
-})
-export type TaskInput = z.output<typeof taskInputSchema>
-
-export const tagInputSchema = z.object({
-  label: z.string().trim().min(1, "Label is required.").max(40),
-  color: z
+export const employeeInputSchema = z.object({
+  employeeNumber: z
     .string()
     .trim()
-    .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
-    .transform((value) => {
-      const expanded =
-        value.length === 4
-          ? `#${[...value.slice(1)].map((char) => char + char).join("")}`
-          : value
-      return expanded.toLowerCase()
-    }),
+    .min(1, "Employee number is required.")
+    .max(40, "Employee number must be at most 40 characters."),
+  userId: idSchema,
 })
-export type TagInput = z.output<typeof tagInputSchema>
+export type EmployeeInput = z.output<typeof employeeInputSchema>
+
+export const COURSE_STATUSES = ["draft", "published", "archived"] as const
+export const COURSE_STATUS_LABELS = {
+  draft: "Draft",
+  published: "Published",
+  archived: "Archived",
+} as const satisfies Record<(typeof COURSE_STATUSES)[number], string>
+export const DELIVERY_TYPES = ["online"] as const
+export const DELIVERY_TYPE_LABELS = {
+  online: "Online",
+} as const satisfies Record<(typeof DELIVERY_TYPES)[number], string>
+
+const courseCapacity = z
+  .union([z.number().int().min(1, "Capacity must be at least 1."), z.null()])
+  .default(null)
+
+export const courseInputSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "Course code is required.")
+    .max(40, "Course code must be at most 40 characters."),
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  description: emptyToNull.pipe(z.string().max(2000).nullable()),
+  capacity: courseCapacity,
+})
+export type CourseInput = z.output<typeof courseInputSchema>
+
+export const courseUpdateInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  description: emptyToNull.pipe(z.string().max(2000).nullable()),
+  capacity: courseCapacity,
+})
+export type CourseUpdateInput = z.output<typeof courseUpdateInputSchema>
+
+export const courseModuleInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Module title is required.")
+    .max(120, "Module title must be at most 120 characters."),
+})
+export type CourseModuleInput = z.output<typeof courseModuleInputSchema>
+
+export const courseModuleUpdateInputSchema = courseModuleInputSchema.extend({
+  position: z.number().int().min(1),
+})
+export type CourseModuleUpdateInput = z.output<
+  typeof courseModuleUpdateInputSchema
+>
+
+export const lessonInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Lesson title is required.")
+    .max(120, "Lesson title must be at most 120 characters."),
+  content: z.string().max(20000).default(""),
+  isMandatory: z.boolean().default(true),
+  requireSequential: z.boolean().default(true),
+})
+export type LessonInput = z.output<typeof lessonInputSchema>
+
+export const lessonUpdateInputSchema = lessonInputSchema.extend({
+  position: z.number().int().min(1),
+})
+export type LessonUpdateInput = z.output<typeof lessonUpdateInputSchema>
+
+export const MEDIA_KINDS = ["document", "audio", "image"] as const
+export type MediaKind = (typeof MEDIA_KINDS)[number]
+export const MEDIA_KIND_LABELS = {
+  document: "Document",
+  audio: "Audio",
+  image: "Image",
+} as const satisfies Record<MediaKind, string>
+
+/** Allowlisted MIME types per media kind. Video types are added in a later slice. */
+export const MEDIA_ALLOWED_MIME: Record<MediaKind, readonly string[]> = {
+  document: [
+    "application/pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ],
+  audio: ["audio/mpeg", "audio/mp4", "audio/wav", "audio/x-wav"],
+  image: ["image/png", "image/jpeg", "image/webp"],
+}
+
+/** Max bytes for a document/audio/image upload (video has a larger limit later). */
+export const MEDIA_MAX_BYTES = 100 * 1024 * 1024
+
+/** The media kind for an allowlisted content type, or null when unsupported. */
+export function mediaKindForMime(contentType: string): MediaKind | null {
+  const normalized = contentType.trim().toLowerCase()
+  for (const kind of MEDIA_KINDS) {
+    if (MEDIA_ALLOWED_MIME[kind].includes(normalized)) return kind
+  }
+  return null
+}
+
+export const MEDIA_UPLOAD_PURPOSES = ["resource"] as const
+
+export const mediaUploadUrlInputSchema = z.object({
+  purpose: z.enum(MEDIA_UPLOAD_PURPOSES),
+  kind: z.enum(MEDIA_KINDS),
+  filename: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(255),
+  sizeBytes: z.number().int().positive(),
+})
+export type MediaUploadUrlInput = z.output<typeof mediaUploadUrlInputSchema>
+
+export const resourceCreateInputSchema = z.object({
+  objectKey: z.string().trim().min(1).max(512),
+  kind: z.enum(MEDIA_KINDS),
+  title: z.string().trim().min(1, "Title is required.").max(200),
+  downloadAllowed: z.boolean().default(true),
+})
+export type ResourceCreateInput = z.output<typeof resourceCreateInputSchema>
+
+export const resourceUpdateInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  downloadAllowed: z.boolean().optional(),
+})
+export type ResourceUpdateInput = z.output<typeof resourceUpdateInputSchema>
+
+export const ENROLLMENT_STATUSES = ["active", "completed"] as const
+export const ENROLLMENT_STATUS_LABELS = {
+  active: "Active",
+  completed: "Completed",
+} as const satisfies Record<(typeof ENROLLMENT_STATUSES)[number], string>
+
+export const enrollmentInputSchema = z.object({
+  courseId: idSchema,
+  employeeId: idSchema,
+})
+export type EnrollmentInput = z.output<typeof enrollmentInputSchema>
+
+export const CERTIFICATE_STATUSES = ["issued", "revoked"] as const
+export const CERTIFICATE_STATUS_LABELS = {
+  issued: "Issued",
+  revoked: "Revoked",
+} as const satisfies Record<(typeof CERTIFICATE_STATUSES)[number], string>
 
 export const userInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(80),
@@ -222,9 +320,10 @@ export type RoleUpdateInput = z.output<typeof roleUpdateInputSchema>
 export const ACTIONS = ["manage", "create", "read", "update", "delete"] as const
 export const SUBJECTS = [
   "all",
-  "Project",
-  "Task",
-  "Tag",
+  "Employee",
+  "Course",
+  "Enrollment",
+  "Certificate",
   "User",
   "Role",
   "Permission",
@@ -263,41 +362,45 @@ export const auditListQuerySchema = pageQuerySchema
     message: "End date must be on or after start date.",
   })
 export type AuditListQuery = z.output<typeof auditListQuerySchema>
-export const projectListQuerySchema = listQuerySchema({
-  filterFields: ["name", "description", "tags", "createdAt"],
+export const employeeListQuerySchema = listQuerySchema({
+  filterFields: ["employeeNumber", "name", "email", "createdAt"],
   dateFields: ["createdAt"],
-  sortFields: ["name", "description", "createdAt", "updatedAt"],
-  defaultSort: "createdAt",
-}).extend({ tagIds: csvToArray })
-export type ProjectListQuery = z.output<typeof projectListQuerySchema>
-export const tagListQuerySchema = listQuerySchema({
-  filterFields: ["label", "color", "createdAt"],
-  dateFields: ["createdAt"],
-  sortFields: ["label", "color", "createdAt"],
+  sortFields: ["employeeNumber", "name", "email", "createdAt"],
   defaultSort: "createdAt",
 })
-export type TagListQuery = z.output<typeof tagListQuerySchema>
-export const taskListQuerySchema = listQuerySchema({
+export type EmployeeListQuery = z.output<typeof employeeListQuerySchema>
+export const courseListQuerySchema = listQuerySchema({
+  filterFields: ["code", "title", "status", "delivery", "createdAt"],
+  dateFields: ["createdAt"],
+  sortFields: ["code", "title", "status", "createdAt", "updatedAt"],
+  defaultSort: "createdAt",
+})
+export type CourseListQuery = z.output<typeof courseListQuerySchema>
+export const enrollmentListQuerySchema = listQuerySchema({
   filterFields: [
-    "title",
-    "project",
+    "employeeNumber",
+    "employeeName",
+    "courseCode",
+    "courseTitle",
     "status",
-    "priority",
-    "assignee",
-    "dueDate",
     "createdAt",
   ],
-  dateFields: ["dueDate", "createdAt"],
-  sortFields: [
-    "title",
-    "project",
-    "status",
-    "priority",
-    "assignee",
-    "dueDate",
-    "createdAt",
-  ],
+  dateFields: ["createdAt"],
+  sortFields: ["employeeNumber", "courseCode", "status", "createdAt"],
   defaultSort: "createdAt",
 })
-export type TaskListQuery = z.output<typeof taskListQuerySchema>
+export type EnrollmentListQuery = z.output<typeof enrollmentListQuerySchema>
+export const certificateListQuerySchema = listQuerySchema({
+  filterFields: [
+    "certificateNumber",
+    "employeeName",
+    "courseTitle",
+    "status",
+    "issuedAt",
+  ],
+  dateFields: ["issuedAt"],
+  sortFields: ["certificateNumber", "issuedAt"],
+  defaultSort: "issuedAt",
+})
+export type CertificateListQuery = z.output<typeof certificateListQuerySchema>
 export type Page<T> = { items: T[]; total: number }

@@ -36,6 +36,6 @@ never include them in audit input. A structured operational log copy may be
 emitted for Loki search, but Loki is not authoritative and audit correctness
 does not depend on it.
 
-Projects, roles, permissions, and user role assignments are audited. The `GET /api/v1/audit-logs` endpoint requires an
+Courses, enrollments, certificates, roles, permissions, and user role assignments are audited. The `GET /api/v1/audit-logs` endpoint requires an
 explicit CASL `read AuditLog` grant and supports bounded page pagination and
 actor, action, resource, and date filters.

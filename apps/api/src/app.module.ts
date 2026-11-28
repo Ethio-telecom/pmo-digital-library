@@ -11,19 +11,21 @@ import { AuthModule } from "@thallesp/nestjs-better-auth"
 import { AuditModule } from "./audit/audit.module.js"
 import { auth } from "./auth.js"
 import { AuthzModule } from "./authz/authz.module.js"
+import { CertificatesModule } from "./certificates/certificates.module.js"
+import { CoursesModule } from "./courses/courses.module.js"
 import { DashboardModule } from "./dashboard/dashboard.module.js"
+import { EmployeesModule } from "./employees/employees.module.js"
+import { EnrollmentsModule } from "./enrollments/enrollments.module.js"
 import { HealthController } from "./health.controller.js"
 import { ApiExceptionFilter } from "./http/api-exception.filter.js"
 import { RateLimitModule } from "./http/rate-limit.module.js"
+import { MediaModule } from "./media/media.module.js"
 import { NotificationsModule } from "./notifications/notifications.module.js"
 import { PinoLoggerModule } from "./observability/logging/logger.module.js"
 import { RequestLoggingModule } from "./observability/logging/request-logging.module.js"
 import { ObservabilityModule } from "./observability/observability.module.js"
 import { PermissionsModule } from "./permissions/permissions.module.js"
-import { ProjectsModule } from "./projects/projects.module.js"
 import { RolesModule } from "./roles/roles.module.js"
-import { TagsModule } from "./tags/tags.module.js"
-import { TasksModule } from "./tasks/tasks.module.js"
 import { UsersModule } from "./users/users.module.js"
 
 @Injectable()
@@ -52,11 +54,13 @@ class DatabaseShutdown implements OnApplicationShutdown {
     AuthzModule,
     NotificationsModule,
     DashboardModule,
-    ProjectsModule,
+    EmployeesModule,
+    CoursesModule,
+    EnrollmentsModule,
+    CertificatesModule,
+    MediaModule,
     RolesModule,
     PermissionsModule,
-    TagsModule,
-    TasksModule,
     UsersModule,
     AuditModule,
   ],

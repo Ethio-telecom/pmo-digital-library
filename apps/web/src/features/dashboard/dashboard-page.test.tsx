@@ -11,21 +11,21 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
     isPending: false,
     data: {
       stats: {
-        projectCount: 125,
-        projectsThisMonth: 4,
-        taggedProjectCount: 100,
-        taskCount: 3,
-        openTaskCount: 2,
-        todoCount: 1,
-        inProgressCount: 1,
-        doneCount: 1,
-        highPriorityOpenCount: 1,
-        overdueCount: 1,
-        completionPercent: 33,
+        courseCount: 125,
+        publishedCourseCount: 100,
+        employeeCount: 48,
+        enrollmentCount: 65,
+        activeEnrollmentCount: 40,
+        completedEnrollmentCount: 25,
+        completionPercent: 38,
+        certificateCount: 25,
       },
-      daily: [{ date: "2026-09-23", projects: 2, tasks: 1 }],
-      priorities: [{ priority: "high", count: 3 }],
-      assignees: [{ assignee: "Ada", onSchedule: 1, overdue: 1 }],
+      daily: [{ date: "2026-09-23", enrollments: 2, certificates: 1 }],
+      enrollmentStatus: [
+        { status: "active", count: 40 },
+        { status: "completed", count: 25 },
+      ],
+      topCourses: [{ title: "Onboarding", enrollments: 12 }],
     },
   }),
 }))
@@ -40,7 +40,7 @@ vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }))
 
 afterEach(cleanup)
 
-it("displays server totals and chart summaries beyond one project page", () => {
+it("displays server totals and chart summaries beyond one course page", () => {
   render(
     <AppAbilityProvider
       rules={[{ action: "manage", subject: "all" }]}
@@ -51,7 +51,10 @@ it("displays server totals and chart summaries beyond one project page", () => {
   )
 
   expect(screen.getByText("125")).toBeTruthy()
-  expect(screen.getByText("1 to do · 1 in progress")).toBeTruthy()
-  expect(screen.getByText("3 projects and tasks last 3 months")).toBeTruthy()
-  expect(screen.getByText("3 tasks by urgency")).toBeTruthy()
+  expect(screen.getByText("100 of 125 courses published")).toBeTruthy()
+  expect(screen.getByText("25 of 65 enrollments completed")).toBeTruthy()
+  expect(
+    screen.getByText("3 enrollments and certificates last 3 months")
+  ).toBeTruthy()
+  expect(screen.getByText("65 enrollments by status")).toBeTruthy()
 })
