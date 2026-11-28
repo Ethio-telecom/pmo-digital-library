@@ -9,6 +9,9 @@ import { CourseStatusBadge, DeliveryTypeBadge } from "./course-values"
 import type { Course } from "./courses-api"
 import { CoursesForm } from "./courses-form"
 
+/** How the Courses list is displayed; the table stays the admin default. */
+export type CourseView = "table" | "cards"
+
 /** The Courses list's URL state; the server searches, filters and sorts. */
 export const courseTableSearch = createTableSearch({
   fields: [

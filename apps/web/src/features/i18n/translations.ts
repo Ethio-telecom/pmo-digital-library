@@ -213,4 +213,10 @@ export const amharic: Record<string, string> = {
   Next: "ቀጣይ",
   "Lesson navigation": "የትምህርት አሰሳ",
   "Module progress": "የሞጁል ሂደት",
+  Display: "ማሳያ",
+  Table: "ሠንጠረዥ",
+  Cards: "ካርዶች",
+  "No courses match your search": "ከፍለጋዎ ጋር የሚዛመድ ኮርስ የለም",
+  "Try a different search or filter to see more courses.":
+    "ተጨማሪ ኮርሶችን ለማየት ሌላ ፍለጋ ወይም ማጣሪያ ይሞክሩ።",
 }

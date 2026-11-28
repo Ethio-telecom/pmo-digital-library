@@ -313,7 +313,7 @@ flowchart LR
 
 **Demo / proof:** As a learner with mixed enrollments, view cards with progress, filter by status, and open a course; confirm the filtered empty state appears when a status has no courses.
 
-#### S2 — Courses list card view · planned
+#### S2 — Courses list card view · done
 **Issue:** #13
 
 **Outcome:** The Courses list can be shown as cards as well as the existing table; the table remains the default and server pagination/search/filter/sort are preserved in both.

@@ -7,7 +7,11 @@ import { CoursesTable, coursePageQueryOptions } from "@/features/courses"
 import { courseTableSearch } from "@/features/courses/courses-table-columns"
 
 export const Route = createFileRoute("/_main/courses/")({
-  validateSearch: courseTableSearch.validateSearch,
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...courseTableSearch.validateSearch(search),
+    // Optional so plain `to="/courses"` links stay valid; defaults to the table.
+    ...(search.view === "cards" ? { view: "cards" as const } : {}),
+  }),
   beforeLoad: ({ context }) => {
     requirePageAbility(context.rules, "read", "Course")
   },
