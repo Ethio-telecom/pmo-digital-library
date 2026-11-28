@@ -200,4 +200,13 @@ export const amharic: Record<string, string> = {
   "Title is required.": "ርዕስ ያስፈልጋል።",
   "Title must be at most 80 characters.": "ርዕስ ከ80 ቁምፊዎች መብለጥ የለበትም።",
   "Status is required.": "ሁኔታ ያስፈልጋል።",
+  All: "ሁሉም",
+  "In progress": "በሂደት ላይ",
+  lessons: "ትምህርቶች",
+  "Continue Course": "ኮርሱን ቀጥል",
+  "Review Course": "ኮርሱን ገምግም",
+  "Filter courses by status": "ኮርሶችን በሁኔታ ለያ",
+  "No courses match this filter": "ከዚህ ማጣሪያ ጋር የሚዛመድ ኮርስ የለም",
+  "Try a different status filter to see your courses.":
+    "ኮርሶችዎን ለማየት ሌላ የሁኔታ ማጣሪያ ይሞክሩ።",
 }
