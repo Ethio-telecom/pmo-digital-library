@@ -15,7 +15,7 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useAppAbility } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
-import { LanguageSelect } from "@/features/i18n/language-select"
+import { LanguageSelect } from "@/features/i18n/language-select" // feature:i18n
 import { NotificationBell } from "@/features/notifications/notification-bell"
 import { projectQueryOptions } from "@/features/projects/projects-api"
 import { tasksQueryOptions } from "@/features/tasks/tasks-api"
@@ -85,7 +85,7 @@ export function SiteHeader() {
           <p className="text-base font-medium">{t(title)}</p>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          <LanguageSelect />
+          <LanguageSelect /> {/* feature:i18n */}
           <GlobalSearch />
           <NotificationBell />
           <ThemeToggle />

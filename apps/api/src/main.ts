@@ -5,7 +5,7 @@ import { Logger } from "nestjs-pino"
 import { AppModule } from "./app.module.js"
 import { env } from "./env.js"
 import { configureApp } from "./http/configure-app.js"
-import { configureOpenApi } from "./http/openapi.js"
+import { configureOpenApi } from "./http/openapi.js" // feature:apiDocs
 
 const app = await NestFactory.create(AppModule, {
   bodyParser: false,
@@ -13,7 +13,7 @@ const app = await NestFactory.create(AppModule, {
 })
 app.useLogger(app.get(Logger))
 configureApp(app)
-configureOpenApi(app)
+configureOpenApi(app) // feature:apiDocs
 app.enableShutdownHooks()
 
 await app.listen(env.PORT)

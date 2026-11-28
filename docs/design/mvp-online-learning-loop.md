@@ -7,7 +7,7 @@
 
 Add a new `learning` domain to the NestJS API that follows the Projects/Tasks module pattern exactly: one NestJS module per bounded resource (`employees`, `courses`, `enrollments`, `certificates`), each with a controller using `@UsePermision`/`@Conditions` and a service using `AuthzService.assert`, `db.transaction`, `@InjectAudit()`, the shared `list-query` pagination helpers, and the `apiError` 4xx shape. Persistence lives in one new `learning-schema.ts` with a single generated migration; the reusable account/session/RBAC/audit/notification infrastructure is untouched. The web app adds product routes and features under `apps/web/src/features/*` and `apps/web/src/routes/_main/*` (plus one public verification route) replicating the Projects list/detail and Tasks form patterns.
 
-Existing patterns reused and not redesigned: session-derived actor (Better Auth global guard), CASL ability loading, `@Conditions()`→SQL row filtering (`conditionToSql` supports only flat scalar columns of the subject table — which drives the identity decision below), `listQuerySchema`/`paginate`, `createTableSearch`, `DataTable`/`RowActions`, `auditChanges`, and `@AllowAnonymous()` for public endpoints.
+Existing patterns reused and not redesigned: session-derived actor (Better Auth global guard), CASL ability loading, `@Conditions()`→SQL row filtering (`conditionToSql` supports only flat primitive columns of the subject table — which drives the identity decision below), `listQuerySchema`/`paginate`, `createTableSearch`, `DataTable`/`RowActions`, `auditChanges`, and `@AllowAnonymous()` for public endpoints.
 
 ## Data model
 
