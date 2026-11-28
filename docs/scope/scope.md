@@ -241,7 +241,7 @@ flowchart LR
 
 **Demo / proof:** Upload an MP4 to a lesson, publish, enroll; as the learner play/pause/seek/fullscreen the video in the browser with no download option; toggle a subtitle track and a resolution option when present; confirm a non-enrolled user gets 403 on the stream endpoint.
 
-#### S3 — Video resume, viewing progress, and lesson completion · planned
+#### S3 — Video resume, viewing progress, and lesson completion · done
 **Issue:** _added by `/to-issues`_
 
 **Outcome:** The learner's playback position is remembered and restored, viewing progress is tracked, and the video lesson is marked complete once the configured watch threshold is met, advancing course progress.

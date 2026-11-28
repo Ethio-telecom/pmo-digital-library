@@ -9,12 +9,15 @@ import {
   course,
   courseCompletionRecord,
   courseModule,
+  type DatabaseTransaction,
   db,
   employee,
   enrollment,
   lesson,
   lessonProgress,
+  lessonVideo,
   user,
+  videoProgress,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import {
@@ -150,6 +153,32 @@ function summarizeProgress(
     percent,
     completed: status === "completed",
   }
+}
+
+type EnrollmentRow = typeof enrollment.$inferSelect
+type LessonStructureRow = {
+  id: string
+  moduleId: string
+  isMandatory: boolean
+  requireSequential: boolean
+  position: number
+}
+type CourseStructure = {
+  modules: Array<{ id: string; position: number }>
+  lessons: LessonStructureRow[]
+}
+
+/** Orders lessons by module position, then lesson position (flat course order). */
+function orderLessonsByCourse(
+  modules: Array<{ id: string; position: number }>,
+  lessons: LessonStructureRow[]
+): LessonStructureRow[] {
+  const moduleOrder = new Map(modules.map((m) => [m.id, m.position]))
+  return [...lessons].sort((a, b) => {
+    const modDiff =
+      (moduleOrder.get(a.moduleId) ?? 0) - (moduleOrder.get(b.moduleId) ?? 0)
+    return modDiff !== 0 ? modDiff : a.position - b.position
+  })
 }
 
 @Injectable()
@@ -436,6 +465,23 @@ export class EnrollmentsService {
       columns: { lessonId: true, completedAt: true },
       where: eq(lessonProgress.enrollmentId, enrollmentRow.id),
     })
+    const lessonIds = lessons.map((lessonItem) => lessonItem.id)
+    const [videoRows, videoProgressRows] = await Promise.all([
+      lessonIds.length
+        ? db
+            .select({ lessonId: lessonVideo.lessonId })
+            .from(lessonVideo)
+            .where(inArray(lessonVideo.lessonId, lessonIds))
+        : Promise.resolve([] as Array<{ lessonId: string }>),
+      db.query.videoProgress.findMany({
+        columns: { lessonId: true, percent: true },
+        where: eq(videoProgress.enrollmentId, enrollmentRow.id),
+      }),
+    ])
+    const hasVideoByLesson = new Set(videoRows.map((row) => row.lessonId))
+    const videoPercentByLesson = new Map(
+      videoProgressRows.map((row) => [row.lessonId, row.percent] as const)
+    )
     const certificateRow = await db.query.certificate.findFirst({
       columns: {
         id: true,
@@ -458,6 +504,8 @@ export class EnrollmentsService {
         ...item,
         completed: completedIds.has(item.id),
         completedAt: completedAtByLesson.get(item.id) ?? null,
+        hasVideo: hasVideoByLesson.has(item.id),
+        videoPercent: videoPercentByLesson.get(item.id) ?? 0,
         locked:
           item.requireSequential &&
           !lessons
@@ -490,6 +538,176 @@ export class EnrollmentsService {
       lessons: lessons.map(decorate),
       progress: summarizeProgress(lessons, enrollmentRow.status, completedIds),
     }
+  }
+
+  /** Loads the course's modules + lessons in course order inside a transaction. */
+  private async loadCourseStructure(
+    tx: DatabaseTransaction,
+    courseId: string
+  ): Promise<CourseStructure> {
+    const modules = await tx
+      .select({ id: courseModule.id, position: courseModule.position })
+      .from(courseModule)
+      .where(eq(courseModule.courseId, courseId))
+      .orderBy(asc(courseModule.position))
+    const moduleIds = modules.map((m) => m.id)
+    const lessons: LessonStructureRow[] = moduleIds.length
+      ? await tx
+          .select({
+            id: lesson.id,
+            moduleId: lesson.moduleId,
+            isMandatory: lesson.isMandatory,
+            requireSequential: lesson.requireSequential,
+            position: lesson.position,
+          })
+          .from(lesson)
+          .where(inArray(lesson.moduleId, moduleIds))
+          .orderBy(asc(lesson.position))
+      : []
+    return { modules, lessons: orderLessonsByCourse(modules, lessons) }
+  }
+
+  /**
+   * The single lesson-completion writer shared by "mark complete" and
+   * video-threshold completion (LRN-003, CNT-007). Enforces the sequential
+   * prerequisite, records an idempotent `lesson_progress` row, and, when every
+   * mandatory lesson is complete, writes the completion record, completes the
+   * enrollment, and issues the certificate — all inside the caller's transaction.
+   */
+  private async writeLessonCompletion(
+    tx: DatabaseTransaction,
+    actorId: string,
+    enrollmentRow: EnrollmentRow,
+    courseId: string,
+    lessonId: string,
+    structure: CourseStructure,
+    options: { enforceSequential?: boolean } = {}
+  ): Promise<{
+    completedIds: Set<string>
+    completedAtByLesson: Map<string, Date>
+    completed: boolean
+  }> {
+    const { enforceSequential = true } = options
+    const orderedLessons = structure.lessons
+    const targetIndex = orderedLessons.findIndex((l) => l.id === lessonId)
+    if (targetIndex < 0) {
+      apiError(HttpStatus.NOT_FOUND, "Lesson not found")
+    }
+    const target = orderedLessons[targetIndex]!
+
+    const completedRows = await tx
+      .select({
+        lessonId: lessonProgress.lessonId,
+        completedAt: lessonProgress.completedAt,
+      })
+      .from(lessonProgress)
+      .where(eq(lessonProgress.enrollmentId, enrollmentRow.id))
+    const completedIds = new Set(completedRows.map((r) => r.lessonId))
+    const completedAtByLesson = new Map(
+      completedRows.map((r) => [r.lessonId, r.completedAt] as const)
+    )
+
+    if (enforceSequential && target.requireSequential) {
+      const blocked = orderedLessons
+        .slice(0, targetIndex)
+        .some((earlier) => !completedIds.has(earlier.id))
+      if (blocked) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "Complete the earlier lessons in this course first."
+        )
+      }
+    }
+
+    // Idempotent: record completion once; a repeat is a no-op.
+    if (!completedIds.has(lessonId)) {
+      const completedAt = new Date()
+      await tx.insert(lessonProgress).values({
+        id: crypto.randomUUID(),
+        enrollmentId: enrollmentRow.id,
+        lessonId,
+        completedAt,
+      })
+      completedIds.add(lessonId)
+      completedAtByLesson.set(lessonId, completedAt)
+    }
+
+    await this.audit?.record(
+      {
+        actorId,
+        actorType: "USER",
+        action: "LESSON_COMPLETED",
+        resourceType: "enrollment",
+        resourceId: enrollmentRow.id,
+        newValues: { lessonId, courseId },
+      },
+      tx
+    )
+
+    const mandatoryLessons = structure.lessons.filter((l) => l.isMandatory)
+    const allMandatoryComplete = mandatoryLessons.every((l) =>
+      completedIds.has(l.id)
+    )
+    let completed = false
+
+    if (allMandatoryComplete) {
+      const completedAt = new Date()
+      await tx.insert(courseCompletionRecord).values({
+        id: crypto.randomUUID(),
+        enrollmentId: enrollmentRow.id,
+        completedAt,
+      })
+      await tx
+        .update(enrollment)
+        .set({ status: "completed", completedAt })
+        .where(eq(enrollment.id, enrollmentRow.id))
+
+      // Issue the certificate in the same transaction (CRT-001). UNIQUE on
+      // enrollmentId + the active→completed guard keep this to exactly once.
+      const issued = await insertCertificate(tx, {
+        enrollmentId: enrollmentRow.id,
+        employeeId: enrollmentRow.employeeId,
+        courseId,
+        issuedAt: completedAt,
+      })
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "CERTIFICATE_ISSUED",
+          resourceType: "certificate",
+          resourceId: issued.id,
+          newValues: {
+            enrollmentId: enrollmentRow.id,
+            certificateNumber: issued.certificateNumber,
+          },
+        },
+        tx
+      )
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "ENROLLMENT_COMPLETED",
+          resourceType: "enrollment",
+          resourceId: enrollmentRow.id,
+          newValues: { courseId, status: "completed" },
+        },
+        tx
+      )
+      completed = true
+    }
+
+    return { completedIds, completedAtByLesson, completed }
+  }
+
+  private computeVideoPercent(
+    positionSeconds: number,
+    durationSeconds: number | null
+  ): number {
+    if (!durationSeconds || durationSeconds <= 0) return 0
+    const ratio = (positionSeconds / durationSeconds) * 100
+    return Math.max(0, Math.min(100, Math.round(ratio)))
   }
 
   /**
@@ -530,148 +748,19 @@ export class EnrollmentsService {
         apiError(HttpStatus.BAD_REQUEST, "This course is already completed.")
       }
 
-      const modules = await tx
-        .select({ id: courseModule.id, position: courseModule.position })
-        .from(courseModule)
-        .where(eq(courseModule.courseId, courseId))
-        .orderBy(asc(courseModule.position))
-
-      const moduleIds = modules.map((m) => m.id)
-      const lessons = moduleIds.length
-        ? await tx
-            .select({
-              id: lesson.id,
-              moduleId: lesson.moduleId,
-              isMandatory: lesson.isMandatory,
-              requireSequential: lesson.requireSequential,
-              position: lesson.position,
-            })
-            .from(lesson)
-            .where(inArray(lesson.moduleId, moduleIds))
-            .orderBy(asc(lesson.position))
-        : []
-
-      const moduleOrder = new Map(modules.map((m) => [m.id, m.position]))
-      const orderedLessons = [...lessons].sort((a, b) => {
-        const modDiff =
-          (moduleOrder.get(a.moduleId) ?? 0) -
-          (moduleOrder.get(b.moduleId) ?? 0)
-        return modDiff !== 0 ? modDiff : a.position - b.position
-      })
-
-      const targetIndex = orderedLessons.findIndex((l) => l.id === lessonId)
-      if (targetIndex < 0) {
-        apiError(HttpStatus.NOT_FOUND, "Lesson not found")
-      }
-      const target = orderedLessons[targetIndex]!
-
-      const completedRows = await tx
-        .select({
-          lessonId: lessonProgress.lessonId,
-          completedAt: lessonProgress.completedAt,
-        })
-        .from(lessonProgress)
-        .where(eq(lessonProgress.enrollmentId, enrollmentRow.id))
-      const completedIds = new Set(completedRows.map((r) => r.lessonId))
-      const completedAtByLesson = new Map(
-        completedRows.map((r) => [r.lessonId, r.completedAt] as const)
-      )
-
-      if (target.requireSequential) {
-        const blocked = orderedLessons
-          .slice(0, targetIndex)
-          .some((earlier) => !completedIds.has(earlier.id))
-        if (blocked) {
-          apiError(
-            HttpStatus.BAD_REQUEST,
-            "Complete the earlier lessons in this course first."
-          )
-        }
-      }
-
-      // Idempotent: record completion once; a repeat is a no-op.
-      if (!completedIds.has(lessonId)) {
-        const completedAt = new Date()
-        await tx.insert(lessonProgress).values({
-          id: crypto.randomUUID(),
-          enrollmentId: enrollmentRow.id,
-          lessonId,
-          completedAt,
-        })
-        completedIds.add(lessonId)
-        completedAtByLesson.set(lessonId, completedAt)
-      }
-
-      await this.audit?.record(
-        {
+      const structure = await this.loadCourseStructure(tx, courseId)
+      const { completedIds, completedAtByLesson, completed } =
+        await this.writeLessonCompletion(
+          tx,
           actorId,
-          actorType: "USER",
-          action: "LESSON_COMPLETED",
-          resourceType: "enrollment",
-          resourceId: enrollmentRow.id,
-          newValues: { lessonId, courseId },
-        },
-        tx
-      )
-
-      const mandatoryLessons = lessons.filter((l) => l.isMandatory)
-      const allMandatoryComplete = mandatoryLessons.every((l) =>
-        completedIds.has(l.id)
-      )
-      // Status was narrowed to "active" by the guard above.
-      let completed = false
-
-      if (allMandatoryComplete) {
-        const completedAt = new Date()
-        await tx.insert(courseCompletionRecord).values({
-          id: crypto.randomUUID(),
-          enrollmentId: enrollmentRow.id,
-          completedAt,
-        })
-        await tx
-          .update(enrollment)
-          .set({ status: "completed", completedAt })
-          .where(eq(enrollment.id, enrollmentRow.id))
-
-        // Issue the certificate in the same transaction (CRT-001). UNIQUE on
-        // enrollmentId + the active→completed guard keep this to exactly once.
-        const issued = await insertCertificate(tx, {
-          enrollmentId: enrollmentRow.id,
-          employeeId: enrollmentRow.employeeId,
+          enrollmentRow,
           courseId,
-          issuedAt: completedAt,
-        })
-        await this.audit?.record(
-          {
-            actorId,
-            actorType: "USER",
-            action: "CERTIFICATE_ISSUED",
-            resourceType: "certificate",
-            resourceId: issued.id,
-            newValues: {
-              enrollmentId: enrollmentRow.id,
-              certificateNumber: issued.certificateNumber,
-            },
-          },
-          tx
+          lessonId,
+          structure
         )
-
-        await this.audit?.record(
-          {
-            actorId,
-            actorType: "USER",
-            action: "ENROLLMENT_COMPLETED",
-            resourceType: "enrollment",
-            resourceId: enrollmentRow.id,
-            newValues: { courseId, status: "completed" },
-          },
-          tx
-        )
-        completed = true
-      }
 
       const progress = summarizeProgress(
-        lessons,
+        structure.lessons,
         completed ? "completed" : "active",
         completedIds
       )
@@ -682,6 +771,146 @@ export class EnrollmentsService {
           lessonId,
           completedAt: completedAtByLesson.get(lessonId) ?? null,
         },
+        progress,
+        completed,
+      }
+    })
+  }
+
+  /**
+   * Records a learner's playback position and watched progress for a lesson
+   * video (LRN-004, LRN-007). Persists `video_progress` (mutable, per enrollment
+   * + lesson) and, once watched percent crosses the video's completion
+   * threshold, completes the lesson through the shared completion path — so a
+   * mandatory video lesson advances course progress and can trigger the
+   * certificate exactly like any other lesson (CNT-007). Sequential rules still
+   * apply; a locked predecessor blocks completion. All in one transaction.
+   */
+  async recordVideoProgress(
+    actorId: string,
+    lessonId: string,
+    input: { positionSeconds: number; durationSeconds?: number },
+    conditions: SQL
+  ) {
+    const lessonRow = await db.query.lesson.findFirst({
+      where: eq(lesson.id, lessonId),
+      with: { module: { columns: { courseId: true } } },
+    })
+    if (!lessonRow) {
+      apiError(HttpStatus.NOT_FOUND, "Lesson not found")
+    }
+    const courseId = lessonRow.module.courseId
+
+    return await db.transaction(async (tx) => {
+      const [enrollmentRow] = await tx
+        .select()
+        .from(enrollment)
+        .where(and(conditions, eq(enrollment.courseId, courseId)))
+        .for("update")
+      if (!enrollmentRow) {
+        apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
+      }
+      await this.authz.assert(
+        actorId,
+        "update",
+        an("Enrollment", enrollmentRow),
+        ["status", "completedAt"]
+      )
+
+      const videoRow = await tx.query.lessonVideo.findFirst({
+        where: eq(lessonVideo.lessonId, lessonId),
+      })
+      if (!videoRow) {
+        apiError(HttpStatus.NOT_FOUND, "Video not found")
+      }
+
+      const duration = videoRow.durationSeconds ?? input.durationSeconds ?? null
+      const percent = this.computeVideoPercent(input.positionSeconds, duration)
+      const threshold = videoRow.completionThresholdPercent
+      const meetsThreshold = percent >= threshold
+      const alreadyCompleted = enrollmentRow.status === "completed"
+
+      // Upsert the mutable viewing-progress row (unique per enrollment+lesson).
+      await tx
+        .insert(videoProgress)
+        .values({
+          id: crypto.randomUUID(),
+          enrollmentId: enrollmentRow.id,
+          lessonId,
+          positionSeconds: input.positionSeconds,
+          durationSeconds: duration,
+          percent,
+        })
+        .onConflictDoUpdate({
+          target: [videoProgress.enrollmentId, videoProgress.lessonId],
+          set: {
+            positionSeconds: input.positionSeconds,
+            durationSeconds: duration,
+            percent,
+          },
+        })
+
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "VIDEO_PROGRESS",
+          resourceType: "enrollment",
+          resourceId: enrollmentRow.id,
+          newValues: { lessonId, courseId, percent },
+        },
+        tx
+      )
+
+      const structure = await this.loadCourseStructure(tx, courseId)
+      const completedRows = await tx
+        .select({ lessonId: lessonProgress.lessonId })
+        .from(lessonProgress)
+        .where(eq(lessonProgress.enrollmentId, enrollmentRow.id))
+      let completedIds = new Set(completedRows.map((r) => r.lessonId))
+      let completed = alreadyCompleted
+      let lessonCompleted = completedIds.has(lessonId)
+
+      if (meetsThreshold && !alreadyCompleted) {
+        // Threshold reached on an active enrollment: complete through the
+        // shared path (sequential rule + completion/certificate transaction).
+        // Watching is always allowed and the position is already saved above;
+        // completion still follows the sequential rule, so a locked predecessor
+        // leaves the lesson incomplete without erroring the progress POST.
+        const targetIndex = structure.lessons.findIndex(
+          (l) => l.id === lessonId
+        )
+        const blocked =
+          targetIndex >= 0 &&
+          structure.lessons[targetIndex]!.requireSequential &&
+          structure.lessons
+            .slice(0, targetIndex)
+            .some((earlier) => !completedIds.has(earlier.id))
+        if (!blocked) {
+          const result = await this.writeLessonCompletion(
+            tx,
+            actorId,
+            enrollmentRow,
+            courseId,
+            lessonId,
+            structure
+          )
+          completedIds = result.completedIds
+          completed = result.completed
+          lessonCompleted = true
+        }
+      }
+
+      const progress = summarizeProgress(
+        structure.lessons,
+        completed ? "completed" : "active",
+        completedIds
+      )
+
+      return {
+        percent,
+        videoCompleted: meetsThreshold,
+        lessonCompleted,
         progress,
         completed,
       }
