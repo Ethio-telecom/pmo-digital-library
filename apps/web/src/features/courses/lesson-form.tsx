@@ -56,12 +56,14 @@ function lessonValues(lesson?: Lesson) {
 
 export function LessonForm({
   moduleId,
+  courseId,
   lesson,
   structureLocked = false,
   open: openProp,
   onOpenChange,
 }: {
   moduleId: string
+  courseId: string
   lesson?: Lesson
   structureLocked?: boolean
   open?: boolean
@@ -244,6 +246,7 @@ export function LessonForm({
           <div className="shrink-0 pt-2">
             <LessonMaterials
               lesson={lesson}
+              courseId={courseId}
               structureLocked={structureLocked}
             />
           </div>

@@ -343,6 +343,7 @@ export function CourseCurriculum({ course }: { course: CourseDetail }) {
       {lessonDialog ? (
         <LessonForm
           moduleId={lessonDialog.moduleId}
+          courseId={course.id}
           lesson={lessonDialog.lesson}
           structureLocked={hasEnrollments}
           open={lessonDialog.open}

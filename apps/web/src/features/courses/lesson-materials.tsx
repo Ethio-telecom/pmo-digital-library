@@ -1,5 +1,5 @@
 import { MEDIA_ALLOWED_MIME, MEDIA_KIND_LABELS } from "@et/contracts"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   DownloadIcon,
   EyeIcon,
@@ -29,6 +29,7 @@ import type { Lesson } from "./courses-api"
 import {
   attachResource,
   type CourseResource,
+  courseQueryOptions,
   deleteResource,
   updateResource,
   uploadResourceFile,
@@ -53,8 +54,9 @@ function formatBytes(bytes: number) {
 /** Attached materials for a saved lesson: upload, toggle download/view-only, remove. */
 export function LessonMaterials({
   lesson,
+  courseId,
   structureLocked,
-}: Readonly<{ lesson: Lesson; structureLocked: boolean }>) {
+}: Readonly<{ lesson: Lesson; courseId: string; structureLocked: boolean }>) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const [kind, setKind] = useState<Kind>("document")
@@ -110,7 +112,16 @@ export function LessonMaterials({
       ),
   })
 
-  const resources = lesson.resources ?? []
+  // Read resources from the live course query (not the stale `lesson` prop captured
+  // when the dialog opened) so add/toggle/remove refresh the list immediately after
+  // the mutation invalidates `["courses"]`.
+  const { data: course } = useQuery(courseQueryOptions(courseId))
+  const resources =
+    course?.modules
+      .flatMap((module) => module.lessons)
+      .find((row) => row.id === lesson.id)?.resources ??
+    lesson.resources ??
+    []
   const busy = upload.isPending || toggleDownload.isPending || remove.isPending
 
   function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
