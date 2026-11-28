@@ -49,3 +49,6 @@ Thumbs.db
 # Agent review evidence (attached to PRs, not committed)
 .evidence
 .setup-complete
+
+# Local media blobs for STORAGE_DRIVER=memory
+.data

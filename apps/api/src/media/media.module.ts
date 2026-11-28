@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common"
 import { AuthzModule } from "../authz/authz.module.js"
+import { DevObjectsController } from "./dev-objects.controller.js"
 import {
   LearningMediaController,
   LessonMediaController,
@@ -14,6 +15,7 @@ import { StorageModule } from "./storage.module.js"
     LessonMediaController,
     ResourcesController,
     LearningMediaController,
+    DevObjectsController,
   ],
   providers: [MediaService],
 })

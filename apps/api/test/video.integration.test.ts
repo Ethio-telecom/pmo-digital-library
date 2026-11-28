@@ -308,7 +308,9 @@ test("video lessons: attach, captions/renditions, streaming, denials, edit lock"
       resources: unknown[]
     }
     assert.ok(mediaBody.video, "learner sees a video")
-    assert.ok(mediaBody.video?.streamUrl.includes("/videos/"))
+    assert.ok(
+      decodeURIComponent(mediaBody.video?.streamUrl ?? "").includes("videos/")
+    )
     assert.equal(mediaBody.video?.objectKey, undefined)
     assert.equal(mediaBody.video?.captions.length, 1)
     assert.ok(mediaBody.video?.captions[0]?.url.includes("disposition=inline"))
@@ -323,9 +325,9 @@ test("video lessons: attach, captions/renditions, streaming, denials, edit lock"
     )
     assert.equal(streamUrl.status, 200, await streamUrl.clone().text())
     assert.ok(
-      ((await streamUrl.json()) as { streamUrl: string }).streamUrl.includes(
-        "/videos/"
-      )
+      decodeURIComponent(
+        ((await streamUrl.json()) as { streamUrl: string }).streamUrl
+      ).includes("videos/")
     )
 
     // Learner B is not enrolled: media and stream URL are denied at the backend.
