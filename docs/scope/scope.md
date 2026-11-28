@@ -11,6 +11,7 @@ Active delivery area: **Increment 2 — E-learning content and video delivery**.
 | A | Starter platform infrastructure (accounts, RBAC, audit, notifications, user/role admin) | Existing | existing |
 | 1 | MVP — Online learning loop | Released | done |
 | 2 | E-learning content and video delivery | Current | in-progress |
+| 3 | Learner experience and catalog UI refresh | Next | planned |
 
 ## Existing / Released
 
@@ -257,7 +258,7 @@ flowchart LR
 
 **Demo / proof:** Play partway, close, reopen → resumes at the saved position; watch past the threshold → the video lesson shows complete and overall progress rises; complete all mandatory lessons → course completes and a certificate issues as before.
 
-#### S4 — Storage limits, quota, backup, and access hardening · planned
+#### S4 — Storage limits, quota, backup, and access hardening · done
 **Issue:** _added by `/to-issues`_
 
 **Outcome:** Uploads enforce per-organization storage quota in addition to type/size limits, administrators can see quota usage, stored media is backed up, and content delivery/authorization is hardened against direct access and view-only leakage.
@@ -271,6 +272,91 @@ flowchart LR
 **Depends on:** S1, S2, S3
 
 **Demo / proof:** Fill the org quota with uploads then confirm the next upload is rejected with a clear 4xx and visible usage; confirm both a document and a video hit the same type/size errors; show the backup configuration; run the e2e denial scenario.
+
+## Planned Increment
+
+### 3. Learner experience and catalog UI refresh · planned
+
+**Issue:** #11
+
+**Goal:** Make the existing LMS surfaces feel like Docebo — card-first, airy, with prominent progress — while borrowing Moodle/Canvas course structure for navigation, **without adding any new capability**. This is a UI/UX pass over data and authorization the app already has; no API or schema changes. Reference and guardrails: [Design references](../design/ui-references.md).
+
+**In scope:**
+- **Learner home cards** (`features/learning/learning-home.tsx`): Docebo-style course cards with title, code, progress bar, status badge, and a Continue/Review action, plus Moodle-style status filter chips (All / In progress / Completed) filtering the enrolled list client-side.
+- **Courses list card view** (`features/courses/*`): an additive table ⇄ cards display toggle on the server-paginated Courses list, reusing the existing query state. The admin table stays the default.
+- **Course player structure** (`features/learning/learning-course.tsx`): Canvas-style module progression — per-module progress in the outline, requirement indicators per lesson, previous/next lesson navigation, and an explicit resume cue — with lock/completion semantics unchanged.
+- **Dashboard visual consistency** (`features/dashboard/*`): consistent Docebo-style card treatment (padding, radius, eyebrow labels, single accent) across stat and chart cards.
+- **Adherence:** teal token system only (`--primary #255a66`, neutral grays, existing status colors); reuse `Card`, `Badge`, `ProgressBar`, `EmptyState`; accessibility (`role="progressbar"`, aria-labels on locked items); all copy via `t()`.
+
+**Out of scope (this increment):**
+- Any new product capability — quizzes/assignments/grading, discussions/forums, external embeds, gamification/badges/leaderboards, certificate PDFs, product notifications, org structure, multi-organization, adaptive transcoding.
+- New palette/branding (no Docebo navy/coral); API endpoint or data-model changes; a separate learner catalog route (decision: card toggle on the existing list).
+- Changing the admin Courses `DataTable` as the default list; weakening the enrollment structural/media lock.
+
+**Done when:** A learner sees course cards with progress and can filter by status on My Learning; an authorized user can switch the Courses list between table and cards while pagination/search/filter/sort keep working from the same query state; the course player shows per-module progress, per-lesson requirement indicators, previous/next navigation, and a clear resume cue without bypassing lock/sequential rules; and the dashboard cards share a consistent treatment — all using only the existing teal tokens with existing authorization preserved. Build, typecheck, and unit tests pass, and the LMS e2e journey still passes.
+
+**End-to-end user journey:** A learner opens My Learning and sees enrolled courses as cards with progress bars, filters to "In progress", and opens one; in the player the outline shows module progress and requirement chips, and Previous/Next plus a resume cue move them through lessons under the same lock rules as before. An administrator switches the Courses list to the card view, filters and pages without losing state, and returns to the table. Denied paths are unchanged: access control and the enrollment lock behave exactly as today.
+
+### Vertical slices
+
+#### S1 — Learner home cards and status filters · done
+**Issue:** #12
+
+**Outcome:** The learner's My Learning home renders enrolled courses as cards with a progress bar, status badge, and a primary Continue/Review action, plus status filter chips that filter the list.
+
+**Acceptance:**
+- Each enrolled course appears as a card showing title, code, a progress bar, and an Active/Completed status badge.
+- Filter chips (All / In progress / Completed) filter the list client-side; labels/counts are accurate and a filtered empty state uses `EmptyState`.
+- Continue/Review opens the course player as today; `ProgressBar` is reused; all copy goes through `t()`; progress bars and controls are accessible.
+
+**Depends on:** none
+
+**Demo / proof:** As a learner with mixed enrollments, view cards with progress, filter by status, and open a course; confirm the filtered empty state appears when a status has no courses.
+
+#### S2 — Courses list card view · planned
+**Issue:** #13
+
+**Outcome:** The Courses list can be shown as cards as well as the existing table; the table remains the default and server pagination/search/filter/sort are preserved in both.
+
+**Acceptance:**
+- A display toggle switches the list between the table and a card view; the choice persists (session or route search param).
+- Cards show code, title, status/delivery badges, and capacity; selecting a card opens the course detail.
+- Pagination, search, filters, and sort keep working from the same query state in both views — no second data source.
+- Add/edit actions and row actions remain gated by `Can I="update" a="Course"`; the admin table is unchanged by default.
+
+**Depends on:** none
+
+**Demo / proof:** Switch the Courses list to cards, page/filter/search, and open a course; switch back to the table and confirm the same state and admin behavior.
+
+#### S3 — Course player structure (Moodle/Canvas progression) · planned
+**Issue:** #14
+
+**Outcome:** The learner course player shows per-module progress, per-lesson requirement indicators, previous/next lesson navigation, and an explicit resume cue — without changing lock or completion semantics.
+
+**Acceptance:**
+- Module headers in the outline show progress (e.g., "3 / 5 lessons").
+- Lesson items show Mandatory/Optional (and Sequential) indicators plus a locked state with `aria-label`.
+- Previous/Next controls move between lessons, disable at the bounds, and cannot bypass lock/sequential rules.
+- On open, the player resumes at the first incomplete unlocked lesson with a visible "resuming where you left off" cue.
+- Completion actions and the progress header remain unchanged and accurate.
+
+**Depends on:** none
+
+**Demo / proof:** Open an in-progress course: outline shows module progress and requirement chips, Previous/Next move through lessons (blocked where locked), and the player resumes at the last unlocked incomplete lesson.
+
+#### S4 — Dashboard visual consistency · planned
+**Issue:** #15
+
+**Outcome:** Dashboard stat and chart cards adopt a consistent Docebo-style treatment (padding, radius, label hierarchy, single accent) without changing data or chart color tokens.
+
+**Acceptance:**
+- Section cards and chart cards share consistent padding, radius, and label hierarchy (eyebrow-style descriptions, one accent).
+- Charts keep the existing grayscale `--chart-*` tokens (no palette change).
+- No data or API changes; loading and empty states remain intact.
+
+**Depends on:** none
+
+**Demo / proof:** Open the dashboard and confirm stat and chart cards share a consistent treatment, data is unchanged, and charts render with the existing tokens in light and dark mode.
 
 ## Deferred
 
