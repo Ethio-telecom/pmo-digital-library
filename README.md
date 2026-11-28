@@ -14,8 +14,8 @@ Always included: accounts and sessions, roles and permissions with delegation, a
 
 Optional features, each in its own folders:
 
-- API documentation at `/openapi.json`, with a reference at `/docs` outside production
-- English/Amharic internationalization
+- API documentation at `/openapi.json`, with a reference at `/docs` outside production <!-- feature:apiDocs -->
+- English/Amharic internationalization <!-- feature:i18n -->
 
 ## Start a project
 

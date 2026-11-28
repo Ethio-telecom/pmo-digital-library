@@ -4,11 +4,13 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import { AppModule } from "../src/app.module.js"
+// feature:apiDocs:start
 import { configureOpenApi } from "../src/http/openapi.js"
+// feature:apiDocs:end
 import { startApp } from "./start-app.js"
 
 test("API routes use the v1 URI prefix", async () => {
-  const { app, base } = await startApp(AppModule, configureOpenApi)
+  const { app, base } = await startApp(AppModule)
 
   try {
     const users = await fetch(`${base}/api/v1/users`)
@@ -18,7 +20,16 @@ test("API routes use the v1 URI prefix", async () => {
     const auth = await fetch(`${base}/api/v1/auth/get-session`)
     assert.equal(auth.status, 200, await auth.text())
     assert.equal((await fetch(`${base}/api/auth/get-session`)).status, 404)
+  } finally {
+    await app.close()
+  }
+})
 
+// feature:apiDocs:start
+test("API documentation is served at /openapi.json and /docs", async () => {
+  const { app, base } = await startApp(AppModule, configureOpenApi)
+
+  try {
     const specification = await fetch(`${base}/openapi.json`)
     assert.equal(specification.status, 200)
     const document = (await specification.json()) as {
@@ -42,3 +53,4 @@ test("API routes use the v1 URI prefix", async () => {
     await app.close()
   }
 })
+// feature:apiDocs:end

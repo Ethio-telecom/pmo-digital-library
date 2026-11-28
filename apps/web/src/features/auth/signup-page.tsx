@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 
 import { BrandLogo } from "@/components/brand-logo"
 import { SignupForm } from "@/features/auth/signup-form"
-import { LanguageSelect } from "@/features/i18n/language-select"
+import { LanguageSelect } from "@/features/i18n/language-select" // feature:i18n
 
 export function SignupPage() {
   return (
@@ -12,7 +12,7 @@ export function SignupPage() {
           <Link to="/" className="inline-flex items-center">
             <BrandLogo className="h-auto w-[168px]" />
           </Link>
-          <LanguageSelect />
+          <LanguageSelect /> {/* feature:i18n */}
         </div>
         <div className="flex flex-1 items-center justify-center">
           <div className="w-full max-w-xs">
