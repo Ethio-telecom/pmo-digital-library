@@ -225,7 +225,7 @@ flowchart LR
 
 **Demo / proof:** Upload a PDF and an image to a lesson; as an enrolled learner open the PDF (download) vs the view-only image (no download); as a non-enrolled user confirm 403 on the resource endpoint; upload a `.exe` and confirm 4xx rejection.
 
-#### S2 — Video lessons with in-browser streaming · planned
+#### S2 — Video lessons with in-browser streaming · done
 **Issue:** _added by `/to-issues`_
 
 **Outcome:** An instructor attaches a video to a lesson and an enrolled learner plays it inside the LMS with standard playback controls (no download), including subtitles and resolution options when the source provides them.

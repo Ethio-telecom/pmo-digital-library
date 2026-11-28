@@ -41,6 +41,12 @@ export {
 export {
   courseResource,
   courseResourceRelations,
+  lessonVideo,
+  lessonVideoCaption,
+  lessonVideoCaptionRelations,
+  lessonVideoRelations,
+  lessonVideoRendition,
+  lessonVideoRenditionRelations,
   mediaKind,
   organizationStorage,
 } from "./schemas/media-schema.js"

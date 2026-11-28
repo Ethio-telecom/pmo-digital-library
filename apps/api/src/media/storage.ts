@@ -35,11 +35,19 @@ export interface StoragePort {
     input: { contentType: string; sizeBytes: number }
   ): Promise<string>
   presignGet(key: string, options: GetObjectOptions): Promise<string>
+  /**
+   * Signs an inline, range-capable GET for in-browser media playback. The
+   * browser's `<video>` element issues HTTP Range requests against this URL and
+   * the object store answers with 206 Partial Content. TTL is longer than a
+   * download so a long video does not expire mid-playback.
+   */
+  presignStream(key: string, options: { contentType: string }): Promise<string>
   headObject(key: string): Promise<StorageObjectInfo | null>
   deleteObject(key: string): Promise<void>
 }
 
 const UPLOAD_TTL_SECONDS = 900
+const STREAM_TTL_SECONDS = 6 * 60 * 60
 
 /**
  * Test double. Records the object at presign time (simulating a completed
@@ -64,6 +72,13 @@ export class MemoryStorage implements StoragePort {
     const suffix =
       options.disposition === "attachment" ? "attachment" : "inline"
     return `memory://get/${key}?disposition=${suffix}`
+  }
+
+  async presignStream(
+    key: string,
+    options: { contentType: string }
+  ): Promise<string> {
+    return `memory://stream/${key}?contentType=${encodeURIComponent(options.contentType)}`
   }
 
   async headObject(key: string): Promise<StorageObjectInfo | null> {
@@ -116,6 +131,22 @@ export class S3Storage implements StoragePort {
     })
     return getSignedUrl(this.client, command, {
       expiresIn: options.expiresInSeconds ?? 300,
+    })
+  }
+
+  async presignStream(
+    key: string,
+    options: { contentType: string }
+  ): Promise<string> {
+    // No ResponseContentDisposition: the object store serves the bytes inline
+    // and answers Range requests with 206, which the browser video element needs.
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: key,
+      ResponseContentType: options.contentType,
+    })
+    return getSignedUrl(this.client, command, {
+      expiresIn: STREAM_TTL_SECONDS,
     })
   }
 

@@ -1,11 +1,21 @@
 import { Conditions, UsePermision } from "@et/authz"
 import {
+  type CaptionCreateInput,
+  type CaptionUploadUrlInput,
+  captionCreateInputSchema,
+  captionUploadUrlInputSchema,
   type MediaUploadUrlInput,
   mediaUploadUrlInputSchema,
+  type RenditionCreateInput,
+  type RenditionUploadUrlInput,
   type ResourceCreateInput,
   type ResourceUpdateInput,
+  renditionCreateInputSchema,
+  renditionUploadUrlInputSchema,
   resourceCreateInputSchema,
   resourceUpdateInputSchema,
+  type VideoCreateInput,
+  videoCreateInputSchema,
 } from "@et/contracts"
 import {
   Body,
@@ -46,6 +56,88 @@ export class LessonMediaController {
     @Conditions() conditions: SQL
   ) {
     return this.media.createResource(
+      session.user.id,
+      lessonId,
+      body,
+      conditions
+    )
+  }
+
+  @Post(":lessonId/video")
+  @UsePermision("update", "Course")
+  createVideo(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Body({ schema: videoCreateInputSchema }) body: VideoCreateInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.createVideo(session.user.id, lessonId, body, conditions)
+  }
+
+  @Delete(":lessonId/video")
+  @UsePermision("update", "Course")
+  removeVideo(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.removeVideo(session.user.id, lessonId, conditions)
+  }
+
+  @Post(":lessonId/video/captions/upload-url")
+  @UsePermision("update", "Course")
+  captionUploadUrl(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Body({ schema: captionUploadUrlInputSchema })
+    body: CaptionUploadUrlInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.captionUploadUrl(
+      session.user.id,
+      lessonId,
+      body,
+      conditions
+    )
+  }
+
+  @Post(":lessonId/video/captions")
+  @UsePermision("update", "Course")
+  createCaption(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Body({ schema: captionCreateInputSchema }) body: CaptionCreateInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.createCaption(session.user.id, lessonId, body, conditions)
+  }
+
+  @Post(":lessonId/video/renditions/upload-url")
+  @UsePermision("update", "Course")
+  renditionUploadUrl(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Body({ schema: renditionUploadUrlInputSchema })
+    body: RenditionUploadUrlInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.renditionUploadUrl(
+      session.user.id,
+      lessonId,
+      body,
+      conditions
+    )
+  }
+
+  @Post(":lessonId/video/renditions")
+  @UsePermision("update", "Course")
+  createRendition(
+    @Session() session: UserSession,
+    @Param("lessonId") lessonId: string,
+    @Body({ schema: renditionCreateInputSchema }) body: RenditionCreateInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.createRendition(
       session.user.id,
       lessonId,
       body,
@@ -93,6 +185,15 @@ export class LearningMediaController {
     @Conditions() conditions: SQL
   ) {
     return this.media.learnerLessonMedia(lessonId, conditions)
+  }
+
+  @Get("lessons/:lessonId/video/stream-url")
+  @UsePermision("read", "Enrollment")
+  videoStreamUrl(
+    @Param("lessonId") lessonId: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.videoStreamUrl(lessonId, conditions)
   }
 
   @Get("resources/:id/url")

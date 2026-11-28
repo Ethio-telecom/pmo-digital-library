@@ -1,11 +1,19 @@
 import { AuthzService, an } from "@et/authz"
 import {
+  CAPTION_MAX_BYTES,
+  type CaptionCreateInput,
+  type CaptionUploadUrlInput,
+  isAllowedVideoMime,
   MEDIA_MAX_BYTES,
   type MediaKind,
   type MediaUploadUrlInput,
   mediaKindForMime,
+  type RenditionCreateInput,
+  type RenditionUploadUrlInput,
   type ResourceCreateInput,
   type ResourceUpdateInput,
+  VIDEO_MAX_BYTES,
+  type VideoCreateInput,
 } from "@et/contracts"
 import {
   course,
@@ -14,6 +22,9 @@ import {
   db,
   enrollment,
   lesson,
+  lessonVideo,
+  lessonVideoCaption,
+  lessonVideoRendition,
   organizationStorage,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
@@ -49,6 +60,28 @@ function serializeResource(row: ResourceRow) {
   }
 }
 
+type VideoRow = {
+  id: string
+  lessonId: string
+  mimeType: string
+  sizeBytes: number
+  durationSeconds: number | null
+  completionThresholdPercent: number
+  createdAt: Date
+}
+
+function serializeVideo(row: VideoRow) {
+  return {
+    id: row.id,
+    lessonId: row.lessonId,
+    mimeType: row.mimeType,
+    sizeBytes: row.sizeBytes,
+    durationSeconds: row.durationSeconds,
+    completionThresholdPercent: row.completionThresholdPercent,
+    createdAt: row.createdAt,
+  }
+}
+
 @Injectable()
 export class MediaService {
   constructor(
@@ -57,13 +90,16 @@ export class MediaService {
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
-  /** Total stored bytes across resources (video sizes join this in S2). */
+  /** Total stored bytes across resources and lesson videos (renditions in S4). */
   private async usageBytes(): Promise<number> {
     const [row] = await db
       .select({
-        value: sql<number>`coalesce(sum(${courseResource.sizeBytes}), 0)`,
+        value: sql<number>`(
+          coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
+          + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
+        )`,
       })
-      .from(courseResource)
+      .from(sql`(select 1) as one`)
     return Number(row?.value ?? 0)
   }
 
@@ -130,7 +166,7 @@ export class MediaService {
     }
   }
 
-  private validateUpload(input: {
+  private validateResourceUpload(input: {
     kind: MediaKind
     contentType: string
     sizeBytes: number
@@ -153,6 +189,30 @@ export class MediaService {
     }
   }
 
+  private validateVideoUpload(input: {
+    contentType: string
+    sizeBytes: number
+  }) {
+    if (!isAllowedVideoMime(input.contentType)) {
+      apiError(HttpStatus.BAD_REQUEST, "This video file type is not allowed.")
+    }
+    if (input.sizeBytes > VIDEO_MAX_BYTES) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "This video exceeds the maximum allowed size."
+      )
+    }
+  }
+
+  private validateCaptionUpload(input: { sizeBytes: number }) {
+    if (input.sizeBytes > CAPTION_MAX_BYTES) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "This caption file exceeds the maximum allowed size."
+      )
+    }
+  }
+
   async uploadUrl(
     actorId: string,
     lessonId: string,
@@ -165,10 +225,37 @@ export class MediaService {
       conditions
     )
     await this.assertMediaEditable(courseId)
-    this.validateUpload(input)
+
+    if (input.purpose === "video") {
+      this.validateVideoUpload({
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+      })
+      await this.assertQuota(input.sizeBytes)
+      const objectKey = `videos/${crypto.randomUUID()}`
+      const uploadUrl = await this.storage.presignPut(objectKey, {
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+      })
+      return {
+        uploadUrl,
+        objectKey,
+        expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+      }
+    }
+
+    const kind = input.kind
+    if (!kind) {
+      apiError(HttpStatus.BAD_REQUEST, "A material kind is required.")
+    }
+    this.validateResourceUpload({
+      kind,
+      contentType: input.contentType,
+      sizeBytes: input.sizeBytes,
+    })
     await this.assertQuota(input.sizeBytes)
 
-    const objectKey = `resources/${input.kind}/${crypto.randomUUID()}`
+    const objectKey = `resources/${kind}/${crypto.randomUUID()}`
     const uploadUrl = await this.storage.presignPut(objectKey, {
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
@@ -198,7 +285,7 @@ export class MediaService {
       apiError(HttpStatus.BAD_REQUEST, "The uploaded file could not be found.")
     }
     const mimeType = info.contentType ?? ""
-    this.validateUpload({
+    this.validateResourceUpload({
       kind: input.kind,
       contentType: mimeType,
       sizeBytes: info.sizeBytes ?? 0,
@@ -315,6 +402,338 @@ export class MediaService {
     return { ok: true as const }
   }
 
+  // --- Lesson video (authoring) -------------------------------------------
+
+  private async requireVideo(lessonId: string) {
+    const row = await db.query.lessonVideo.findFirst({
+      where: eq(lessonVideo.lessonId, lessonId),
+    })
+    if (!row) apiError(HttpStatus.NOT_FOUND, "Video not found")
+    return row
+  }
+
+  /** Attaches (or, on a draft course, replaces by remove-then-add) a lesson video. */
+  async createVideo(
+    actorId: string,
+    lessonId: string,
+    input: VideoCreateInput,
+    conditions: SQL
+  ) {
+    const { courseId } = await this.courseForLesson(
+      actorId,
+      lessonId,
+      conditions
+    )
+    await this.assertMediaEditable(courseId)
+
+    const info = await this.storage.headObject(input.objectKey)
+    if (!info) {
+      apiError(HttpStatus.BAD_REQUEST, "The uploaded video could not be found.")
+    }
+    const mimeType = info.contentType ?? ""
+    this.validateVideoUpload({
+      contentType: mimeType,
+      sizeBytes: info.sizeBytes ?? 0,
+    })
+    await this.assertQuota(info.sizeBytes ?? 0)
+
+    return await db.transaction(async (tx) => {
+      const existing = await tx.query.lessonVideo.findFirst({
+        columns: { id: true },
+        where: eq(lessonVideo.lessonId, lessonId),
+      })
+      if (existing) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "This lesson already has a video. Remove it before attaching a new one."
+        )
+      }
+      const duplicate = await tx.query.lessonVideo.findFirst({
+        columns: { id: true },
+        where: eq(lessonVideo.objectKey, input.objectKey),
+      })
+      if (duplicate) {
+        apiError(HttpStatus.BAD_REQUEST, "This video file is already attached.")
+      }
+
+      const [row] = await tx
+        .insert(lessonVideo)
+        .values({
+          id: crypto.randomUUID(),
+          lessonId,
+          objectKey: input.objectKey,
+          mimeType,
+          sizeBytes: info.sizeBytes ?? 0,
+          durationSeconds: input.durationSeconds ?? null,
+          completionThresholdPercent: input.completionThresholdPercent,
+          uploadedBy: actorId,
+        })
+        .returning()
+      if (!row)
+        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to save video")
+
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "VIDEO_UPLOADED",
+          resourceType: "course",
+          resourceId: courseId,
+          newValues: { videoId: row.id, lessonId, sizeBytes: row.sizeBytes },
+        },
+        tx
+      )
+      return serializeVideo(row)
+    })
+  }
+
+  async removeVideo(actorId: string, lessonId: string, conditions: SQL) {
+    const { courseId } = await this.courseForLesson(
+      actorId,
+      lessonId,
+      conditions
+    )
+    await this.assertMediaEditable(courseId)
+    const videoRow = await this.requireVideo(lessonId)
+    const children = await db.query.lessonVideo.findFirst({
+      where: eq(lessonVideo.id, videoRow.id),
+      with: { captions: true, renditions: true },
+    })
+
+    await db.transaction(async (tx) => {
+      await tx.delete(lessonVideo).where(eq(lessonVideo.id, videoRow.id))
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "VIDEO_REMOVED",
+          resourceType: "course",
+          resourceId: courseId,
+          oldValues: { videoId: videoRow.id, lessonId },
+        },
+        tx
+      )
+    })
+
+    const keys = [
+      videoRow.objectKey,
+      ...(children?.captions.map((row) => row.objectKey) ?? []),
+      ...(children?.renditions.map((row) => row.objectKey) ?? []),
+    ]
+    await Promise.all(
+      keys.map((key) => this.storage.deleteObject(key).catch(() => undefined))
+    )
+    return { ok: true as const }
+  }
+
+  async captionUploadUrl(
+    actorId: string,
+    lessonId: string,
+    input: CaptionUploadUrlInput,
+    conditions: SQL
+  ) {
+    const { courseId } = await this.courseForLesson(
+      actorId,
+      lessonId,
+      conditions
+    )
+    await this.assertMediaEditable(courseId)
+    await this.requireVideo(lessonId)
+    this.validateCaptionUpload({ sizeBytes: input.sizeBytes })
+
+    const objectKey = `captions/${crypto.randomUUID()}.vtt`
+    const uploadUrl = await this.storage.presignPut(objectKey, {
+      contentType: "text/vtt",
+      sizeBytes: input.sizeBytes,
+    })
+    return {
+      uploadUrl,
+      objectKey,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }
+  }
+
+  async createCaption(
+    actorId: string,
+    lessonId: string,
+    input: CaptionCreateInput,
+    conditions: SQL
+  ) {
+    const { courseId } = await this.courseForLesson(
+      actorId,
+      lessonId,
+      conditions
+    )
+    await this.assertMediaEditable(courseId)
+    const videoRow = await this.requireVideo(lessonId)
+
+    const info = await this.storage.headObject(input.objectKey)
+    if (!info) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "The uploaded caption file could not be found."
+      )
+    }
+    this.validateCaptionUpload({ sizeBytes: info.sizeBytes ?? 0 })
+
+    return await db.transaction(async (tx) => {
+      const duplicate = await tx.query.lessonVideoCaption.findFirst({
+        columns: { id: true },
+        where: and(
+          eq(lessonVideoCaption.videoId, videoRow.id),
+          eq(lessonVideoCaption.language, input.language)
+        ),
+      })
+      if (duplicate) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "A caption track for this language already exists."
+        )
+      }
+      const [row] = await tx
+        .insert(lessonVideoCaption)
+        .values({
+          id: crypto.randomUUID(),
+          videoId: videoRow.id,
+          language: input.language,
+          label: input.label,
+          objectKey: input.objectKey,
+        })
+        .returning()
+      if (!row)
+        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to save caption")
+
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "MEDIA_UPLOADED",
+          resourceType: "course",
+          resourceId: courseId,
+          newValues: {
+            lessonId,
+            kind: "caption",
+            language: row.language,
+          },
+        },
+        tx
+      )
+      return {
+        id: row.id,
+        language: row.language,
+        label: row.label,
+        createdAt: row.createdAt,
+      }
+    })
+  }
+
+  async renditionUploadUrl(
+    actorId: string,
+    lessonId: string,
+    input: RenditionUploadUrlInput,
+    conditions: SQL
+  ) {
+    const { courseId } = await this.courseForLesson(
+      actorId,
+      lessonId,
+      conditions
+    )
+    await this.assertMediaEditable(courseId)
+    await this.requireVideo(lessonId)
+    this.validateVideoUpload({
+      contentType: "video/mp4",
+      sizeBytes: input.sizeBytes,
+    })
+
+    const objectKey = `renditions/${crypto.randomUUID()}`
+    const uploadUrl = await this.storage.presignPut(objectKey, {
+      contentType: "video/mp4",
+      sizeBytes: input.sizeBytes,
+    })
+    return {
+      uploadUrl,
+      objectKey,
+      expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    }
+  }
+
+  async createRendition(
+    actorId: string,
+    lessonId: string,
+    input: RenditionCreateInput,
+    conditions: SQL
+  ) {
+    const { courseId } = await this.courseForLesson(
+      actorId,
+      lessonId,
+      conditions
+    )
+    await this.assertMediaEditable(courseId)
+    const videoRow = await this.requireVideo(lessonId)
+
+    const info = await this.storage.headObject(input.objectKey)
+    if (!info) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "The uploaded rendition could not be found."
+      )
+    }
+    this.validateVideoUpload({
+      sizeBytes: info.sizeBytes ?? 0,
+      contentType: "video/mp4",
+    })
+
+    return await db.transaction(async (tx) => {
+      const duplicate = await tx.query.lessonVideoRendition.findFirst({
+        columns: { id: true },
+        where: and(
+          eq(lessonVideoRendition.videoId, videoRow.id),
+          eq(lessonVideoRendition.label, input.label)
+        ),
+      })
+      if (duplicate) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "A rendition with this label already exists."
+        )
+      }
+      const [row] = await tx
+        .insert(lessonVideoRendition)
+        .values({
+          id: crypto.randomUUID(),
+          videoId: videoRow.id,
+          label: input.label,
+          heightPx: input.heightPx,
+          objectKey: input.objectKey,
+        })
+        .returning()
+      if (!row)
+        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to save rendition")
+
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "MEDIA_UPLOADED",
+          resourceType: "course",
+          resourceId: courseId,
+          newValues: {
+            lessonId,
+            kind: "rendition",
+            label: row.label,
+          },
+        },
+        tx
+      )
+      return {
+        id: row.id,
+        label: row.label,
+        heightPx: row.heightPx,
+        createdAt: row.createdAt,
+      }
+    })
+  }
+
   private async loadResource(resourceId: string) {
     const row = await db.query.courseResource.findFirst({
       where: eq(courseResource.id, resourceId),
@@ -335,6 +754,17 @@ export class MediaService {
     if (!row) {
       apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
     }
+  }
+
+  /** Loads a lesson's video with its caption tracks and renditions, or null. */
+  private async loadLessonVideo(lessonId: string) {
+    return await db.query.lessonVideo.findFirst({
+      where: eq(lessonVideo.lessonId, lessonId),
+      with: {
+        captions: { orderBy: (table, { asc }) => [asc(table.language)] },
+        renditions: { orderBy: (table, { asc }) => [asc(table.heightPx)] },
+      },
+    })
   }
 
   /** Learner view of a lesson's media: signed URLs, no object keys. */
@@ -366,8 +796,73 @@ export class MediaService {
         }),
       }))
     )
-    // Video lands in S2; keep the response shape stable from the start.
-    return { video: null, resources: serialized }
+
+    const videoRow = await this.loadLessonVideo(lessonId)
+    let video: {
+      streamUrl: string
+      mimeType: string
+      durationSeconds: number | null
+      completionThresholdPercent: number
+      captions: Array<{ language: string; label: string; url: string }>
+      renditions: Array<{ label: string; heightPx: number; url: string }>
+    } | null = null
+    if (videoRow) {
+      const streamUrl = await this.storage.presignStream(videoRow.objectKey, {
+        contentType: videoRow.mimeType,
+      })
+      video = {
+        streamUrl,
+        mimeType: videoRow.mimeType,
+        durationSeconds: videoRow.durationSeconds,
+        completionThresholdPercent: videoRow.completionThresholdPercent,
+        captions: await Promise.all(
+          videoRow.captions.map(async (caption) => ({
+            language: caption.language,
+            label: caption.label,
+            url: await this.storage.presignGet(caption.objectKey, {
+              disposition: "inline",
+              contentType: "text/vtt",
+            }),
+          }))
+        ),
+        renditions: await Promise.all(
+          videoRow.renditions.map(async (rendition) => ({
+            label: rendition.label,
+            heightPx: rendition.heightPx,
+            url: await this.storage.presignStream(rendition.objectKey, {
+              contentType: videoRow.mimeType,
+            }),
+          }))
+        ),
+      }
+    }
+
+    return { video, resources: serialized }
+  }
+
+  /** A fresh signed video stream URL, gated on the actor's own enrollment. */
+  async videoStreamUrl(lessonId: string, conditions: SQL) {
+    const lessonRow = await db.query.lesson.findFirst({
+      columns: { moduleId: true },
+      where: eq(lesson.id, lessonId),
+    })
+    if (!lessonRow) apiError(HttpStatus.NOT_FOUND, "Lesson not found")
+    const moduleRow = await db.query.courseModule.findFirst({
+      columns: { courseId: true },
+      where: eq(courseModule.id, lessonRow.moduleId),
+    })
+    if (!moduleRow) apiError(HttpStatus.NOT_FOUND, "Module not found")
+
+    await this.assertLearnerEnrollment(conditions, moduleRow.courseId)
+
+    const videoRow = await this.loadLessonVideo(lessonId)
+    if (!videoRow) apiError(HttpStatus.NOT_FOUND, "Video not found")
+    return {
+      streamUrl: await this.storage.presignStream(videoRow.objectKey, {
+        contentType: videoRow.mimeType,
+      }),
+      mimeType: videoRow.mimeType,
+    }
   }
 
   /** A fresh signed URL for one resource, honoring download vs view-only. */
