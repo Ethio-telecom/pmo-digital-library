@@ -328,7 +328,7 @@ flowchart LR
 
 **Demo / proof:** Switch the Courses list to cards, page/filter/search, and open a course; switch back to the table and confirm the same state and admin behavior.
 
-#### S3 — Course player structure (Moodle/Canvas progression) · planned
+#### S3 — Course player structure (Moodle/Canvas progression) · done
 **Issue:** #14
 
 **Outcome:** The learner course player shows per-module progress, per-lesson requirement indicators, previous/next lesson navigation, and an explicit resume cue — without changing lock or completion semantics.

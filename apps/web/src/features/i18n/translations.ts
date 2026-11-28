@@ -209,4 +209,8 @@ export const amharic: Record<string, string> = {
   "No courses match this filter": "ከዚህ ማጣሪያ ጋር የሚዛመድ ኮርስ የለም",
   "Try a different status filter to see your courses.":
     "ኮርሶችዎን ለማየት ሌላ የሁኔታ ማጣሪያ ይሞክሩ።",
+  Previous: "ቀዳሚ",
+  Next: "ቀጣይ",
+  "Lesson navigation": "የትምህርት አሰሳ",
+  "Module progress": "የሞጁል ሂደት",
 }

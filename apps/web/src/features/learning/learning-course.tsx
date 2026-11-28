@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router"
 import {
   CheckCircle2Icon,
   CheckIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   CircleIcon,
   CopyIcon,
@@ -62,8 +63,22 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
       lessons[0]?.id ??
       null
   )
+  // The lesson the learner resumes at on open (first incomplete, unlocked one).
+  // Captured once so the "resuming" cue shows only at that resumed lesson.
+  const [resumeLessonId] = useState(
+    () =>
+      lessons.find((lesson) => !lesson.completed && !lesson.locked)?.id ?? null
+  )
   const selected =
     lessons.find((lesson) => lesson.id === selectedId) ?? lessons[0]
+  const selectedIndex = selected
+    ? lessons.findIndex((lesson) => lesson.id === selected.id)
+    : -1
+  const prevLesson = selectedIndex > 0 ? lessons[selectedIndex - 1] : undefined
+  const nextLesson =
+    selectedIndex >= 0 && selectedIndex < lessons.length - 1
+      ? lessons[selectedIndex + 1]
+      : undefined
 
   const complete = useMutation({
     mutationFn: (lessonId: string) => completeLesson(lessonId),
@@ -76,14 +91,18 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
       } else {
         toast.success(t("Lesson completed"))
       }
-      // Advance to the next incomplete, unlocked lesson when there is one.
-      const next = lessons.find(
-        (lesson) =>
-          lesson.id !== result.lessonId &&
-          !lesson.completed &&
-          !lesson.locked &&
-          lesson.requireSequential
+      // Advance to the next incomplete, unlocked lesson after the completed one.
+      const completedIndex = lessons.findIndex(
+        (lesson) => lesson.id === result.lessonId
       )
+      const next =
+        lessons
+          .slice(completedIndex + 1)
+          .find((lesson) => !lesson.completed && !lesson.locked) ??
+        lessons.find(
+          (lesson) =>
+            lesson.id !== result.lessonId && !lesson.completed && !lesson.locked
+        )
       if (next) setSelectedId(next.id)
     },
     onError: (error) =>
@@ -129,6 +148,10 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
           enrollmentCompleted={course.enrollment.status === "completed"}
           completing={complete.isPending}
           onComplete={() => selected && complete.mutate(selected.id)}
+          resuming={resumeLessonId !== null && selected?.id === resumeLessonId}
+          prevLesson={prevLesson}
+          nextLesson={nextLesson}
+          onSelect={setSelectedId}
         />
       </div>
     </div>
@@ -257,7 +280,16 @@ function CourseOutline({
             <span className="flex size-5 items-center justify-center rounded-full bg-muted text-[0.7rem] font-medium tabular-nums">
               {mod.position}
             </span>
-            <span className="text-sm font-medium">{mod.title}</span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">
+              {mod.title}
+            </span>
+            <span
+              className="shrink-0 text-[0.7rem] text-muted-foreground tabular-nums"
+              title={t("Module progress")}
+            >
+              {mod.lessons.filter((lesson) => lesson.completed).length}/
+              {mod.lessons.length} {t("lessons")}
+            </span>
           </div>
           <ul className="flex flex-col">
             {mod.lessons.map((lesson) => (
@@ -299,11 +331,21 @@ function CourseOutline({
                         : null}
                     </span>
                   ) : null}
-                  {lesson.isMandatory ? null : (
-                    <span className="text-xs text-muted-foreground">
-                      {t("Optional")}
+                  <span
+                    className={cn(
+                      "shrink-0 text-[0.65rem] font-medium tracking-wide uppercase",
+                      lesson.isMandatory
+                        ? "text-foreground/70"
+                        : "text-muted-foreground"
+                    )}
+                  >
+                    {lesson.isMandatory ? t("Mandatory") : t("Optional")}
+                  </span>
+                  {lesson.requireSequential ? (
+                    <span className="shrink-0 text-[0.65rem] tracking-wide text-muted-foreground/80 uppercase">
+                      {t("Sequential")}
                     </span>
-                  )}
+                  ) : null}
                 </button>
               </li>
             ))}
@@ -319,11 +361,19 @@ function LessonBody({
   enrollmentCompleted,
   completing,
   onComplete,
+  resuming,
+  prevLesson,
+  nextLesson,
+  onSelect,
 }: Readonly<{
   lesson?: LearnerLesson
   enrollmentCompleted: boolean
   completing: boolean
   onComplete: () => void
+  resuming: boolean
+  prevLesson?: LearnerLesson
+  nextLesson?: LearnerLesson
+  onSelect: (id: string) => void
 }>) {
   const { t } = useI18n()
   if (!lesson) {
@@ -349,6 +399,13 @@ function LessonBody({
         ) : null}
       </div>
 
+      {lesson.locked ? null : resuming && !lesson.hasVideo ? (
+        <p className="flex items-center gap-1.5 rounded-md bg-muted/60 px-3 py-1.5 text-xs text-muted-foreground">
+          <RotateCcwIcon className="size-3.5 shrink-0" />
+          {t("Resuming where you left off")}
+        </p>
+      ) : null}
+
       {lesson.locked ? null : (
         <LessonVideoPlayer key={lesson.id} lesson={lesson} />
       )}
@@ -359,32 +416,57 @@ function LessonBody({
 
       {lesson.locked ? null : <LessonResources lessonId={lesson.id} />}
 
-      <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-        {lesson.completed ? (
-          <span className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2Icon className="size-4" />
-            {t("Completed")}
-            {lesson.completedAt ? (
-              <span className="text-xs text-muted-foreground">
-                {new Date(lesson.completedAt).toLocaleDateString()}
-              </span>
-            ) : null}
-          </span>
-        ) : lesson.locked ? (
-          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <LockIcon className="size-4" />
-            {t("Complete the earlier lessons to unlock this one.")}
-          </span>
-        ) : enrollmentCompleted ? (
-          <span className="text-sm text-muted-foreground">
-            {t("This course is already completed.")}
-          </span>
-        ) : (
-          <Button size="sm" disabled={completing} onClick={onComplete}>
-            <CheckCircle2Icon data-icon="inline-start" />
-            {completing ? t("Saving...") : t("Mark complete")}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+        <div className="flex items-center">
+          {lesson.completed ? (
+            <span className="flex items-center gap-1.5 text-sm text-emerald-600 dark:text-emerald-400">
+              <CheckCircle2Icon className="size-4" />
+              {t("Completed")}
+              {lesson.completedAt ? (
+                <span className="text-xs text-muted-foreground">
+                  {new Date(lesson.completedAt).toLocaleDateString()}
+                </span>
+              ) : null}
+            </span>
+          ) : lesson.locked ? (
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <LockIcon className="size-4" />
+              {t("Complete the earlier lessons to unlock this one.")}
+            </span>
+          ) : enrollmentCompleted ? (
+            <span className="text-sm text-muted-foreground">
+              {t("This course is already completed.")}
+            </span>
+          ) : (
+            <Button size="sm" disabled={completing} onClick={onComplete}>
+              <CheckCircle2Icon data-icon="inline-start" />
+              {completing ? t("Saving...") : t("Mark complete")}
+            </Button>
+          )}
+        </div>
+        <nav
+          className="flex items-center gap-2"
+          aria-label={t("Lesson navigation")}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!prevLesson}
+            onClick={() => prevLesson && onSelect(prevLesson.id)}
+          >
+            <ChevronLeftIcon data-icon="inline-start" />
+            {t("Previous")}
           </Button>
-        )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!nextLesson}
+            onClick={() => nextLesson && onSelect(nextLesson.id)}
+          >
+            {t("Next")}
+            <ChevronRightIcon data-icon="inline-end" />
+          </Button>
+        </nav>
       </div>
     </section>
   )
