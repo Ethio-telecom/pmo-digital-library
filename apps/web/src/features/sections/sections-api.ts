@@ -30,9 +30,7 @@ function sectionListQueryString(query: SectionListQuery) {
 export async function listSections(
   query: SectionListQuery = { page: 1, perPage: 100 }
 ): Promise<Page<Section>> {
-  return api<Page<Section>>(
-    `/api/v1/sections?${sectionListQueryString(query)}`
-  )
+  return api<Page<Section>>(`/api/v1/sections?${sectionListQueryString(query)}`)
 }
 
 export async function getSection(id: string): Promise<Section> {

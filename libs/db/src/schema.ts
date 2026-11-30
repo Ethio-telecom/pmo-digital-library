@@ -49,8 +49,6 @@ export {
   departmentRelations,
   employee,
   employeeRelations,
-  section,
-  sectionRelations,
   enrollment,
   enrollmentMode,
   enrollmentRelations,
@@ -60,6 +58,8 @@ export {
   lessonProgressRelations,
   lessonRelations,
   questionType,
+  section,
+  sectionRelations,
   submissionStatus,
 } from "./schemas/learning-schema.js"
 export {

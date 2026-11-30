@@ -19,8 +19,8 @@ import {
   lesson,
   user,
 } from "@et/db"
-import { HttpStatus, Inject, Injectable, forwardRef } from "@nestjs/common"
-import { and, asc, count, eq, sql, type SQL } from "drizzle-orm"
+import { forwardRef, HttpStatus, Inject, Injectable } from "@nestjs/common"
+import { and, asc, count, eq, type SQL, sql } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
 import { apiError } from "../http/api-error.js"
@@ -183,7 +183,7 @@ export class AssessmentsService {
     await this.authz.assert(actorId, "update", an("Course", courseRow))
 
     const attemptCount = await this.countAttempts(id)
-        const wantsLockedChange =
+    const wantsLockedChange =
       input.title != null ||
       input.lessonId !== undefined ||
       input.passingScorePercent != null ||
@@ -318,11 +318,7 @@ export class AssessmentsService {
     return attempts
   }
 
-  async learnerView(
-    actorId: string,
-    assessmentId: string,
-    conditions: SQL
-  ) {
+  async learnerView(actorId: string, assessmentId: string, conditions: SQL) {
     const row = await this.loadAssessment(assessmentId)
     const enrollmentRow = await this.requireOwnContentEnrollment(
       actorId,
@@ -357,22 +353,14 @@ export class AssessmentsService {
     }
   }
 
-  async startAttempt(
-    actorId: string,
-    assessmentId: string,
-    conditions: SQL
-  ) {
+  async startAttempt(actorId: string, assessmentId: string, conditions: SQL) {
     const row = await this.loadAssessment(assessmentId)
     const enrollmentRow = await this.requireActiveEnrollment(
       actorId,
       row.courseId,
       conditions
     )
-    await this.authz.assert(
-      actorId,
-      "update",
-      an("Enrollment", enrollmentRow)
-    )
+    await this.authz.assert(actorId, "update", an("Enrollment", enrollmentRow))
     this.assertWithinWindow(row)
 
     // Expire any open attempt before locking so the count stays accurate.
@@ -395,7 +383,7 @@ export class AssessmentsService {
         .from(enrollment)
         .where(eq(enrollment.id, enrollmentRow.id))
         .for("update")
-      if (!lockedEnrollment || lockedEnrollment.status !== "active") {
+      if (lockedEnrollment?.status !== "active") {
         apiError(
           HttpStatus.BAD_REQUEST,
           "Attempts are only available on an active enrollment."
@@ -469,8 +457,11 @@ export class AssessmentsService {
         .from(assessmentAttempt)
         .where(eq(assessmentAttempt.id, attemptId))
         .for("update")
-      if (!locked || locked.status !== "in_progress") {
-        apiError(HttpStatus.BAD_REQUEST, "This attempt is no longer in progress.")
+      if (locked?.status !== "in_progress") {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "This attempt is no longer in progress."
+        )
       }
       await this.upsertAnswers(tx, attemptId, questions, input.answers)
       return this.loadAttemptDetail(attemptId, {
@@ -481,11 +472,7 @@ export class AssessmentsService {
     })
   }
 
-  async submitAttempt(
-    actorId: string,
-    attemptId: string,
-    conditions: SQL
-  ) {
+  async submitAttempt(actorId: string, attemptId: string, conditions: SQL) {
     // Ownership before expiry auto-submit or any payload return.
     await this.requireOwnAttempt(actorId, attemptId, conditions)
     await this.autoSubmitIfExpired(attemptId)
@@ -615,11 +602,7 @@ export class AssessmentsService {
     })
   }
 
-  async releaseAttempt(
-    actorId: string,
-    attemptId: string,
-    conditions: SQL
-  ) {
+  async releaseAttempt(actorId: string, attemptId: string, conditions: SQL) {
     const attempt = await db.query.assessmentAttempt.findFirst({
       where: eq(assessmentAttempt.id, attemptId),
       with: { assessment: true },
@@ -699,7 +682,7 @@ export class AssessmentsService {
       where: eq(assessmentAttempt.id, attemptId),
       with: { assessment: true },
     })
-    if (!attempt || attempt.status !== "in_progress") {
+    if (attempt?.status !== "in_progress") {
       return
     }
     const questions = await this.loadQuestions(attempt.assessmentId, tx)
@@ -802,13 +785,12 @@ export class AssessmentsService {
       where: eq(assessmentAttempt.id, attemptId),
       with: { assessment: true },
     })
-    if (!attempt || attempt.status !== "in_progress") return
+    if (attempt?.status !== "in_progress") return
     const now = Date.now()
     const timedOut =
       attempt.assessment.timeLimitSeconds != null &&
       now >=
-        attempt.startedAt.getTime() +
-          attempt.assessment.timeLimitSeconds * 1000
+        attempt.startedAt.getTime() + attempt.assessment.timeLimitSeconds * 1000
     const windowEnded =
       attempt.assessment.availableUntil != null &&
       now >= attempt.assessment.availableUntil.getTime()
@@ -858,7 +840,9 @@ export class AssessmentsService {
       if (
         question.type === "multiple_choice" &&
         answer.selectedOptionId &&
-        !question.options.some((option) => option.id === answer.selectedOptionId)
+        !question.options.some(
+          (option) => option.id === answer.selectedOptionId
+        )
       ) {
         apiError(HttpStatus.BAD_REQUEST, "Selected option is not valid.")
       }
@@ -929,7 +913,9 @@ export class AssessmentsService {
             : null,
       })
       if (question.type === "multiple_choice") {
-        for (const [optionIndex, option] of (question.options ?? []).entries()) {
+        for (const [optionIndex, option] of (
+          question.options ?? []
+        ).entries()) {
           await tx.insert(assessmentQuestionOption).values({
             id: optionIds[optionIndex]!,
             questionId,
@@ -1081,8 +1067,7 @@ export class AssessmentsService {
     if (!attempt) {
       apiError(HttpStatus.NOT_FOUND, "Attempt not found")
     }
-    const reveal =
-      options.revealResults || attempt.status === "released"
+    const reveal = options.revealResults || attempt.status === "released"
     const answersByQuestion = new Map(
       attempt.answers.map((answer) => [answer.questionId, answer] as const)
     )
@@ -1214,7 +1199,10 @@ export class AssessmentsService {
       apiError(HttpStatus.BAD_REQUEST, "This assessment is not available yet.")
     }
     if (row.availableUntil && now > row.availableUntil.getTime()) {
-      apiError(HttpStatus.BAD_REQUEST, "This assessment is no longer available.")
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "This assessment is no longer available."
+      )
     }
   }
 

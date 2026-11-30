@@ -8,6 +8,7 @@
   "files": {
     "includes": [
       "**",
+      "!.worktrees",
       "!**/routeTree.gen.ts",
       "!**/uniwind-types.d.ts",
       "!**/coverage",

@@ -35,6 +35,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { LearningAssessmentsPanel } from "@/features/assessments/learning-assessment"
+import { LearningAssignmentsPanel } from "@/features/assignments/learning-assignment"
 import {
   completeLesson,
   getResourceUrl,
@@ -48,8 +50,6 @@ import type {
   LearnerLesson,
   LearnerResource,
 } from "@/features/enrollments/enrollments-api"
-import { LearningAssessmentsPanel } from "@/features/assessments/learning-assessment"
-import { LearningAssignmentsPanel } from "@/features/assignments/learning-assignment"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { cn } from "@/lib/utils"
 import { ProgressBar } from "./learning-home"

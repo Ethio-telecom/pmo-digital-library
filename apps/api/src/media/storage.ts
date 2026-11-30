@@ -135,10 +135,7 @@ export class MemoryStorage implements StoragePort {
   /** Writes bytes from a browser/dev PUT into memory and optional disk. */
   writeObject(key: string, body: Buffer, contentType: string | null) {
     const existing = this.objects.get(key)
-    if (
-      existing?.sizeBytes != null &&
-      body.byteLength > existing.sizeBytes
-    ) {
+    if (existing?.sizeBytes != null && body.byteLength > existing.sizeBytes) {
       throw new Error(
         `Upload exceeds declared size (${body.byteLength} > ${existing.sizeBytes}).`
       )

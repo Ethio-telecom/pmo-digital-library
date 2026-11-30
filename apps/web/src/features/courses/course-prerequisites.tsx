@@ -67,7 +67,9 @@ export function CoursePrerequisites({ course }: { course: CourseDetail }) {
       </p>
 
       {course.prerequisites.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("No prerequisites.")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("No prerequisites.")}
+        </p>
       ) : (
         <ul className="flex flex-col gap-2">
           {course.prerequisites.map((item) => (

@@ -185,11 +185,7 @@ export class LearningMediaController {
     @Param("lessonId") lessonId: string,
     @Conditions() conditions: SQL
   ) {
-    return this.media.learnerLessonMedia(
-      session.user.id,
-      lessonId,
-      conditions
-    )
+    return this.media.learnerLessonMedia(session.user.id, lessonId, conditions)
   }
 
   @Get("lessons/:lessonId/video/stream-url")

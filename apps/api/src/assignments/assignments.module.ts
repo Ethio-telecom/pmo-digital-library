@@ -1,4 +1,4 @@
-import { Module, forwardRef } from "@nestjs/common"
+import { forwardRef, Module } from "@nestjs/common"
 import { AuthzModule } from "../authz/authz.module.js"
 import { EnrollmentsModule } from "../enrollments/enrollments.module.js"
 import {

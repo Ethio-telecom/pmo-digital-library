@@ -122,12 +122,6 @@ export class MediaService {
       })
   }
 
-  private async clearPendingUpload(objectKey: string) {
-    await db
-      .delete(storagePendingUpload)
-      .where(eq(storagePendingUpload.objectKey, objectKey))
-  }
-
   private async quotaBytes(): Promise<number> {
     const row = await db.query.organizationStorage.findFirst({
       columns: { quotaBytes: true },
@@ -842,11 +836,7 @@ export class MediaService {
   }
 
   /** Learner view of a lesson's media: signed URLs, no object keys. */
-  async learnerLessonMedia(
-    actorId: string,
-    lessonId: string,
-    conditions: SQL
-  ) {
+  async learnerLessonMedia(actorId: string, lessonId: string, conditions: SQL) {
     const lessonRow = await db.query.lesson.findFirst({
       columns: { id: true, moduleId: true },
       where: eq(lesson.id, lessonId),
