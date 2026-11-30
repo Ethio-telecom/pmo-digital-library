@@ -681,6 +681,133 @@ export const gradeAttemptInputSchema = z.object({
 })
 export type GradeAttemptInput = z.output<typeof gradeAttemptInputSchema>
 
+const orgMediaMimeList = Object.values(MEDIA_ALLOWED_MIME).flat()
+
+export const assignmentInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  instructions: z.string().max(20_000).default(""),
+  deadlineAt: z.coerce.date(),
+  maxMarks: z.number().int().min(1).max(1000).default(100),
+  allowLate: z.boolean().default(false),
+  acceptMimeTypes: z
+    .array(z.string().trim().min(1).max(120))
+    .max(32)
+    .nullable()
+    .optional()
+    .transform((value) => (value == null || value.length === 0 ? null : value)),
+  maxFileBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(MEDIA_MAX_BYTES)
+    .nullable()
+    .optional(),
+  requiredForCompletion: z.boolean().default(false),
+  reminderHoursBefore: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .nullable()
+    .optional(),
+})
+export type AssignmentInput = z.output<typeof assignmentInputSchema>
+
+export const assignmentUpdateInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters.")
+    .optional(),
+  instructions: z.string().max(20_000).optional(),
+  deadlineAt: z.coerce.date().optional(),
+  maxMarks: z.number().int().min(1).max(1000).optional(),
+  allowLate: z.boolean().optional(),
+  acceptMimeTypes: z
+    .array(z.string().trim().min(1).max(120))
+    .max(32)
+    .nullable()
+    .optional()
+    .transform((value) =>
+      value === undefined
+        ? undefined
+        : value == null || value.length === 0
+          ? null
+          : value
+    ),
+  maxFileBytes: z
+    .number()
+    .int()
+    .min(1)
+    .max(MEDIA_MAX_BYTES)
+    .nullable()
+    .optional(),
+  requiredForCompletion: z.boolean().optional(),
+  reminderHoursBefore: z
+    .number()
+    .int()
+    .min(1)
+    .max(24 * 30)
+    .nullable()
+    .optional(),
+})
+export type AssignmentUpdateInput = z.output<typeof assignmentUpdateInputSchema>
+
+export const assignmentSubmissionUploadUrlInputSchema = z.object({
+  filename: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(120),
+  sizeBytes: z.number().int().min(1).max(MEDIA_MAX_BYTES),
+})
+export type AssignmentSubmissionUploadUrlInput = z.output<
+  typeof assignmentSubmissionUploadUrlInputSchema
+>
+
+export const assignmentSubmissionInputSchema = z
+  .object({
+    textAnswer: z
+      .string()
+      .max(20_000)
+      .nullable()
+      .optional()
+      .transform((value) => (value == null || value === "" ? null : value)),
+    objectKey: z
+      .string()
+      .trim()
+      .min(1)
+      .max(512)
+      .nullable()
+      .optional()
+      .transform((value) => (value == null || value === "" ? null : value)),
+  })
+  .refine((value) => value.textAnswer != null || value.objectKey != null, {
+    message: "Provide text and/or a file for the submission.",
+    path: ["textAnswer"],
+  })
+export type AssignmentSubmissionInput = z.output<
+  typeof assignmentSubmissionInputSchema
+>
+
+export const gradeAssignmentSubmissionInputSchema = z.object({
+  gradeMarks: z.number().int().min(0).max(1000),
+  feedback: z
+    .string()
+    .max(5000)
+    .nullable()
+    .optional()
+    .transform((value) => (value == null || value === "" ? null : value)),
+})
+export type GradeAssignmentSubmissionInput = z.output<
+  typeof gradeAssignmentSubmissionInputSchema
+>
+
+/** Flattened org media allowlist used when an assignment leaves MIME types open. */
+export const ASSIGNMENT_DEFAULT_ACCEPT_MIME = orgMediaMimeList
+
 export const userInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(80),
   roleId: idSchema.optional(),
@@ -731,6 +858,7 @@ export const SUBJECTS = [
   "Course",
   "Enrollment",
   "Assessment",
+  "Assignment",
   "Certificate",
   "User",
   "Role",

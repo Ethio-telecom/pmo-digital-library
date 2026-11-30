@@ -177,7 +177,7 @@ flowchart LR
 
 **Demo / proof:** Publish a course with a required quiz (mix of auto + essay); learner submits; instructor grades essay and releases; failing score blocks completion; passing + lessons complete allows completion path.
 
-#### S4 — Assignments: create, submit, grade, feedback · planned
+#### S4 — Assignments: create, submit, grade, feedback · done
 **Issue:** #11
 
 **Outcome:** An instructor creates an assignment; an enrolled learner submits text and/or a file before the deadline; the instructor grades with written feedback; a required assignment can gate course completion.

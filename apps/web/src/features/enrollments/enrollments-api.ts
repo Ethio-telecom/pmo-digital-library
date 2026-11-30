@@ -107,6 +107,18 @@ export type LearnerAssessmentSummary = {
   scorePercent: number | null
 }
 
+export type LearnerAssignmentSummary = {
+  id: string
+  title: string
+  deadlineAt: string
+  maxMarks: number
+  allowLate: boolean
+  requiredForCompletion: boolean
+  submissionStatus: string | null
+  gradeMarks: number | null
+  submittedAt: string | null
+}
+
 export type LearnerCourse = {
   id: string
   code: string
@@ -121,6 +133,7 @@ export type LearnerCourse = {
   certificate: LearnerCertificate | null
   modules: LearnerModule[]
   assessments?: LearnerAssessmentSummary[]
+  assignments?: LearnerAssignmentSummary[]
   progress: Progress
 }
 

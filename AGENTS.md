@@ -11,7 +11,7 @@ For a new product feature or demo replacement, follow the file map and adoption 
 - Delegation: Require explicit authority to assign roles or grant and revoke permissions. Use the shared role-management lock for assignment writes and preserve the last-manager invariant.
 - Database: Review generated migrations and keep applied migrations immutable. Use one transaction client for dependent work; throw to roll back. Identify an isolated target before migrations, seeds, or database tests. The demo seed can rewrite records and role links.
 - Web: Use the existing Vite, TanStack Router, React Query, and form patterns. Include server inputs in query keys, gate protected queries where they execute, and use the session cache when identity or permissions change. Keep paginated totals and dashboard aggregates accurate.
-- Examples: Keep Courses, Employees, Enrollments, and Certificates in the app as connected LMS references: Course holds ordered modules, lessons, and assessments; Enrollment links an Employee to a Course; Certificate records completion. Preserve account, session, role, and permission infrastructure.
+- Examples: Keep Courses, Employees, Enrollments, and Certificates in the app as connected LMS references: Course holds ordered modules, lessons, assessments, and assignments; Enrollment links an Employee to a Course; Certificate records completion. Preserve account, session, role, and permission infrastructure.
 - List and detail pages: Follow [the main and detail page UI guide](apps/web/src/components/detail-page.md). Courses is the server-paginated list reference.
 - Optional features: Mark references to an optional feature as described in [the new-product guide](docs/new-product.md), which also holds the E2E adoption checklist.
 

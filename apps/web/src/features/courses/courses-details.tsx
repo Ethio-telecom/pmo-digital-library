@@ -12,6 +12,7 @@ import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { formatRecordDate } from "@/lib/format"
 import { CourseAssessments } from "@/features/assessments/course-assessments"
+import { CourseAssignments } from "@/features/assignments/course-assignments"
 import { CourseCurriculum } from "./course-curriculum"
 import { CoursePrerequisites } from "./course-prerequisites"
 import { CourseStatusBadge, DeliveryTypeBadge } from "./course-values"
@@ -138,6 +139,11 @@ function CourseDetailsView({ course }: { course: CourseDetail }) {
             value: "assessments",
             label: t("Assessments"),
             content: <CourseAssessments courseId={course.id} />,
+          },
+          {
+            value: "assignments",
+            label: t("Assignments"),
+            content: <CourseAssignments courseId={course.id} />,
           },
           {
             value: "prerequisites",

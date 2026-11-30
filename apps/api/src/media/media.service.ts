@@ -16,6 +16,7 @@ import {
   type VideoCreateInput,
 } from "@et/contracts"
 import {
+  assignmentSubmission,
   course,
   courseModule,
   courseResource,
@@ -91,13 +92,14 @@ export class MediaService {
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
-  /** Total stored bytes across resources and lesson videos (renditions in S4). */
+  /** Total stored bytes across resources, lesson videos, and assignment files. */
   private async usageBytes(): Promise<number> {
     const [row] = await db
       .select({
         value: sql<number>`(
           coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
           + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
+          + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
         )`,
       })
       .from(sql`(select 1) as one`)

@@ -27,6 +27,10 @@ export {
   assessmentQuestionOptionRelations,
   assessmentQuestionRelations,
   assessmentRelations,
+  assignment,
+  assignmentRelations,
+  assignmentSubmission,
+  assignmentSubmissionRelations,
   attemptStatus,
   certificate,
   certificateRelations,
@@ -56,6 +60,7 @@ export {
   lessonProgressRelations,
   lessonRelations,
   questionType,
+  submissionStatus,
 } from "./schemas/learning-schema.js"
 export {
   courseResource,

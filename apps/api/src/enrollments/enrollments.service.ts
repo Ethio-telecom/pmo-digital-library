@@ -9,6 +9,8 @@ import {
 import {
   assessment,
   assessmentAttempt,
+  assignment,
+  assignmentSubmission,
   certificate,
   course,
   courseCompletionRecord,
@@ -56,7 +58,6 @@ import {
 } from "./enrollment-org-scope.js"
 
 const OPEN_ENROLLMENT_STATUSES = ["active", "pending_approval"] as const
-const CONTENT_ENROLLMENT_STATUSES = ["active", "completed"] as const
 
 const employeeNumberSql = sql`(select ${employee.employeeNumber} from ${employee} where ${employee.id} = ${enrollment.employeeId})`
 const courseCodeSql = sql`(select ${course.code} from ${course} where ${course.id} = ${enrollment.courseId})`
@@ -490,6 +491,13 @@ export class EnrollmentsService {
         ["status", "decidedAt", "decidedBy"]
       )
 
+      if (existing.employeeId === actorId) {
+        apiError(
+          HttpStatus.FORBIDDEN,
+          "You cannot decide your own enrollment request."
+        )
+      }
+
       const ability = await this.authz.abilityForUser(actorId)
       const isAdmin =
         ability.can("manage", "all") || ability.can("manage", "Enrollment")
@@ -508,9 +516,11 @@ export class EnrollmentsService {
 
       // Re-check publish, capacity, and prerequisites on approve (BR-026).
       if (nextStatus === "active") {
-        const courseRow = await tx.query.course.findFirst({
-          where: eq(course.id, existing.courseId),
-        })
+        const [courseRow] = await tx
+          .select()
+          .from(course)
+          .where(eq(course.id, existing.courseId))
+          .for("update")
         if (!courseRow || courseRow.status !== "published") {
           apiError(
             HttpStatus.BAD_REQUEST,
@@ -775,9 +785,12 @@ export class EnrollmentsService {
     courseId: string,
     employeeId: string
   ) {
-    const courseRow = await tx.query.course.findFirst({
-      where: eq(course.id, courseId),
-    })
+    // Lock the course row so concurrent enroll/approve capacity checks serialize.
+    const [courseRow] = await tx
+      .select()
+      .from(course)
+      .where(eq(course.id, courseId))
+      .for("update")
     if (!courseRow) {
       apiError(HttpStatus.BAD_REQUEST, "Course not found")
     }
@@ -834,6 +847,62 @@ export class EnrollmentsService {
     await this.assertPrerequisitesMet(tx, courseId, employeeId)
 
     return courseRow
+  }
+
+  /**
+   * Row-locks the actor's enrollment for a course. Prefers `active` when both
+   * an active retake and a prior completed row exist.
+   */
+  private async lockContentEnrollment(
+    tx: DatabaseTransaction,
+    courseId: string,
+    conditions: SQL,
+    mode: "active" | "content"
+  ): Promise<EnrollmentRow> {
+    const [active] = await tx
+      .select()
+      .from(enrollment)
+      .where(
+        and(
+          conditions,
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "active")
+        )
+      )
+      .for("update")
+    if (active) return active
+
+    if (mode === "active") {
+      const [completed] = await tx
+        .select({ id: enrollment.id, status: enrollment.status })
+        .from(enrollment)
+        .where(
+          and(
+            conditions,
+            eq(enrollment.courseId, courseId),
+            eq(enrollment.status, "completed")
+          )
+        )
+        .for("update")
+      if (completed) {
+        apiError(HttpStatus.BAD_REQUEST, "This course is already completed.")
+      }
+      apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
+    }
+
+    const [completed] = await tx
+      .select()
+      .from(enrollment)
+      .where(
+        and(
+          conditions,
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "completed")
+        )
+      )
+      .for("update")
+    if (completed) return completed
+    apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
   }
 
   /** Prerequisite courses must already have a completed enrollment (BR-026). */
@@ -920,13 +989,22 @@ export class EnrollmentsService {
 
   /** Learner course player data, gated on an active or completed enrollment. */
   async learnerCourse(courseId: string, conditions: SQL) {
-    const enrollmentRow = await db.query.enrollment.findFirst({
-      where: and(
-        conditions,
-        eq(enrollment.courseId, courseId),
-        inArray(enrollment.status, [...CONTENT_ENROLLMENT_STATUSES])
-      ),
-    })
+    // Prefer the current active enrollment when a prior completed row also exists.
+    const enrollmentRow =
+      (await db.query.enrollment.findFirst({
+        where: and(
+          conditions,
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "active")
+        ),
+      })) ??
+      (await db.query.enrollment.findFirst({
+        where: and(
+          conditions,
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "completed")
+        ),
+      }))
 
     if (!enrollmentRow) {
       const courseExists = await db.query.course.findFirst({
@@ -1079,6 +1157,39 @@ export class EnrollmentsService {
       attemptsByAssessment.set(attempt.assessmentId, list)
     }
 
+    const assignmentRows = await db.query.assignment.findMany({
+      columns: {
+        id: true,
+        title: true,
+        deadlineAt: true,
+        maxMarks: true,
+        allowLate: true,
+        requiredForCompletion: true,
+      },
+      where: eq(assignment.courseId, courseId),
+      orderBy: [asc(assignment.deadlineAt)],
+    })
+    const assignmentIds = assignmentRows.map((row) => row.id)
+    const submissionRows = assignmentIds.length
+      ? await db.query.assignmentSubmission.findMany({
+          columns: {
+            id: true,
+            assignmentId: true,
+            status: true,
+            gradeMarks: true,
+            submittedAt: true,
+            gradedAt: true,
+          },
+          where: and(
+            eq(assignmentSubmission.enrollmentId, enrollmentRow.id),
+            inArray(assignmentSubmission.assignmentId, assignmentIds)
+          ),
+        })
+      : []
+    const submissionByAssignment = new Map(
+      submissionRows.map((row) => [row.assignmentId, row] as const)
+    )
+
     return {
       ...courseRow,
       modules: courseRow.modules.map((mod) => ({
@@ -1122,6 +1233,20 @@ export class EnrollmentsService {
             bestReleased?.status === "released"
               ? bestReleased.scorePercent
               : null,
+        }
+      }),
+      assignments: assignmentRows.map((row) => {
+        const submission = submissionByAssignment.get(row.id)
+        return {
+          id: row.id,
+          title: row.title,
+          deadlineAt: row.deadlineAt,
+          maxMarks: row.maxMarks,
+          allowLate: row.allowLate,
+          requiredForCompletion: row.requiredForCompletion,
+          submissionStatus: submission?.status ?? null,
+          gradeMarks: submission?.gradeMarks ?? null,
+          submittedAt: submission?.submittedAt ?? null,
         }
       }),
       lessons: lessons.map(decorate),
@@ -1245,9 +1370,10 @@ export class EnrollmentsService {
 
   /**
    * Sole writer of enrollment `active → completed` (+ completion record and
-   * certificate). Called after lesson completion and assessment release (and
-   * later assignment grade). Gates: all mandatory lessons + every required
-   * assessment has a released passing attempt.
+   * certificate). Called after lesson completion, assessment release, and
+   * assignment grade. Gates: all mandatory lessons + every required assessment
+   * has a released passing attempt + every required assignment has a graded
+   * submission (OD-6).
    */
   async evaluateCompletion(
     tx: DatabaseTransaction,
@@ -1317,6 +1443,29 @@ export class EnrollmentsService {
         ),
       })
       if (!passed) {
+        return false
+      }
+    }
+
+    const requiredAssignments = await tx
+      .select({ id: assignment.id })
+      .from(assignment)
+      .where(
+        and(
+          eq(assignment.courseId, courseId),
+          eq(assignment.requiredForCompletion, true)
+        )
+      )
+    for (const required of requiredAssignments) {
+      const graded = await tx.query.assignmentSubmission.findFirst({
+        columns: { id: true },
+        where: and(
+          eq(assignmentSubmission.assignmentId, required.id),
+          eq(assignmentSubmission.enrollmentId, enrollmentId),
+          eq(assignmentSubmission.status, "graded")
+        ),
+      })
+      if (!graded) {
         return false
       }
     }
@@ -1393,31 +1542,18 @@ export class EnrollmentsService {
     const courseId = lessonRow.module.courseId
 
     return await db.transaction(async (tx) => {
-      // Row-lock the actor's own enrollment in this course (scope via conditions).
-      const [enrollmentRow] = await tx
-        .select()
-        .from(enrollment)
-        .where(and(conditions, eq(enrollment.courseId, courseId)))
-        .for("update")
-
-      if (!enrollmentRow) {
-        apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
-      }
+      const enrollmentRow = await this.lockContentEnrollment(
+        tx,
+        courseId,
+        conditions,
+        "active"
+      )
       await this.authz.assert(
         actorId,
         "update",
         an("Enrollment", enrollmentRow),
         ["status", "completedAt"]
       )
-      if (enrollmentRow.status === "completed") {
-        apiError(HttpStatus.BAD_REQUEST, "This course is already completed.")
-      }
-      if (enrollmentRow.status !== "active") {
-        apiError(
-          HttpStatus.FORBIDDEN,
-          "You can only complete lessons on an active enrollment."
-        )
-      }
 
       const structure = await this.loadCourseStructure(tx, courseId)
       const { completedIds, completedAtByLesson, completed } =
@@ -1473,29 +1609,18 @@ export class EnrollmentsService {
     const courseId = lessonRow.module.courseId
 
     return await db.transaction(async (tx) => {
-      const [enrollmentRow] = await tx
-        .select()
-        .from(enrollment)
-        .where(and(conditions, eq(enrollment.courseId, courseId)))
-        .for("update")
-      if (!enrollmentRow) {
-        apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
-      }
+      const enrollmentRow = await this.lockContentEnrollment(
+        tx,
+        courseId,
+        conditions,
+        "content"
+      )
       await this.authz.assert(
         actorId,
         "update",
         an("Enrollment", enrollmentRow),
         ["status", "completedAt"]
       )
-      if (
-        enrollmentRow.status !== "active" &&
-        enrollmentRow.status !== "completed"
-      ) {
-        apiError(
-          HttpStatus.FORBIDDEN,
-          "You can only record video progress on an active enrollment."
-        )
-      }
 
       const videoRow = await tx.query.lessonVideo.findFirst({
         where: eq(lessonVideo.lessonId, lessonId),

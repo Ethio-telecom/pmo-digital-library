@@ -49,6 +49,7 @@ import type {
   LearnerResource,
 } from "@/features/enrollments/enrollments-api"
 import { LearningAssessmentsPanel } from "@/features/assessments/learning-assessment"
+import { LearningAssignmentsPanel } from "@/features/assignments/learning-assignment"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { cn } from "@/lib/utils"
 import { ProgressBar } from "./learning-home"
@@ -158,6 +159,9 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
 
       {(course.assessments?.length ?? 0) > 0 ? (
         <LearningAssessmentsPanel assessments={course.assessments ?? []} />
+      ) : null}
+      {(course.assignments?.length ?? 0) > 0 ? (
+        <LearningAssignmentsPanel assignments={course.assignments ?? []} />
       ) : null}
     </div>
   )

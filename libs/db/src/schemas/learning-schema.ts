@@ -1,5 +1,6 @@
 import { relations, sql } from "drizzle-orm"
 import {
+  bigint,
   boolean,
   index,
   integer,
@@ -366,6 +367,7 @@ export const enrollmentRelations = relations(enrollment, ({ one, many }) => ({
   completion: one(courseCompletionRecord),
   certificate: one(certificate),
   assessmentAttempts: many(assessmentAttempt),
+  assignmentSubmissions: many(assignmentSubmission),
 }))
 
 /**
@@ -714,6 +716,109 @@ export const assessmentAnswerRelations = relations(
     question: one(assessmentQuestion, {
       fields: [assessmentAnswer.questionId],
       references: [assessmentQuestion.id],
+    }),
+  })
+)
+
+export const submissionStatus = pgEnum("submission_status", [
+  "submitted",
+  "graded",
+])
+
+/**
+ * Course assignment. `requiredForCompletion` gates enrollment completion once a
+ * graded submission exists (OD-6: any score). File uploads reuse StoragePort;
+ * null `acceptMimeTypes` means the org media allowlist.
+ */
+export const assignment = pgTable(
+  "assignment",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    instructions: text("instructions").default("").notNull(),
+    deadlineAt: timestamp("deadline_at").notNull(),
+    maxMarks: integer("max_marks").default(100).notNull(),
+    allowLate: boolean("allow_late").default(false).notNull(),
+    acceptMimeTypes: text("accept_mime_types").array(),
+    maxFileBytes: integer("max_file_bytes"),
+    requiredForCompletion: boolean("required_for_completion")
+      .default(false)
+      .notNull(),
+    reminderHoursBefore: integer("reminder_hours_before"),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [index("assignment_course_idx").on(table.courseId)]
+)
+
+/**
+ * One current submission per (assignment, enrollment). Updates before deadline
+ * (or when allowLate) overwrite content while status is `submitted`; grading
+ * locks the row. Status owned solely by AssignmentsService.
+ */
+export const assignmentSubmission = pgTable(
+  "assignment_submission",
+  {
+    id: text("id").primaryKey(),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .references(() => assignment.id, { onDelete: "restrict" }),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id, { onDelete: "cascade" }),
+    status: submissionStatus("status").default("submitted").notNull(),
+    textAnswer: text("text_answer"),
+    objectKey: text("object_key"),
+    mimeType: text("mime_type"),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    submittedAt: timestamp("submitted_at").notNull(),
+    gradeMarks: integer("grade_marks"),
+    feedback: text("feedback"),
+    gradedAt: timestamp("graded_at"),
+    gradedBy: text("graded_by").references(() => user.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("assignment_submission_uidx").on(
+      table.assignmentId,
+      table.enrollmentId
+    ),
+    index("assignment_submission_enrollment_idx").on(
+      table.enrollmentId,
+      table.assignmentId
+    ),
+  ]
+)
+
+export const assignmentRelations = relations(assignment, ({ one, many }) => ({
+  course: one(course, {
+    fields: [assignment.courseId],
+    references: [course.id],
+  }),
+  submissions: many(assignmentSubmission),
+}))
+
+export const assignmentSubmissionRelations = relations(
+  assignmentSubmission,
+  ({ one }) => ({
+    assignment: one(assignment, {
+      fields: [assignmentSubmission.assignmentId],
+      references: [assignment.id],
+    }),
+    enrollment: one(enrollment, {
+      fields: [assignmentSubmission.enrollmentId],
+      references: [enrollment.id],
     }),
   })
 )
