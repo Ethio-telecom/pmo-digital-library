@@ -450,9 +450,10 @@ export const certificateStatus = pgEnum("certificate_status", [
  * written in the same transaction that completes the enrollment so a repeat
  * completion never issues a second certificate. `certificateNumber` is a
  * human-readable identifier; `verificationCode` is an opaque, high-entropy key
- * used for public lookup (CRT-006). Issuance is retained as history and cannot
- * be altered by ordinary users (CRT-007/BR-016): there is no delete/update path
- * for ordinary roles. Revocation, PDF export, and templates are deferred.
+ * used for public lookup (CRT-006). `pdfObjectKey` holds the generated PDF in
+ * object storage (S5). Issuance is retained as history and cannot be altered by
+ * ordinary users (CRT-007/BR-016): there is no delete/update path for ordinary
+ * roles. Revocation and expiry remain deferred.
  */
 export const certificate = pgTable(
   "certificate",
@@ -469,6 +470,7 @@ export const certificate = pgTable(
       .references(() => course.id),
     certificateNumber: text("certificate_number").notNull(),
     verificationCode: text("verification_code").notNull(),
+    pdfObjectKey: text("pdf_object_key"),
     status: certificateStatus("status").default("issued").notNull(),
     issuedAt: timestamp("issued_at").notNull(),
     revokedAt: timestamp("revoked_at"),
@@ -488,6 +490,21 @@ export const certificate = pgTable(
     index("certificate_issued_at_idx").on(table.issuedAt),
   ]
 )
+
+/**
+ * Organization-level certificate template (singleton `id = 'default'`). Used
+ * when rendering newly issued certificate PDFs (CAP-15 / S5).
+ */
+export const certificateTemplate = pgTable("certificate_template", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  issuerName: text("issuer_name").notNull(),
+  logoObjectKey: text("logo_object_key"),
+  updatedAt: timestamp("updated_at")
+    .defaultNow()
+    .$onUpdate(() => /* @__PURE__ */ new Date())
+    .notNull(),
+})
 
 export const certificateRelations = relations(certificate, ({ one }) => ({
   enrollment: one(enrollment, {
