@@ -48,6 +48,7 @@ import type {
   LearnerLesson,
   LearnerResource,
 } from "@/features/enrollments/enrollments-api"
+import { LearningAssessmentsPanel } from "@/features/assessments/learning-assessment"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { cn } from "@/lib/utils"
 import { ProgressBar } from "./learning-home"
@@ -154,6 +155,10 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
           onSelect={setSelectedId}
         />
       </div>
+
+      {(course.assessments?.length ?? 0) > 0 ? (
+        <LearningAssessmentsPanel assessments={course.assessments ?? []} />
+      ) : null}
     </div>
   )
 }

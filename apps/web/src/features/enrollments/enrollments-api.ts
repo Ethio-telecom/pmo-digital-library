@@ -91,6 +91,22 @@ export type LearnerCertificate = {
   issuedAt: string
 }
 
+export type LearnerAssessmentSummary = {
+  id: string
+  title: string
+  lessonId: string | null
+  requiredForCompletion: boolean
+  passingScorePercent: number
+  maxAttempts: number | null
+  timeLimitSeconds: number | null
+  availableFrom: string | null
+  availableUntil: string | null
+  attemptCount: number
+  latestStatus: string | null
+  passed: boolean | null
+  scorePercent: number | null
+}
+
 export type LearnerCourse = {
   id: string
   code: string
@@ -104,6 +120,7 @@ export type LearnerCourse = {
   }
   certificate: LearnerCertificate | null
   modules: LearnerModule[]
+  assessments?: LearnerAssessmentSummary[]
   progress: Progress
 }
 

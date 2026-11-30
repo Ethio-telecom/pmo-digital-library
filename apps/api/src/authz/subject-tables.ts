@@ -1,4 +1,5 @@
 import {
+  assessment,
   auditLog,
   certificate,
   course,
@@ -16,6 +17,7 @@ export const SUBJECT_TABLES = {
   Department: department,
   Course: course,
   Enrollment: enrollment,
+  Assessment: assessment,
   Certificate: certificate,
   User: user,
   Role: role,

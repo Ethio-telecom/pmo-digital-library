@@ -225,6 +225,7 @@ export const courseRelations = relations(course, ({ many }) => ({
   requiredBy: many(coursePrerequisite, {
     relationName: "prerequisite_of",
   }),
+  assessments: many(assessment),
 }))
 
 export const coursePrerequisiteRelations = relations(
@@ -254,11 +255,12 @@ export const courseModuleRelations = relations(
   })
 )
 
-export const lessonRelations = relations(lesson, ({ one }) => ({
+export const lessonRelations = relations(lesson, ({ one, many }) => ({
   module: one(courseModule, {
     fields: [lesson.moduleId],
     references: [courseModule.id],
   }),
+  assessments: many(assessment),
 }))
 
 export const enrollmentStatus = pgEnum("enrollment_status", [
@@ -318,6 +320,7 @@ export const enrollmentRelations = relations(enrollment, ({ one, many }) => ({
   progress: many(lessonProgress),
   completion: one(courseCompletionRecord),
   certificate: one(certificate),
+  assessmentAttempts: many(assessmentAttempt),
 }))
 
 /**
@@ -453,3 +456,219 @@ export const certificateRelations = relations(certificate, ({ one }) => ({
     references: [course.id],
   }),
 }))
+
+export const questionType = pgEnum("question_type", [
+  "multiple_choice",
+  "true_false",
+  "short_answer",
+  "essay",
+])
+
+export const attemptStatus = pgEnum("attempt_status", [
+  "in_progress",
+  "submitted",
+  "pending_manual_grading",
+  "graded",
+  "released",
+])
+
+/**
+ * A course-level assessment (optional lesson anchor for player placement).
+ * `requiredForCompletion` gates enrollment completion after a released pass.
+ * Question content locks once any attempt exists.
+ */
+export const assessment = pgTable(
+  "assessment",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+    lessonId: text("lesson_id").references(() => lesson.id, {
+      onDelete: "set null",
+    }),
+    title: text("title").notNull(),
+    passingScorePercent: integer("passing_score_percent").default(70).notNull(),
+    maxAttempts: integer("max_attempts"),
+    timeLimitSeconds: integer("time_limit_seconds"),
+    availableFrom: timestamp("available_from"),
+    availableUntil: timestamp("available_until"),
+    requiredForCompletion: boolean("required_for_completion")
+      .default(false)
+      .notNull(),
+    createdBy: text("created_by").references(() => user.id),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [index("assessment_course_idx").on(table.courseId)]
+)
+
+export const assessmentQuestion = pgTable(
+  "assessment_question",
+  {
+    id: text("id").primaryKey(),
+    assessmentId: text("assessment_id")
+      .notNull()
+      .references(() => assessment.id, { onDelete: "cascade" }),
+    type: questionType("type").notNull(),
+    prompt: text("prompt").notNull(),
+    position: integer("position").notNull(),
+    marks: integer("marks").default(1).notNull(),
+    correctOptionId: text("correct_option_id"),
+    correctBoolean: boolean("correct_boolean"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("assessment_question_position_uidx").on(
+      table.assessmentId,
+      table.position
+    ),
+  ]
+)
+
+export const assessmentQuestionOption = pgTable(
+  "assessment_question_option",
+  {
+    id: text("id").primaryKey(),
+    questionId: text("question_id")
+      .notNull()
+      .references(() => assessmentQuestion.id, { onDelete: "cascade" }),
+    label: text("label").notNull(),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    uniqueIndex("assessment_question_option_position_uidx").on(
+      table.questionId,
+      table.position
+    ),
+  ]
+)
+
+/**
+ * One learner attempt at an assessment (BR-015). Many attempts per enrollment;
+ * status owned solely by AssessmentsService.
+ */
+export const assessmentAttempt = pgTable(
+  "assessment_attempt",
+  {
+    id: text("id").primaryKey(),
+    assessmentId: text("assessment_id")
+      .notNull()
+      .references(() => assessment.id, { onDelete: "restrict" }),
+    enrollmentId: text("enrollment_id")
+      .notNull()
+      .references(() => enrollment.id, { onDelete: "cascade" }),
+    status: attemptStatus("status").default("in_progress").notNull(),
+    scorePercent: integer("score_percent"),
+    passed: boolean("passed"),
+    startedAt: timestamp("started_at").notNull(),
+    submittedAt: timestamp("submitted_at"),
+    gradedAt: timestamp("graded_at"),
+    releasedAt: timestamp("released_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("assessment_attempt_enrollment_idx").on(
+      table.enrollmentId,
+      table.assessmentId
+    ),
+  ]
+)
+
+export const assessmentAnswer = pgTable(
+  "assessment_answer",
+  {
+    id: text("id").primaryKey(),
+    attemptId: text("attempt_id")
+      .notNull()
+      .references(() => assessmentAttempt.id, { onDelete: "cascade" }),
+    questionId: text("question_id")
+      .notNull()
+      .references(() => assessmentQuestion.id, { onDelete: "restrict" }),
+    selectedOptionId: text("selected_option_id"),
+    booleanAnswer: boolean("boolean_answer"),
+    textAnswer: text("text_answer"),
+    marksAwarded: integer("marks_awarded"),
+    feedback: text("feedback"),
+  },
+  (table) => [
+    uniqueIndex("assessment_answer_attempt_question_uidx").on(
+      table.attemptId,
+      table.questionId
+    ),
+  ]
+)
+
+export const assessmentRelations = relations(assessment, ({ one, many }) => ({
+  course: one(course, {
+    fields: [assessment.courseId],
+    references: [course.id],
+  }),
+  lesson: one(lesson, {
+    fields: [assessment.lessonId],
+    references: [lesson.id],
+  }),
+  questions: many(assessmentQuestion),
+  attempts: many(assessmentAttempt),
+}))
+
+export const assessmentQuestionRelations = relations(
+  assessmentQuestion,
+  ({ one, many }) => ({
+    assessment: one(assessment, {
+      fields: [assessmentQuestion.assessmentId],
+      references: [assessment.id],
+    }),
+    options: many(assessmentQuestionOption),
+  })
+)
+
+export const assessmentQuestionOptionRelations = relations(
+  assessmentQuestionOption,
+  ({ one }) => ({
+    question: one(assessmentQuestion, {
+      fields: [assessmentQuestionOption.questionId],
+      references: [assessmentQuestion.id],
+    }),
+  })
+)
+
+export const assessmentAttemptRelations = relations(
+  assessmentAttempt,
+  ({ one, many }) => ({
+    assessment: one(assessment, {
+      fields: [assessmentAttempt.assessmentId],
+      references: [assessment.id],
+    }),
+    enrollment: one(enrollment, {
+      fields: [assessmentAttempt.enrollmentId],
+      references: [enrollment.id],
+    }),
+    answers: many(assessmentAnswer),
+  })
+)
+
+export const assessmentAnswerRelations = relations(
+  assessmentAnswer,
+  ({ one }) => ({
+    attempt: one(assessmentAttempt, {
+      fields: [assessmentAnswer.attemptId],
+      references: [assessmentAttempt.id],
+    }),
+    question: one(assessmentQuestion, {
+      fields: [assessmentAnswer.questionId],
+      references: [assessmentQuestion.id],
+    }),
+  })
+)

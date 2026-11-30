@@ -20,6 +20,7 @@ const SUBJECT_LABELS: Record<PageSubject, string> = {
   Department: "departments",
   Course: "courses",
   Enrollment: "enrollments",
+  Assessment: "assessments",
   Certificate: "certificates",
   User: "users",
   Role: "roles",

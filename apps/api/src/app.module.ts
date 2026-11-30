@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common"
 import { APP_FILTER, APP_PIPE } from "@nestjs/core"
 import { AuthModule } from "@thallesp/nestjs-better-auth"
+import { AssessmentsModule } from "./assessments/assessments.module.js"
 import { AuditModule } from "./audit/audit.module.js"
 import { auth } from "./auth.js"
 import { AuthzModule } from "./authz/authz.module.js"
@@ -59,6 +60,7 @@ class DatabaseShutdown implements OnApplicationShutdown {
     EmployeesModule,
     CoursesModule,
     EnrollmentsModule,
+    AssessmentsModule,
     CertificatesModule,
     MediaModule,
     RolesModule,

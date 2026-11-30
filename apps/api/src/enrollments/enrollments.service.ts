@@ -7,6 +7,8 @@ import {
   type PageQuery,
 } from "@et/contracts"
 import {
+  assessment,
+  assessmentAttempt,
   certificate,
   course,
   courseCompletionRecord,
@@ -1024,6 +1026,48 @@ export class EnrollmentsService {
       }
     }
 
+    const assessmentRows = await db.query.assessment.findMany({
+      columns: {
+        id: true,
+        title: true,
+        lessonId: true,
+        requiredForCompletion: true,
+        passingScorePercent: true,
+        maxAttempts: true,
+        timeLimitSeconds: true,
+        availableFrom: true,
+        availableUntil: true,
+      },
+      where: eq(assessment.courseId, courseId),
+      orderBy: [asc(assessment.createdAt)],
+    })
+    const assessmentIds = assessmentRows.map((row) => row.id)
+    const attemptRows = assessmentIds.length
+      ? await db.query.assessmentAttempt.findMany({
+          columns: {
+            id: true,
+            assessmentId: true,
+            status: true,
+            scorePercent: true,
+            passed: true,
+            startedAt: true,
+            submittedAt: true,
+            releasedAt: true,
+          },
+          where: and(
+            eq(assessmentAttempt.enrollmentId, enrollmentRow.id),
+            inArray(assessmentAttempt.assessmentId, assessmentIds)
+          ),
+          orderBy: [asc(assessmentAttempt.startedAt)],
+        })
+      : []
+    const attemptsByAssessment = new Map<string, typeof attemptRows>()
+    for (const attempt of attemptRows) {
+      const list = attemptsByAssessment.get(attempt.assessmentId) ?? []
+      list.push(attempt)
+      attemptsByAssessment.set(attempt.assessmentId, list)
+    }
+
     return {
       ...courseRow,
       modules: courseRow.modules.map((mod) => ({
@@ -1045,6 +1089,30 @@ export class EnrollmentsService {
             issuedAt: certificateRow.issuedAt,
           }
         : null,
+      assessments: assessmentRows.map((row) => {
+        const attempts = attemptsByAssessment.get(row.id) ?? []
+        const bestReleased = [...attempts]
+          .reverse()
+          .find((item) => item.status === "released")
+        return {
+          id: row.id,
+          title: row.title,
+          lessonId: row.lessonId,
+          requiredForCompletion: row.requiredForCompletion,
+          passingScorePercent: row.passingScorePercent,
+          maxAttempts: row.maxAttempts,
+          timeLimitSeconds: row.timeLimitSeconds,
+          availableFrom: row.availableFrom,
+          availableUntil: row.availableUntil,
+          attemptCount: attempts.length,
+          latestStatus: attempts.at(-1)?.status ?? null,
+          passed: bestReleased?.passed ?? null,
+          scorePercent:
+            bestReleased?.status === "released"
+              ? bestReleased.scorePercent
+              : null,
+        }
+      }),
       lessons: lessons.map(decorate),
       progress: summarizeProgress(lessons, enrollmentRow.status, completedIds),
     }
@@ -1154,61 +1222,137 @@ export class EnrollmentsService {
       tx
     )
 
-    const mandatoryLessons = structure.lessons.filter((l) => l.isMandatory)
-    const allMandatoryComplete = mandatoryLessons.every((l) =>
-      completedIds.has(l.id)
+    const completed = await this.evaluateCompletion(
+      tx,
+      actorId,
+      enrollmentRow.id,
+      { structure, completedIds }
     )
-    let completed = false
-
-    if (allMandatoryComplete) {
-      const completedAt = new Date()
-      await tx.insert(courseCompletionRecord).values({
-        id: crypto.randomUUID(),
-        enrollmentId: enrollmentRow.id,
-        completedAt,
-      })
-      await tx
-        .update(enrollment)
-        .set({ status: "completed", completedAt })
-        .where(eq(enrollment.id, enrollmentRow.id))
-
-      // Issue the certificate in the same transaction (CRT-001). UNIQUE on
-      // enrollmentId + the active→completed guard keep this to exactly once.
-      const issued = await insertCertificate(tx, {
-        enrollmentId: enrollmentRow.id,
-        employeeId: enrollmentRow.employeeId,
-        courseId,
-        issuedAt: completedAt,
-      })
-      await this.audit?.record(
-        {
-          actorId,
-          actorType: "USER",
-          action: "CERTIFICATE_ISSUED",
-          resourceType: "certificate",
-          resourceId: issued.id,
-          newValues: {
-            enrollmentId: enrollmentRow.id,
-            certificateNumber: issued.certificateNumber,
-          },
-        },
-        tx
-      )
-      await this.audit?.record(
-        {
-          actorId,
-          actorType: "USER",
-          action: "ENROLLMENT_COMPLETED",
-          resourceType: "enrollment",
-          resourceId: enrollmentRow.id,
-          newValues: { courseId, status: "completed" },
-        },
-        tx
-      )
-      completed = true
-    }
 
     return { completedIds, completedAtByLesson, completed }
+  }
+
+  /**
+   * Sole writer of enrollment `active → completed` (+ completion record and
+   * certificate). Called after lesson completion and assessment release (and
+   * later assignment grade). Gates: all mandatory lessons + every required
+   * assessment has a released passing attempt.
+   */
+  async evaluateCompletion(
+    tx: DatabaseTransaction,
+    actorId: string,
+    enrollmentId: string,
+    preload?: {
+      structure?: CourseStructure
+      completedIds?: Set<string>
+    }
+  ): Promise<boolean> {
+    const [enrollmentRow] = await tx
+      .select()
+      .from(enrollment)
+      .where(eq(enrollment.id, enrollmentId))
+      .for("update")
+    if (!enrollmentRow) {
+      apiError(HttpStatus.NOT_FOUND, "Enrollment not found")
+    }
+    if (enrollmentRow.status === "completed") {
+      return true
+    }
+    if (enrollmentRow.status !== "active") {
+      return false
+    }
+
+    const courseId = enrollmentRow.courseId
+    const structure =
+      preload?.structure ?? (await this.loadCourseStructure(tx, courseId))
+    const completedIds =
+      preload?.completedIds ??
+      new Set(
+        (
+          await tx
+            .select({ lessonId: lessonProgress.lessonId })
+            .from(lessonProgress)
+            .where(eq(lessonProgress.enrollmentId, enrollmentId))
+        ).map((row) => row.lessonId)
+      )
+
+    const mandatoryLessons = structure.lessons.filter(
+      (lessonRow) => lessonRow.isMandatory
+    )
+    const allMandatoryComplete = mandatoryLessons.every((lessonRow) =>
+      completedIds.has(lessonRow.id)
+    )
+    if (!allMandatoryComplete) {
+      return false
+    }
+
+    const requiredAssessments = await tx
+      .select({ id: assessment.id })
+      .from(assessment)
+      .where(
+        and(
+          eq(assessment.courseId, courseId),
+          eq(assessment.requiredForCompletion, true)
+        )
+      )
+    for (const required of requiredAssessments) {
+      const passed = await tx.query.assessmentAttempt.findFirst({
+        columns: { id: true },
+        where: and(
+          eq(assessmentAttempt.assessmentId, required.id),
+          eq(assessmentAttempt.enrollmentId, enrollmentId),
+          eq(assessmentAttempt.status, "released"),
+          eq(assessmentAttempt.passed, true)
+        ),
+      })
+      if (!passed) {
+        return false
+      }
+    }
+
+    const completedAt = new Date()
+    await tx.insert(courseCompletionRecord).values({
+      id: crypto.randomUUID(),
+      enrollmentId,
+      completedAt,
+    })
+    await tx
+      .update(enrollment)
+      .set({ status: "completed", completedAt })
+      .where(eq(enrollment.id, enrollmentId))
+
+    const issued = await insertCertificate(tx, {
+      enrollmentId,
+      employeeId: enrollmentRow.employeeId,
+      courseId,
+      issuedAt: completedAt,
+    })
+    await this.audit?.record(
+      {
+        actorId,
+        actorType: "USER",
+        action: "CERTIFICATE_ISSUED",
+        resourceType: "certificate",
+        resourceId: issued.id,
+        newValues: {
+          enrollmentId,
+          certificateNumber: issued.certificateNumber,
+        },
+      },
+      tx
+    )
+    await this.audit?.record(
+      {
+        actorId,
+        actorType: "USER",
+        action: "ENROLLMENT_COMPLETED",
+        resourceType: "enrollment",
+        resourceId: enrollmentId,
+        newValues: { courseId, status: "completed" },
+      },
+      tx
+    )
+    return true
   }
 
   private computeVideoPercent(

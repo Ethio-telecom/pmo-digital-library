@@ -10,5 +10,7 @@ import { EnrollmentsService } from "./enrollments.service.js"
   imports: [AuthzModule],
   controllers: [EnrollmentsController, LearningController],
   providers: [EnrollmentsService],
+  exports: [EnrollmentsService],
 })
 export class EnrollmentsModule {}
+

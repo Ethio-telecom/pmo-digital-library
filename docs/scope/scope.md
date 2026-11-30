@@ -143,7 +143,7 @@ flowchart LR
 
 **Demo / proof:** Self-enroll into an open course; request enrollment into an approval course and approve as manager; attempt enrollment with unmet prerequisite → rejected; invite-only course rejects self-enroll.
 
-#### S3 — Assessments: author, attempt, auto-grade, manual grade, release · planned
+#### S3 — Assessments: author, attempt, auto-grade, manual grade, release · done
 **Issue:** #10
 
 **Outcome:** An instructor authors an assessment with objective and subjective questions; an enrolled learner attempts it within the window; objective items auto-grade; the instructor manually grades the rest, releases results; attempt history is kept; a required assessment gate can block course completion until passed.

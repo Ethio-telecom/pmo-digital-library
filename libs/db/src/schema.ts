@@ -17,6 +17,17 @@ export {
   verification,
 } from "./schemas/auth-schema.js"
 export {
+  assessment,
+  assessmentAnswer,
+  assessmentAnswerRelations,
+  assessmentAttempt,
+  assessmentAttemptRelations,
+  assessmentQuestion,
+  assessmentQuestionOption,
+  assessmentQuestionOptionRelations,
+  assessmentQuestionRelations,
+  assessmentRelations,
+  attemptStatus,
   certificate,
   certificateRelations,
   certificateStatus,
@@ -42,6 +53,7 @@ export {
   lessonProgress,
   lessonProgressRelations,
   lessonRelations,
+  questionType,
 } from "./schemas/learning-schema.js"
 export {
   courseResource,

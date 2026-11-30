@@ -470,6 +470,195 @@ export const CERTIFICATE_STATUS_LABELS = {
   revoked: "Revoked",
 } as const satisfies Record<(typeof CERTIFICATE_STATUSES)[number], string>
 
+export const QUESTION_TYPES = [
+  "multiple_choice",
+  "true_false",
+  "short_answer",
+  "essay",
+] as const
+export const QUESTION_TYPE_LABELS = {
+  multiple_choice: "Multiple choice",
+  true_false: "True / false",
+  short_answer: "Short answer",
+  essay: "Essay",
+} as const satisfies Record<(typeof QUESTION_TYPES)[number], string>
+
+export const ATTEMPT_STATUSES = [
+  "in_progress",
+  "submitted",
+  "pending_manual_grading",
+  "graded",
+  "released",
+] as const
+export const ATTEMPT_STATUS_LABELS = {
+  in_progress: "In progress",
+  submitted: "Submitted",
+  pending_manual_grading: "Pending grading",
+  graded: "Graded",
+  released: "Released",
+} as const satisfies Record<(typeof ATTEMPT_STATUSES)[number], string>
+
+const assessmentOptionInputSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .min(1, "Option label is required.")
+    .max(500, "Option label must be at most 500 characters."),
+})
+
+const assessmentQuestionInputSchema = z
+  .object({
+    type: z.enum(QUESTION_TYPES),
+    prompt: z
+      .string()
+      .trim()
+      .min(1, "Question prompt is required.")
+      .max(5000, "Question prompt must be at most 5000 characters."),
+    marks: z.number().int().min(1).max(1000).default(1),
+    correctBoolean: z.boolean().optional(),
+    correctOptionIndex: z.number().int().min(0).optional(),
+    options: z.array(assessmentOptionInputSchema).max(12).optional(),
+  })
+  .superRefine((question, ctx) => {
+    if (question.type === "multiple_choice") {
+      const options = question.options ?? []
+      if (options.length < 2) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["options"],
+          message: "Multiple-choice questions need at least two options.",
+        })
+      }
+      if (
+        question.correctOptionIndex == null ||
+        question.correctOptionIndex >= options.length
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["correctOptionIndex"],
+          message: "Select the correct option.",
+        })
+      }
+    } else if (question.type === "true_false") {
+      if (question.correctBoolean == null) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["correctBoolean"],
+          message: "Set the correct true/false answer.",
+        })
+      }
+    }
+  })
+
+export const assessmentInputSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Title is required.")
+      .max(120, "Title must be at most 120 characters."),
+    lessonId: optionalIdSchema,
+    passingScorePercent: z.number().int().min(0).max(100).default(70),
+    maxAttempts: z.number().int().min(1).max(100).nullable().optional(),
+    timeLimitSeconds: z.number().int().min(30).max(86_400).nullable().optional(),
+    availableFrom: z.coerce.date().nullable().optional(),
+    availableUntil: z.coerce.date().nullable().optional(),
+    requiredForCompletion: z.boolean().default(false),
+    questions: z
+      .array(assessmentQuestionInputSchema)
+      .min(1, "Add at least one question.")
+      .max(100),
+  })
+  .refine(
+    (value) =>
+      !value.availableFrom ||
+      !value.availableUntil ||
+      value.availableFrom <= value.availableUntil,
+    {
+      path: ["availableUntil"],
+      message: "Availability end must be on or after the start.",
+    }
+  )
+export type AssessmentInput = z.output<typeof assessmentInputSchema>
+
+/** Soft-flag updates always allowed; full replace only before attempts exist. */
+export const assessmentUpdateInputSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Title is required.")
+      .max(120, "Title must be at most 120 characters.")
+      .optional(),
+    lessonId: patchOptionalIdSchema,
+    passingScorePercent: z.number().int().min(0).max(100).optional(),
+    maxAttempts: z.number().int().min(1).max(100).nullable().optional(),
+    timeLimitSeconds: z
+      .number()
+      .int()
+      .min(30)
+      .max(86_400)
+      .nullable()
+      .optional(),
+    availableFrom: z.coerce.date().nullable().optional(),
+    availableUntil: z.coerce.date().nullable().optional(),
+    requiredForCompletion: z.boolean().optional(),
+    questions: z
+      .array(assessmentQuestionInputSchema)
+      .min(1)
+      .max(100)
+      .optional(),
+  })
+  .refine(
+    (value) =>
+      !value.availableFrom ||
+      !value.availableUntil ||
+      value.availableFrom <= value.availableUntil,
+    {
+      path: ["availableUntil"],
+      message: "Availability end must be on or after the start.",
+    }
+  )
+export type AssessmentUpdateInput = z.output<typeof assessmentUpdateInputSchema>
+
+export const attemptAnswersInputSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: idSchema,
+        selectedOptionId: idSchema.nullable().optional(),
+        booleanAnswer: z.boolean().nullable().optional(),
+        textAnswer: z
+          .string()
+          .max(20000)
+          .nullable()
+          .optional()
+          .transform((value) => (value == null || value === "" ? null : value)),
+      })
+    )
+    .max(100),
+})
+export type AttemptAnswersInput = z.output<typeof attemptAnswersInputSchema>
+
+export const gradeAttemptInputSchema = z.object({
+  answers: z
+    .array(
+      z.object({
+        questionId: idSchema,
+        marksAwarded: z.number().int().min(0).max(1000),
+        feedback: z
+          .string()
+          .max(5000)
+          .nullable()
+          .optional()
+          .transform((value) => (value == null || value === "" ? null : value)),
+      })
+    )
+    .min(1)
+    .max(100),
+})
+export type GradeAttemptInput = z.output<typeof gradeAttemptInputSchema>
+
 export const userInputSchema = z.object({
   name: z.string().trim().min(1, "Name is required.").max(80),
   roleId: idSchema.optional(),
@@ -518,6 +707,7 @@ export const SUBJECTS = [
   "Department",
   "Course",
   "Enrollment",
+  "Assessment",
   "Certificate",
   "User",
   "Role",
