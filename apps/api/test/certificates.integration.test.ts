@@ -347,7 +347,12 @@ test("certificate issuance and verification: auto-issued once, verifiable, scope
     assert.equal(pdfMeta.status, 200, await pdfMeta.clone().text())
     const pdfUrl = ((await pdfMeta.json()) as { url: string }).url
     assert.ok(pdfUrl)
-    const pdfBytes = await fetch(pdfUrl)
+    // Memory storage signs against WEB_ORIGIN; rewrite to this test server.
+    const signed = new URL(pdfUrl)
+    const apiOrigin = new URL(base)
+    signed.protocol = apiOrigin.protocol
+    signed.host = apiOrigin.host
+    const pdfBytes = await fetch(signed)
     assert.equal(pdfBytes.status, 200, await pdfBytes.clone().text())
     const header = new Uint8Array(await pdfBytes.arrayBuffer()).slice(0, 4)
     assert.equal(
