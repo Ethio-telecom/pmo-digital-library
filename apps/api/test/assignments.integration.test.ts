@@ -6,6 +6,7 @@ import {
   assignRoleByKey,
   ROLE_ADMIN,
   ROLE_LEARNER,
+  ROLE_MANAGER,
   seedRolesAndPermissions,
 } from "../src/authz/permissions.js"
 import { startApp } from "./start-app.js"
@@ -152,6 +153,25 @@ test("assignments: create, submit, grade, late reject, completion gate", {
     )
     assert.equal(deniedSubmit.status, 403)
 
+    // Managers have coarse Enrollment update for approve/reject but must not
+    // bind another learner's enrollment on learning submit paths.
+    const manager = await signUp("manager-assign@example.invalid")
+    await assignRoleByKey(manager.userId, ROLE_MANAGER)
+    await request(
+      "/api/v1/employees",
+      admin.cookie,
+      json("POST", {
+        employeeNumber: "MA-MGR",
+        userId: manager.userId,
+      })
+    )
+    const managerSubmit = await request(
+      `/api/v1/learning/assignments/${assignment.id}/submission`,
+      manager.cookie,
+      json("PUT", { textAnswer: "Manager should not submit for learner" })
+    )
+    assert.equal(managerSubmit.status, 403)
+
     // Learners with published-course read must not access instructor GET routes.
     const deniedDetail = await request(
       `/api/v1/assignments/${assignment.id}`,
@@ -207,6 +227,56 @@ test("assignments: create, submit, grade, late reject, completion gate", {
     }
     assert.equal(submission.status, "submitted")
     assert.equal(submission.objectKey, upload.objectKey)
+
+    // Same objectKey cannot be claimed by another enrollment's submission.
+    const peer = await signUp("peer-assign@example.invalid")
+    await assignRoleByKey(peer.userId, ROLE_LEARNER)
+    await request(
+      "/api/v1/employees",
+      admin.cookie,
+      json("POST", {
+        employeeNumber: "AS-PEER",
+        userId: peer.userId,
+      })
+    )
+    await request(
+      "/api/v1/enrollments",
+      admin.cookie,
+      json("POST", { courseId: course.id, employeeId: peer.userId })
+    )
+    const peerReuse = await request(
+      `/api/v1/learning/assignments/${assignment.id}/submission`,
+      peer.cookie,
+      json("PUT", {
+        textAnswer: "Peer reuse",
+        objectKey: upload.objectKey,
+      })
+    )
+    assert.equal(peerReuse.status, 400)
+
+    const learnerFile = await request(
+      `/api/v1/learning/assignments/${assignment.id}/submission/file-url`,
+      learner.cookie
+    )
+    assert.equal(learnerFile.status, 200, await learnerFile.clone().text())
+    const learnerFileBody = (await learnerFile.json()) as { url: string }
+    assert.ok(learnerFileBody.url)
+
+    const instructorFile = await request(
+      `/api/v1/assignments/${assignment.id}/submissions/${submission.id}/file-url`,
+      admin.cookie
+    )
+    assert.equal(
+      instructorFile.status,
+      200,
+      await instructorFile.clone().text()
+    )
+
+    const deniedFile = await request(
+      `/api/v1/assignments/${assignment.id}/submissions/${submission.id}/file-url`,
+      learner.cookie
+    )
+    assert.equal(deniedFile.status, 403)
 
     const completeLesson = await request(
       `/api/v1/learning/lessons/${lesson.id}/complete`,

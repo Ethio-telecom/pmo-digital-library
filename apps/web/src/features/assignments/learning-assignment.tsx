@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import {
   SUBMISSION_STATUS_LABELS,
+  getLearnerSubmissionFileUrl,
   learnerAssignmentQueryOptions,
   uploadAssignmentFile,
   upsertAssignmentSubmission,
@@ -80,7 +81,9 @@ export function LearningAssignmentsPanel({
           </li>
         ))}
       </ul>
-      {activeId ? <LearningAssignmentWork assignmentId={activeId} /> : null}
+      {activeId ? (
+        <LearningAssignmentWork key={activeId} assignmentId={activeId} />
+      ) : null}
     </section>
   )
 }
@@ -89,7 +92,7 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const fileRef = useRef<HTMLInputElement>(null)
-  const { data, isLoading } = useQuery(
+  const { data, isLoading, isError, error, refetch } = useQuery(
     learnerAssignmentQueryOptions(assignmentId)
   )
   const [textAnswer, setTextAnswer] = useState<string | null>(null)
@@ -103,8 +106,7 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
       if (file) {
         objectKey = await uploadAssignmentFile(assignmentId, file)
       }
-      const text =
-        textAnswer ?? data.submission?.textAnswer ?? null
+      const text = textAnswer ?? data.submission?.textAnswer ?? null
       return upsertAssignmentSubmission(assignmentId, {
         textAnswer: text,
         objectKey,
@@ -121,18 +123,40 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
       ])
       toast.success(t("Submission saved"))
     },
-    onError: (error) =>
+    onError: (submitError) =>
       toast.error(
-        error instanceof Error ? error.message : t("Unable to submit assignment")
+        submitError instanceof Error
+          ? submitError.message
+          : t("Unable to submit assignment")
       ),
   })
 
-  if (isLoading || !data) {
+  if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
+  }
+  if (isError || !data) {
+    return (
+      <div className="flex flex-col gap-2 border-t pt-3">
+        <p className="text-sm text-destructive">
+          {error instanceof Error
+            ? error.message
+            : t("Unable to load assignment")}
+        </p>
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>
+          {t("Retry")}
+        </Button>
+      </div>
+    )
   }
 
   const locked = data.submission?.status === "graded"
+  const pastDeadline =
+    Date.now() > new Date(data.deadlineAt).getTime() && !data.allowLate
+  const editingLocked = locked || pastDeadline
   const draftText = textAnswer ?? data.submission?.textAnswer ?? ""
+  const hasText = draftText.trim().length > 0
+  const hasFile = file != null || data.submission?.objectKey != null
+  const canSubmit = (hasText || hasFile) && !editingLocked
   const accept =
     data.acceptMimeTypes?.join(",") ??
     ASSIGNMENT_DEFAULT_ACCEPT_MIME.join(",")
@@ -151,6 +175,12 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
         <p className="whitespace-pre-wrap text-sm">{data.instructions}</p>
       ) : null}
 
+      {pastDeadline && !locked ? (
+        <p className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+          {t("The deadline has passed; late submissions are not allowed.")}
+        </p>
+      ) : null}
+
       {data.submission?.status === "graded" ? (
         <div className="rounded-md border px-3 py-2 text-sm">
           <p>
@@ -165,35 +195,65 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
       ) : null}
 
       <Field>
-        <FieldLabel>{t("Your response")}</FieldLabel>
+        <FieldLabel htmlFor={`assignment-text-${assignmentId}`}>
+          {t("Your response")}
+        </FieldLabel>
         <Textarea
+          id={`assignment-text-${assignmentId}`}
           value={draftText}
-          disabled={locked}
+          disabled={editingLocked}
           onChange={(event) => setTextAnswer(event.target.value)}
           rows={5}
         />
       </Field>
       <Field>
-        <FieldLabel>{t("Attach file")}</FieldLabel>
+        <FieldLabel htmlFor={`assignment-file-${assignmentId}`}>
+          {t("Attach file")}
+        </FieldLabel>
         <input
+          id={`assignment-file-${assignmentId}`}
           ref={fileRef}
           type="file"
           accept={accept}
-          disabled={locked}
+          disabled={editingLocked}
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           className="text-sm"
         />
         {data.submission?.objectKey && !file ? (
-          <p className="text-xs text-muted-foreground">
-            {t("File attached")}
-            {data.submission.mimeType ? ` · ${data.submission.mimeType}` : ""}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-xs text-muted-foreground">
+              {t("File attached")}
+              {data.submission.mimeType
+                ? ` · ${data.submission.mimeType}`
+                : ""}
+            </p>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0 text-xs"
+              onClick={async () => {
+                try {
+                  const { url } = await getLearnerSubmissionFileUrl(assignmentId)
+                  window.open(url, "_blank", "noopener,noreferrer")
+                } catch (openError) {
+                  toast.error(
+                    openError instanceof Error
+                      ? openError.message
+                      : t("Unable to open file")
+                  )
+                }
+              }}
+            >
+              {t("Open file")}
+            </Button>
+          </div>
         ) : null}
       </Field>
-      {!locked ? (
+      {!editingLocked ? (
         <Button
           size="sm"
-          disabled={submit.isPending}
+          disabled={submit.isPending || !canSubmit}
           onClick={() => submit.mutate()}
         >
           {data.submission ? t("Update submission") : t("Submit assignment")}

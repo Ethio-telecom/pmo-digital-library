@@ -20,7 +20,7 @@ import {
   lessonVideo,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable, forwardRef } from "@nestjs/common"
-import { and, asc, eq, type SQL, sql } from "drizzle-orm"
+import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import { env } from "../env.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
@@ -187,9 +187,13 @@ export class AssignmentsService {
     }))
   }
 
-  async learnerView(id: string, conditions: SQL) {
+  async learnerView(actorId: string, id: string, conditions: SQL) {
     const row = await this.loadAssignment(id)
-    const enrollmentRow = await this.requireEnrollment(row.courseId, conditions)
+    const enrollmentRow = await this.requireEnrollment(
+      actorId,
+      row.courseId,
+      conditions
+    )
     const submission = await db.query.assignmentSubmission.findFirst({
       where: and(
         eq(assignmentSubmission.assignmentId, id),
@@ -211,6 +215,7 @@ export class AssignmentsService {
   ) {
     const row = await this.loadAssignment(assignmentId)
     const enrollmentRow = await this.requireActiveEnrollment(
+      actorId,
       row.courseId,
       conditions
     )
@@ -246,6 +251,7 @@ export class AssignmentsService {
   ) {
     const row = await this.loadAssignment(assignmentId)
     const enrollmentRow = await this.requireActiveEnrollment(
+      actorId,
       row.courseId,
       conditions
     )
@@ -288,12 +294,17 @@ export class AssignmentsService {
         )
       }
 
-      const existing = await tx.query.assignmentSubmission.findFirst({
-        where: and(
-          eq(assignmentSubmission.assignmentId, assignmentId),
-          eq(assignmentSubmission.enrollmentId, enrollmentRow.id)
-        ),
-      })
+      // Lock the unique (assignment, enrollment) row so grade cannot race an update.
+      const [existing] = await tx
+        .select()
+        .from(assignmentSubmission)
+        .where(
+          and(
+            eq(assignmentSubmission.assignmentId, assignmentId),
+            eq(assignmentSubmission.enrollmentId, enrollmentRow.id)
+          )
+        )
+        .for("update")
       if (existing?.status === "graded") {
         apiError(
           HttpStatus.BAD_REQUEST,
@@ -301,8 +312,25 @@ export class AssignmentsService {
         )
       }
 
+      if (input.objectKey != null) {
+        const claimed = await tx.query.assignmentSubmission.findFirst({
+          columns: { id: true },
+          where: and(
+            eq(assignmentSubmission.objectKey, input.objectKey),
+            existing ? ne(assignmentSubmission.id, existing.id) : undefined
+          ),
+        })
+        if (claimed) {
+          apiError(
+            HttpStatus.BAD_REQUEST,
+            "This upload is already attached to another submission."
+          )
+        }
+      }
+
       const submittedAt = new Date()
       if (existing) {
+        const previousKey = existing.objectKey
         await tx
           .update(assignmentSubmission)
           .set({
@@ -334,6 +362,12 @@ export class AssignmentsService {
           tx
         )
         const updated = await this.loadSubmission(existing.id, tx)
+        if (
+          previousKey &&
+          previousKey !== input.objectKey
+        ) {
+          await this.storage.deleteObject(previousKey).catch(() => undefined)
+        }
         return this.serializeSubmission(updated)
       }
 
@@ -369,6 +403,65 @@ export class AssignmentsService {
     })
   }
 
+  /** Signed download for the learner's own attached file. */
+  async learnerSubmissionFileUrl(
+    actorId: string,
+    assignmentId: string,
+    conditions: SQL
+  ) {
+    const row = await this.loadAssignment(assignmentId)
+    const enrollmentRow = await this.requireEnrollment(
+      actorId,
+      row.courseId,
+      conditions
+    )
+    const submission = await db.query.assignmentSubmission.findFirst({
+      where: and(
+        eq(assignmentSubmission.assignmentId, assignmentId),
+        eq(assignmentSubmission.enrollmentId, enrollmentRow.id)
+      ),
+    })
+    if (!submission?.objectKey) {
+      apiError(HttpStatus.NOT_FOUND, "No file is attached to this submission.")
+    }
+    const url = await this.storage.presignGet(submission.objectKey, {
+      disposition: "attachment",
+      filename: submission.objectKey.split("/").pop(),
+    })
+    return { url, mimeType: submission.mimeType }
+  }
+
+  /** Signed download for instructors grading a submission. */
+  async instructorSubmissionFileUrl(
+    actorId: string,
+    assignmentId: string,
+    submissionId: string,
+    conditions: SQL
+  ) {
+    const row = await this.loadAssignment(assignmentId)
+    await this.assertCourseReadable(row.courseId, conditions)
+    const courseRow = await db.query.course.findFirst({
+      where: eq(course.id, row.courseId),
+    })
+    if (!courseRow) {
+      apiError(HttpStatus.NOT_FOUND, "Course not found")
+    }
+    await this.authz.assert(actorId, "update", an("Course", courseRow))
+
+    const submission = await this.loadSubmission(submissionId)
+    if (submission.assignmentId !== assignmentId) {
+      apiError(HttpStatus.NOT_FOUND, "Submission not found")
+    }
+    if (!submission.objectKey) {
+      apiError(HttpStatus.NOT_FOUND, "No file is attached to this submission.")
+    }
+    const url = await this.storage.presignGet(submission.objectKey, {
+      disposition: "attachment",
+      filename: submission.objectKey.split("/").pop(),
+    })
+    return { url, mimeType: submission.mimeType }
+  }
+
   async gradeSubmission(
     actorId: string,
     assignmentId: string,
@@ -401,6 +494,18 @@ export class AssignmentsService {
     }
 
     return await db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select()
+        .from(assignmentSubmission)
+        .where(eq(assignmentSubmission.id, submissionId))
+        .for("update")
+      if (!locked || locked.assignmentId !== assignmentId) {
+        apiError(HttpStatus.NOT_FOUND, "Submission not found")
+      }
+      if (locked.status !== "submitted" && locked.status !== "graded") {
+        apiError(HttpStatus.BAD_REQUEST, "Only submitted work can be graded.")
+      }
+
       const gradedAt = new Date()
       await tx
         .update(assignmentSubmission)
@@ -422,7 +527,7 @@ export class AssignmentsService {
           newValues: {
             assignmentId,
             gradeMarks: input.gradeMarks,
-            enrollmentId: submission.enrollmentId,
+            enrollmentId: locked.enrollmentId,
           },
         },
         tx
@@ -430,7 +535,7 @@ export class AssignmentsService {
       await this.enrollments.evaluateCompletion(
         tx,
         actorId,
-        submission.enrollmentId
+        locked.enrollmentId
       )
       const graded = await this.loadSubmission(submissionId, tx)
       return this.serializeSubmission(graded)
@@ -511,12 +616,22 @@ export class AssignmentsService {
     }
   }
 
-  private async requireEnrollment(courseId: string, conditions: SQL) {
+  /**
+   * Learner paths bind the actor's own enrollment. Managers hold coarse
+   * Enrollment update for approve/reject; without employeeId they would match
+   * any enrollment on the course via `@Conditions() → true`.
+   */
+  private async requireEnrollment(
+    actorId: string,
+    courseId: string,
+    conditions: SQL
+  ) {
     // Prefer active when a prior completed enrollment also exists.
     const enrollmentRow =
       (await db.query.enrollment.findFirst({
         where: and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "active")
         ),
@@ -524,6 +639,7 @@ export class AssignmentsService {
       (await db.query.enrollment.findFirst({
         where: and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "completed")
         ),
@@ -534,10 +650,15 @@ export class AssignmentsService {
     return enrollmentRow
   }
 
-  private async requireActiveEnrollment(courseId: string, conditions: SQL) {
+  private async requireActiveEnrollment(
+    actorId: string,
+    courseId: string,
+    conditions: SQL
+  ) {
     const enrollmentRow = await db.query.enrollment.findFirst({
       where: and(
         conditions,
+        eq(enrollment.employeeId, actorId),
         eq(enrollment.courseId, courseId),
         eq(enrollment.status, "active")
       ),

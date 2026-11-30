@@ -85,6 +85,22 @@ export class AssignmentsController {
     return this.assignments.update(session.user.id, id, body, conditions)
   }
 
+  @Get(":id/submissions/:submissionId/file-url")
+  @UsePermision("update", "Course")
+  submissionFileUrl(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Param("submissionId") submissionId: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.assignments.instructorSubmissionFileUrl(
+      session.user.id,
+      id,
+      submissionId,
+      conditions
+    )
+  }
+
   @Post(":id/submissions/:submissionId/grade")
   @UsePermision("update", "Course")
   grade(
@@ -114,8 +130,26 @@ export class LearningAssignmentsController {
 
   @Get("assignments/:id")
   @UsePermision("read", "Enrollment")
-  learnerView(@Param("id") id: string, @Conditions() conditions: SQL) {
-    return this.assignments.learnerView(id, conditions)
+  learnerView(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.assignments.learnerView(session.user.id, id, conditions)
+  }
+
+  @Get("assignments/:id/submission/file-url")
+  @UsePermision("read", "Enrollment")
+  learnerFileUrl(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.assignments.learnerSubmissionFileUrl(
+      session.user.id,
+      id,
+      conditions
+    )
   }
 
   @Post("assignments/:id/submission/upload-url")

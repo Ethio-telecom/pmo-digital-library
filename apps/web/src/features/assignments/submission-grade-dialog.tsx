@@ -19,6 +19,7 @@ import { useDialogOpen } from "@/hooks/use-dialog-open"
 import {
   type AssignmentSubmission,
   type AssignmentSummary,
+  getInstructorSubmissionFileUrl,
   gradeAssignmentSubmission,
 } from "./assignments-api"
 
@@ -91,6 +92,29 @@ export function SubmissionGradeDialog({
                     ? ` · ${Math.round(submission.sizeBytes / 1024)} KB`
                     : ""}
                 </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2 w-fit"
+                  onClick={async () => {
+                    try {
+                      const { url } = await getInstructorSubmissionFileUrl(
+                        assignment.id,
+                        submission.id
+                      )
+                      window.open(url, "_blank", "noopener,noreferrer")
+                    } catch (error) {
+                      toast.error(
+                        error instanceof Error
+                          ? error.message
+                          : t("Unable to open file")
+                      )
+                    }
+                  }}
+                >
+                  {t("Open file")}
+                </Button>
               </Field>
             ) : null}
             <Field>

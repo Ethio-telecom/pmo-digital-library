@@ -138,6 +138,21 @@ export async function upsertAssignmentSubmission(
   )
 }
 
+export async function getLearnerSubmissionFileUrl(
+  assignmentId: string
+): Promise<{ url: string; mimeType: string | null }> {
+  return api(`/api/v1/learning/assignments/${assignmentId}/submission/file-url`)
+}
+
+export async function getInstructorSubmissionFileUrl(
+  assignmentId: string,
+  submissionId: string
+): Promise<{ url: string; mimeType: string | null }> {
+  return api(
+    `/api/v1/assignments/${assignmentId}/submissions/${submissionId}/file-url`
+  )
+}
+
 export function courseAssignmentsQueryOptions(courseId: string) {
   return queryOptions({
     queryKey: ["assignments", "course", courseId],
