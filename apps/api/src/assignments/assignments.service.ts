@@ -18,6 +18,7 @@ import {
   organizationStorage,
   courseResource,
   lessonVideo,
+  storagePendingUpload,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable, forwardRef } from "@nestjs/common"
 import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm"
@@ -231,7 +232,19 @@ export class AssignmentsService {
     })
     await this.assertQuota(input.sizeBytes)
 
-    const objectKey = `assignments/${assignmentId}/${crypto.randomUUID()}`
+    // Bind the key to the actor so a leaked peer key cannot be attached.
+    const objectKey = `assignments/${assignmentId}/${actorId}/${crypto.randomUUID()}`
+    await db
+      .insert(storagePendingUpload)
+      .values({
+        objectKey,
+        sizeBytes: input.sizeBytes,
+        actorId,
+      })
+      .onConflictDoUpdate({
+        target: storagePendingUpload.objectKey,
+        set: { sizeBytes: input.sizeBytes, actorId },
+      })
     const uploadUrl = await this.storage.presignPut(objectKey, {
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
@@ -265,7 +278,8 @@ export class AssignmentsService {
     let mimeType: string | null = null
     let sizeBytes: number | null = null
     if (input.objectKey != null) {
-      if (!input.objectKey.startsWith(`assignments/${assignmentId}/`)) {
+      const ownedPrefix = `assignments/${assignmentId}/${actorId}/`
+      if (!input.objectKey.startsWith(ownedPrefix)) {
         apiError(HttpStatus.BAD_REQUEST, "Invalid upload object key.")
       }
       const info = await this.storage.headObject(input.objectKey)
@@ -278,7 +292,6 @@ export class AssignmentsService {
         contentType: mimeType,
         sizeBytes,
       })
-      await this.assertQuota(sizeBytes)
     }
 
     return await db.transaction(async (tx) => {
@@ -328,6 +341,22 @@ export class AssignmentsService {
         }
       }
 
+      const previousBytes = existing?.sizeBytes ?? 0
+      const nextBytes = sizeBytes ?? 0
+      const [pendingForKey] =
+        input.objectKey == null
+          ? []
+          : await tx
+              .select({ sizeBytes: storagePendingUpload.sizeBytes })
+              .from(storagePendingUpload)
+              .where(eq(storagePendingUpload.objectKey, input.objectKey))
+              .limit(1)
+      // Pending reservation already counted in usage; only charge the remainder.
+      const delta = nextBytes - previousBytes - (pendingForKey?.sizeBytes ?? 0)
+      if (delta > 0) {
+        await this.assertQuota(delta)
+      }
+
       const submittedAt = new Date()
       if (existing) {
         const previousKey = existing.objectKey
@@ -346,6 +375,11 @@ export class AssignmentsService {
             gradedBy: null,
           })
           .where(eq(assignmentSubmission.id, existing.id))
+        if (input.objectKey != null) {
+          await tx
+            .delete(storagePendingUpload)
+            .where(eq(storagePendingUpload.objectKey, input.objectKey))
+        }
         await this.audit?.record(
           {
             actorId,
@@ -383,6 +417,11 @@ export class AssignmentsService {
         sizeBytes,
         submittedAt,
       })
+      if (input.objectKey != null) {
+        await tx
+          .delete(storagePendingUpload)
+          .where(eq(storagePendingUpload.objectKey, input.objectKey))
+      }
       await this.audit?.record(
         {
           actorId,
@@ -724,6 +763,7 @@ export class AssignmentsService {
           coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
           + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
           + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
+          + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
         )`,
       })
       .from(sql`(select 1) as one`)

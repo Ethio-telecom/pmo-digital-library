@@ -630,6 +630,10 @@ export const assessmentAttempt = pgTable(
       table.enrollmentId,
       table.assessmentId
     ),
+    index("assessment_attempt_assessment_idx").on(
+      table.assessmentId,
+      table.startedAt
+    ),
   ]
 )
 

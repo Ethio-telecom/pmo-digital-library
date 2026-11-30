@@ -397,6 +397,24 @@ export class CoursesService {
         Object.keys(input)
       )
 
+      if (input.capacity != null) {
+        const [open] = await tx
+          .select({ value: count() })
+          .from(enrollment)
+          .where(
+            and(
+              eq(enrollment.courseId, id),
+              inArray(enrollment.status, ["active", "pending_approval"])
+            )
+          )
+        if ((open?.value ?? 0) > input.capacity) {
+          apiError(
+            HttpStatus.BAD_REQUEST,
+            `Capacity cannot be below the ${open?.value ?? 0} open enrollment(s).`
+          )
+        }
+      }
+
       const [row] = await tx
         .update(course)
         .set({

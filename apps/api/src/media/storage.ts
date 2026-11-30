@@ -135,6 +135,14 @@ export class MemoryStorage implements StoragePort {
   /** Writes bytes from a browser/dev PUT into memory and optional disk. */
   writeObject(key: string, body: Buffer, contentType: string | null) {
     const existing = this.objects.get(key)
+    if (
+      existing?.sizeBytes != null &&
+      body.byteLength > existing.sizeBytes
+    ) {
+      throw new Error(
+        `Upload exceeds declared size (${body.byteLength} > ${existing.sizeBytes}).`
+      )
+    }
     const info: MemoryObject = {
       contentType: contentType ?? existing?.contentType ?? null,
       sizeBytes: body.byteLength,
@@ -257,6 +265,8 @@ export class S3Storage implements StoragePort {
       Bucket: this.bucket,
       Key: key,
       ContentType: input.contentType,
+      // Signed ContentLength so oversized PUTs are rejected by S3/MinIO.
+      ContentLength: input.sizeBytes,
     })
     return getSignedUrl(this.client, command, {
       expiresIn: UPLOAD_TTL_SECONDS,

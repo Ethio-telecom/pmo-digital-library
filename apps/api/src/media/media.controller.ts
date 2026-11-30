@@ -181,24 +181,34 @@ export class LearningMediaController {
   @Get("lessons/:lessonId/media")
   @UsePermision("read", "Enrollment")
   lessonMedia(
+    @Session() session: UserSession,
     @Param("lessonId") lessonId: string,
     @Conditions() conditions: SQL
   ) {
-    return this.media.learnerLessonMedia(lessonId, conditions)
+    return this.media.learnerLessonMedia(
+      session.user.id,
+      lessonId,
+      conditions
+    )
   }
 
   @Get("lessons/:lessonId/video/stream-url")
   @UsePermision("read", "Enrollment")
   videoStreamUrl(
+    @Session() session: UserSession,
     @Param("lessonId") lessonId: string,
     @Conditions() conditions: SQL
   ) {
-    return this.media.videoStreamUrl(lessonId, conditions)
+    return this.media.videoStreamUrl(session.user.id, lessonId, conditions)
   }
 
   @Get("resources/:id/url")
   @UsePermision("read", "Enrollment")
-  resourceUrl(@Param("id") id: string, @Conditions() conditions: SQL) {
-    return this.media.resourceUrl(id, conditions)
+  resourceUrl(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.media.resourceUrl(session.user.id, id, conditions)
   }
 }

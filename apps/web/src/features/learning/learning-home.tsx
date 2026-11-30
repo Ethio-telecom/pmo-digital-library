@@ -51,10 +51,18 @@ const isInProgress = (enrollment: LearnerCourseSummary) =>
  * progress bar, status badge, and a primary Continue/Review action, plus
  * Moodle-style status filter chips that narrow the list client-side.
  */
-export function LearningHome() {
+export function LearningHome({
+  filter: filterProp,
+  onFilterChange,
+}: {
+  filter?: StatusFilter
+  onFilterChange?: (filter: StatusFilter) => void
+} = {}) {
   const { data: enrollments } = useSuspenseQuery(myCoursesQueryOptions)
   const { t } = useI18n()
-  const [filter, setFilter] = useState<StatusFilter>("all")
+  const [internalFilter, setInternalFilter] = useState<StatusFilter>("all")
+  const filter = filterProp ?? internalFilter
+  const setFilter = onFilterChange ?? setInternalFilter
 
   if (enrollments.length === 0) {
     return (

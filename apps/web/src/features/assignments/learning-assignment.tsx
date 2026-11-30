@@ -52,7 +52,10 @@ export function LearningAssignmentsPanel({
           <li key={item.id}>
             <button
               type="button"
-              className="flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted/40"
+              aria-pressed={activeId === item.id}
+              className={`flex w-full items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm hover:bg-muted/40 ${
+                activeId === item.id ? "border-primary bg-muted/50" : ""
+              }`}
               onClick={() => setActiveId(item.id)}
             >
               <span className="min-w-0 truncate font-medium">{item.title}</span>

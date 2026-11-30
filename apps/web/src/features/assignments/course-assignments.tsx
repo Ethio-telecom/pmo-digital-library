@@ -106,9 +106,11 @@ function AssignmentRow({
   onGrade: (submission: AssignmentSubmission) => void
 }) {
   const { t } = useI18n()
-  const { data: submissions = [] } = useQuery(
-    assignmentSubmissionsQueryOptions(item.id)
-  )
+  const [expanded, setExpanded] = useState(false)
+  const { data: submissions = [] } = useQuery({
+    ...assignmentSubmissionsQueryOptions(item.id),
+    enabled: expanded,
+  })
   const pending = submissions.filter(
     (submission) => submission.status === "submitted"
   )
@@ -130,51 +132,71 @@ function AssignmentRow({
             {item.allowLate ? ` · ${t("Late allowed")}` : ""}
           </p>
         </div>
-        <Can I="update" a="Course">
-          <Button size="sm" variant="outline" onClick={onEdit}>
-            <SquarePenIcon data-icon="inline-start" />
-            {t("Edit")}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? t("Hide submissions") : t("Show submissions")}
           </Button>
-        </Can>
+          <Can I="update" a="Course">
+            <Button size="sm" variant="outline" onClick={onEdit}>
+              <SquarePenIcon data-icon="inline-start" />
+              {t("Edit")}
+            </Button>
+          </Can>
+        </div>
       </div>
-      {submissions.length > 0 ? (
+      {expanded ? (
         <div className="border-t px-3 py-2">
-          <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t("Submissions")} ({submissions.length})
-            {pending.length > 0
-              ? ` · ${pending.length} ${t("awaiting grade")}`
-              : ""}
-          </p>
-          <ul className="flex flex-col gap-1">
-            {submissions.map((submission) => (
-              <li
-                key={submission.id}
-                className="flex flex-wrap items-center justify-between gap-2 text-sm"
-              >
-                <span className="min-w-0 truncate">
-                  {submission.employeeName ??
-                    submission.employeeNumber ??
-                    submission.id}
-                  <span className="text-muted-foreground">
-                    {" "}
-                    · {t(SUBMISSION_STATUS_LABELS[submission.status])}
-                    {submission.gradeMarks != null
-                      ? ` · ${submission.gradeMarks}/${item.maxMarks}`
-                      : ""}
-                  </span>
-                </span>
-                <Can I="update" a="Course">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => onGrade(submission)}
+          {submissions.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("No submissions yet.")}
+            </p>
+          ) : (
+            <>
+              <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {t("Submissions")} ({submissions.length})
+                {pending.length > 0
+                  ? ` · ${pending.length} ${t("awaiting grade")}`
+                  : ""}
+              </p>
+              <ul className="flex flex-col gap-1">
+                {submissions.map((submission) => (
+                  <li
+                    key={submission.id}
+                    className="flex flex-wrap items-center justify-between gap-2 text-sm"
                   >
-                    {submission.status === "graded" ? t("Review") : t("Grade")}
-                  </Button>
-                </Can>
-              </li>
-            ))}
-          </ul>
+                    <span className="min-w-0 truncate">
+                      {submission.employeeName ??
+                        submission.employeeNumber ??
+                        submission.id}
+                      <span className="text-muted-foreground">
+                        {" "}
+                        · {t(SUBMISSION_STATUS_LABELS[submission.status])}
+                        {submission.gradeMarks != null
+                          ? ` · ${submission.gradeMarks}/${item.maxMarks}`
+                          : ""}
+                      </span>
+                    </span>
+                    <Can I="update" a="Course">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => onGrade(submission)}
+                      >
+                        {submission.status === "graded"
+                          ? t("Review")
+                          : t("Grade")}
+                      </Button>
+                    </Can>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </div>
       ) : null}
     </li>
@@ -192,12 +214,18 @@ function EditAssignmentDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const { t } = useI18n()
   const { data, isLoading } = useQuery({
     ...courseAssignmentsQueryOptions(courseId),
     enabled: open,
   })
   const assignment = data?.find((item) => item.id === assignmentId)
-  if (isLoading || !assignment) return null
+  if (isLoading) {
+    return (
+      <p className="px-4 py-2 text-sm text-muted-foreground">{t("Loading…")}</p>
+    )
+  }
+  if (!assignment) return null
   return (
     <AssignmentForm
       courseId={courseId}

@@ -214,3 +214,19 @@ export const organizationStorage = pgTable("organization_storage", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
 })
+
+/**
+ * Bytes reserved by a presigned PUT that is not yet linked to a resource /
+ * video / assignment submission. Counted toward quota so orphaned uploads
+ * cannot bypass STORAGE_QUOTA_BYTES.
+ */
+export const storagePendingUpload = pgTable(
+  "storage_pending_upload",
+  {
+    objectKey: text("object_key").primaryKey(),
+    sizeBytes: integer("size_bytes").notNull(),
+    actorId: text("actor_id").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("storage_pending_upload_created_idx").on(table.createdAt)]
+)

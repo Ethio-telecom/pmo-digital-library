@@ -31,7 +31,7 @@ export class CourseAssessmentsController {
   ) {}
 
   @Get()
-  @UsePermision("read", "Course")
+  @UsePermision("update", "Course")
   list(
     @Param("courseId") courseId: string,
     @Conditions() conditions: SQL
@@ -58,7 +58,7 @@ export class AssessmentAttemptsController {
   ) {}
 
   @Get(":attemptId")
-  @UsePermision("read", "Course")
+  @UsePermision("update", "Course")
   findAttempt(
     @Param("attemptId") attemptId: string,
     @Conditions() conditions: SQL
@@ -105,13 +105,13 @@ export class AssessmentsController {
   ) {}
 
   @Get(":id/attempts")
-  @UsePermision("read", "Course")
+  @UsePermision("update", "Course")
   listAttempts(@Param("id") id: string, @Conditions() conditions: SQL) {
     return this.assessments.listAttempts(id, conditions)
   }
 
   @Get(":id")
-  @UsePermision("read", "Course")
+  @UsePermision("update", "Course")
   findOne(@Param("id") id: string, @Conditions() conditions: SQL) {
     return this.assessments.findOneInstructor(id, conditions)
   }
@@ -147,8 +147,12 @@ export class LearningAssessmentsController {
 
   @Get("assessments/:id")
   @UsePermision("read", "Enrollment")
-  learnerView(@Param("id") id: string, @Conditions() conditions: SQL) {
-    return this.assessments.learnerView(id, conditions)
+  learnerView(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.assessments.learnerView(session.user.id, id, conditions)
   }
 
   @Post("assessments/:id/attempts")

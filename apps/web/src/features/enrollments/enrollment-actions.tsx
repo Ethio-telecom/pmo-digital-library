@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CheckIcon, XIcon } from "lucide-react"
+import { useState } from "react"
 import { toast } from "sonner"
+import { ConfirmDeleteDialog, RecordName } from "@/components/confirm-delete-dialog"
 import { Button } from "@/components/ui/button"
 import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
@@ -18,6 +20,7 @@ export function EnrollmentDecisionActions({
 }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
+  const [rejectOpen, setRejectOpen] = useState(false)
 
   const refresh = async () => {
     await Promise.all([
@@ -40,23 +43,9 @@ export function EnrollmentDecisionActions({
       ),
   })
 
-  const reject = useMutation({
-    mutationFn: () => rejectEnrollment(enrollment.id),
-    onSuccess: async () => {
-      await refresh()
-      toast.success(t("Enrollment rejected"), {
-        description: enrollment.courseTitle,
-      })
-    },
-    onError: (error) =>
-      toast.error(
-        error instanceof Error ? error.message : t("Unable to reject enrollment")
-      ),
-  })
-
   if (enrollment.status !== "pending_approval") return null
 
-  const busy = approve.isPending || reject.isPending
+  const busy = approve.isPending
 
   return (
     <Can I="update" a="Enrollment">
@@ -76,11 +65,31 @@ export function EnrollmentDecisionActions({
           size="sm"
           variant="ghost"
           disabled={busy}
-          onClick={() => reject.mutate()}
+          onClick={() => setRejectOpen(true)}
         >
           <XIcon data-icon="inline-start" />
           {t("Reject")}
         </Button>
+        <ConfirmDeleteDialog
+          open={rejectOpen}
+          onOpenChange={setRejectOpen}
+          title={t("Reject enrollment?")}
+          description={
+            <>
+              {t("This rejects the request for")}{" "}
+              <RecordName>{enrollment.courseTitle}</RecordName>.
+            </>
+          }
+          confirmLabel={t("Reject")}
+          pendingLabel={t("Rejecting...")}
+          success={t("Enrollment rejected")}
+          successDescription={enrollment.courseTitle}
+          failure={t("Unable to reject enrollment")}
+          onConfirm={async () => {
+            await rejectEnrollment(enrollment.id)
+            await refresh()
+          }}
+        />
       </div>
     </Can>
   )

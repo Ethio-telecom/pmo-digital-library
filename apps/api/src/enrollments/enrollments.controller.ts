@@ -91,17 +91,25 @@ export class LearningController {
 
   @Get("my-courses")
   @UsePermision("read", "Enrollment")
-  myCourses(@Conditions() conditions: SQL) {
-    return this.enrollments.myCourses(conditions)
+  myCourses(
+    @Session() session: UserSession,
+    @Conditions() conditions: SQL
+  ) {
+    return this.enrollments.myCourses(session.user.id, conditions)
   }
 
   @Get("courses/:courseId")
   @UsePermision("read", "Enrollment")
   learnerCourse(
+    @Session() session: UserSession,
     @Param("courseId") courseId: string,
     @Conditions() conditions: SQL
   ) {
-    return this.enrollments.learnerCourse(courseId, conditions)
+    return this.enrollments.learnerCourse(
+      session.user.id,
+      courseId,
+      conditions
+    )
   }
 
   @Post("lessons/:lessonId/complete")

@@ -59,7 +59,7 @@ export function CoursePrerequisites({ course }: { course: CourseDetail }) {
   }))
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3 px-4 lg:px-6">
       <p className="text-sm text-muted-foreground">
         {t(
           "Learners must complete these courses before they can enroll or request enrollment."

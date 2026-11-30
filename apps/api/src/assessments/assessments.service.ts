@@ -14,11 +14,13 @@ import {
   course,
   type DatabaseTransaction,
   db,
+  employee,
   enrollment,
   lesson,
+  user,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable, forwardRef } from "@nestjs/common"
-import { and, asc, count, eq, inArray, type SQL } from "drizzle-orm"
+import { and, asc, count, eq, sql, type SQL } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
 import { apiError } from "../http/api-error.js"
@@ -287,43 +289,43 @@ export class AssessmentsService {
   async listAttempts(assessmentId: string, conditions: SQL) {
     const row = await this.loadAssessment(assessmentId)
     await this.assertCourseReadable(row.courseId, conditions)
-    const attempts = await db.query.assessmentAttempt.findMany({
-      where: eq(assessmentAttempt.assessmentId, assessmentId),
-      orderBy: [asc(assessmentAttempt.startedAt)],
-      with: {
-        enrollment: {
-          columns: { id: true, employeeId: true, status: true },
-          with: {
-            employee: {
-              columns: { employeeNumber: true },
-              with: { user: { columns: { name: true, email: true } } },
-            },
-          },
-        },
-        answers: true,
-      },
-    })
-    return attempts.map((attempt) => ({
-      id: attempt.id,
-      assessmentId: attempt.assessmentId,
-      enrollmentId: attempt.enrollmentId,
-      status: attempt.status,
-      scorePercent: attempt.scorePercent,
-      passed: attempt.passed,
-      startedAt: attempt.startedAt,
-      submittedAt: attempt.submittedAt,
-      gradedAt: attempt.gradedAt,
-      releasedAt: attempt.releasedAt,
-      employeeNumber: attempt.enrollment.employee.employeeNumber,
-      employeeName: attempt.enrollment.employee.user?.name ?? null,
-      employeeEmail: attempt.enrollment.employee.user?.email ?? null,
-      answerCount: attempt.answers.length,
-    }))
+    const attempts = await db
+      .select({
+        id: assessmentAttempt.id,
+        assessmentId: assessmentAttempt.assessmentId,
+        enrollmentId: assessmentAttempt.enrollmentId,
+        status: assessmentAttempt.status,
+        scorePercent: assessmentAttempt.scorePercent,
+        passed: assessmentAttempt.passed,
+        startedAt: assessmentAttempt.startedAt,
+        submittedAt: assessmentAttempt.submittedAt,
+        gradedAt: assessmentAttempt.gradedAt,
+        releasedAt: assessmentAttempt.releasedAt,
+        employeeNumber: employee.employeeNumber,
+        employeeName: user.name,
+        employeeEmail: user.email,
+        answerCount: sql<number>`(
+          select count(*)::int from ${assessmentAnswer}
+          where ${assessmentAnswer.attemptId} = ${assessmentAttempt.id}
+        )`.mapWith(Number),
+      })
+      .from(assessmentAttempt)
+      .innerJoin(enrollment, eq(enrollment.id, assessmentAttempt.enrollmentId))
+      .innerJoin(employee, eq(employee.id, enrollment.employeeId))
+      .leftJoin(user, eq(user.id, employee.id))
+      .where(eq(assessmentAttempt.assessmentId, assessmentId))
+      .orderBy(asc(assessmentAttempt.startedAt))
+    return attempts
   }
 
-  async learnerView(assessmentId: string, conditions: SQL) {
+  async learnerView(
+    actorId: string,
+    assessmentId: string,
+    conditions: SQL
+  ) {
     const row = await this.loadAssessment(assessmentId)
-    const enrollmentRow = await this.requireActiveEnrollment(
+    const enrollmentRow = await this.requireOwnContentEnrollment(
+      actorId,
       row.courseId,
       conditions
     )
@@ -362,6 +364,7 @@ export class AssessmentsService {
   ) {
     const row = await this.loadAssessment(assessmentId)
     const enrollmentRow = await this.requireActiveEnrollment(
+      actorId,
       row.courseId,
       conditions
     )
@@ -451,6 +454,8 @@ export class AssessmentsService {
     input: AttemptAnswersInput,
     conditions: SQL
   ) {
+    // Ownership before any side effect (including expiry auto-submit).
+    await this.requireOwnAttempt(actorId, attemptId, conditions)
     await this.autoSubmitIfExpired(attemptId)
     const attempt = await this.requireOwnInProgressAttempt(
       actorId,
@@ -481,8 +486,9 @@ export class AssessmentsService {
     attemptId: string,
     conditions: SQL
   ) {
+    // Ownership before expiry auto-submit or any payload return.
+    await this.requireOwnAttempt(actorId, attemptId, conditions)
     await this.autoSubmitIfExpired(attemptId)
-    // Ownership first — never return peer attempt payloads on idempotent re-submit.
     const attempt = await this.requireOwnAttempt(actorId, attemptId, conditions)
     if (attempt.status !== "in_progress") {
       return this.loadAttemptDetail(attemptId, {
@@ -1108,22 +1114,54 @@ export class AssessmentsService {
     }
   }
 
-  private async requireActiveEnrollment(courseId: string, conditions: SQL) {
+  /**
+   * Learner write paths bind the actor's own enrollment. Managers hold coarse
+   * Enrollment update for approve/reject; without employeeId they would match
+   * any enrollment via `@Conditions() → true`.
+   */
+  private async requireActiveEnrollment(
+    actorId: string,
+    courseId: string,
+    conditions: SQL
+  ) {
     const enrollmentRow = await db.query.enrollment.findFirst({
       where: and(
         conditions,
+        eq(enrollment.employeeId, actorId),
         eq(enrollment.courseId, courseId),
-        inArray(enrollment.status, ["active", "completed"])
+        eq(enrollment.status, "active")
       ),
     })
     if (!enrollmentRow) {
       apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
     }
-    if (enrollmentRow.status !== "active") {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "Attempts are only available on an active enrollment."
-      )
+    return enrollmentRow
+  }
+
+  private async requireOwnContentEnrollment(
+    actorId: string,
+    courseId: string,
+    conditions: SQL
+  ) {
+    const enrollmentRow =
+      (await db.query.enrollment.findFirst({
+        where: and(
+          conditions,
+          eq(enrollment.employeeId, actorId),
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "active")
+        ),
+      })) ??
+      (await db.query.enrollment.findFirst({
+        where: and(
+          conditions,
+          eq(enrollment.employeeId, actorId),
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "completed")
+        ),
+      }))
+    if (!enrollmentRow) {
+      apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
     }
     return enrollmentRow
   }
@@ -1142,7 +1180,11 @@ export class AssessmentsService {
       apiError(HttpStatus.NOT_FOUND, "Attempt not found")
     }
     const scoped = await db.query.enrollment.findFirst({
-      where: and(conditions, eq(enrollment.id, attempt.enrollmentId)),
+      where: and(
+        conditions,
+        eq(enrollment.employeeId, actorId),
+        eq(enrollment.id, attempt.enrollmentId)
+      ),
     })
     if (!scoped) {
       apiError(HttpStatus.FORBIDDEN, "You cannot update this attempt.")

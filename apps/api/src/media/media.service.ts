@@ -27,6 +27,7 @@ import {
   lessonVideoCaption,
   lessonVideoRendition,
   organizationStorage,
+  storagePendingUpload,
   videoProgress,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
@@ -100,10 +101,31 @@ export class MediaService {
           coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
           + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
           + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
+          + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
         )`,
       })
       .from(sql`(select 1) as one`)
     return Number(row?.value ?? 0)
+  }
+
+  private async reserveUpload(
+    actorId: string,
+    objectKey: string,
+    sizeBytes: number
+  ) {
+    await db
+      .insert(storagePendingUpload)
+      .values({ objectKey, sizeBytes, actorId })
+      .onConflictDoUpdate({
+        target: storagePendingUpload.objectKey,
+        set: { sizeBytes, actorId },
+      })
+  }
+
+  private async clearPendingUpload(objectKey: string) {
+    await db
+      .delete(storagePendingUpload)
+      .where(eq(storagePendingUpload.objectKey, objectKey))
   }
 
   private async quotaBytes(): Promise<number> {
@@ -235,7 +257,8 @@ export class MediaService {
         sizeBytes: input.sizeBytes,
       })
       await this.assertQuota(input.sizeBytes)
-      const objectKey = `videos/${crypto.randomUUID()}`
+      const objectKey = `videos/${actorId}/${crypto.randomUUID()}`
+      await this.reserveUpload(actorId, objectKey, input.sizeBytes)
       const uploadUrl = await this.storage.presignPut(objectKey, {
         contentType: input.contentType,
         sizeBytes: input.sizeBytes,
@@ -258,7 +281,8 @@ export class MediaService {
     })
     await this.assertQuota(input.sizeBytes)
 
-    const objectKey = `resources/${kind}/${crypto.randomUUID()}`
+    const objectKey = `resources/${kind}/${actorId}/${crypto.randomUUID()}`
+    await this.reserveUpload(actorId, objectKey, input.sizeBytes)
     const uploadUrl = await this.storage.presignPut(objectKey, {
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
@@ -283,6 +307,9 @@ export class MediaService {
     )
     await this.assertMediaEditable(courseId)
 
+    if (!input.objectKey.startsWith(`resources/${input.kind}/${actorId}/`)) {
+      apiError(HttpStatus.BAD_REQUEST, "Invalid upload object key.")
+    }
     const info = await this.storage.headObject(input.objectKey)
     if (!info) {
       apiError(HttpStatus.BAD_REQUEST, "The uploaded file could not be found.")
@@ -293,7 +320,14 @@ export class MediaService {
       contentType: mimeType,
       sizeBytes: info.sizeBytes ?? 0,
     })
-    await this.assertQuota(info.sizeBytes ?? 0)
+    const [pending] = await db
+      .select({ sizeBytes: storagePendingUpload.sizeBytes })
+      .from(storagePendingUpload)
+      .where(eq(storagePendingUpload.objectKey, input.objectKey))
+      .limit(1)
+    const size = info.sizeBytes ?? 0
+    const delta = size - (pending?.sizeBytes ?? 0)
+    if (delta > 0) await this.assertQuota(delta)
 
     return await db.transaction(async (tx) => {
       const duplicate = await tx.query.courseResource.findFirst({
@@ -320,6 +354,10 @@ export class MediaService {
         .returning()
       if (!row)
         apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to save media")
+
+      await tx
+        .delete(storagePendingUpload)
+        .where(eq(storagePendingUpload.objectKey, input.objectKey))
 
       await this.audit?.record(
         {
@@ -429,6 +467,9 @@ export class MediaService {
     )
     await this.assertMediaEditable(courseId)
 
+    if (!input.objectKey.startsWith(`videos/${actorId}/`)) {
+      apiError(HttpStatus.BAD_REQUEST, "Invalid upload object key.")
+    }
     const info = await this.storage.headObject(input.objectKey)
     if (!info) {
       apiError(HttpStatus.BAD_REQUEST, "The uploaded video could not be found.")
@@ -438,7 +479,14 @@ export class MediaService {
       contentType: mimeType,
       sizeBytes: info.sizeBytes ?? 0,
     })
-    await this.assertQuota(info.sizeBytes ?? 0)
+    const [pending] = await db
+      .select({ sizeBytes: storagePendingUpload.sizeBytes })
+      .from(storagePendingUpload)
+      .where(eq(storagePendingUpload.objectKey, input.objectKey))
+      .limit(1)
+    const size = info.sizeBytes ?? 0
+    const delta = size - (pending?.sizeBytes ?? 0)
+    if (delta > 0) await this.assertQuota(delta)
 
     return await db.transaction(async (tx) => {
       const existing = await tx.query.lessonVideo.findFirst({
@@ -474,6 +522,10 @@ export class MediaService {
         .returning()
       if (!row)
         apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to save video")
+
+      await tx
+        .delete(storagePendingUpload)
+        .where(eq(storagePendingUpload.objectKey, input.objectKey))
 
       await this.audit?.record(
         {
@@ -747,13 +799,31 @@ export class MediaService {
 
   /** Verifies the actor has an enrollment in the course that owns the lesson. */
   private async assertLearnerEnrollment(
+    actorId: string,
     conditions: SQL,
     courseId: string
   ): Promise<{ enrollmentId: string }> {
-    const row = await db.query.enrollment.findFirst({
-      columns: { id: true },
-      where: and(conditions, eq(enrollment.courseId, courseId)),
-    })
+    // Own enrollment only — managers' coarse Enrollment read must not open
+    // another learner's media. Prefer active when a completed row also exists.
+    const row =
+      (await db.query.enrollment.findFirst({
+        columns: { id: true },
+        where: and(
+          conditions,
+          eq(enrollment.employeeId, actorId),
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "active")
+        ),
+      })) ??
+      (await db.query.enrollment.findFirst({
+        columns: { id: true },
+        where: and(
+          conditions,
+          eq(enrollment.employeeId, actorId),
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "completed")
+        ),
+      }))
     if (!row) {
       apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
     }
@@ -772,7 +842,11 @@ export class MediaService {
   }
 
   /** Learner view of a lesson's media: signed URLs, no object keys. */
-  async learnerLessonMedia(lessonId: string, conditions: SQL) {
+  async learnerLessonMedia(
+    actorId: string,
+    lessonId: string,
+    conditions: SQL
+  ) {
     const lessonRow = await db.query.lesson.findFirst({
       columns: { id: true, moduleId: true },
       where: eq(lesson.id, lessonId),
@@ -785,6 +859,7 @@ export class MediaService {
     if (!moduleRow) apiError(HttpStatus.NOT_FOUND, "Module not found")
 
     const { enrollmentId } = await this.assertLearnerEnrollment(
+      actorId,
       conditions,
       moduleRow.courseId
     )
@@ -860,7 +935,7 @@ export class MediaService {
   }
 
   /** A fresh signed video stream URL, gated on the actor's own enrollment. */
-  async videoStreamUrl(lessonId: string, conditions: SQL) {
+  async videoStreamUrl(actorId: string, lessonId: string, conditions: SQL) {
     const lessonRow = await db.query.lesson.findFirst({
       columns: { moduleId: true },
       where: eq(lesson.id, lessonId),
@@ -872,7 +947,7 @@ export class MediaService {
     })
     if (!moduleRow) apiError(HttpStatus.NOT_FOUND, "Module not found")
 
-    await this.assertLearnerEnrollment(conditions, moduleRow.courseId)
+    await this.assertLearnerEnrollment(actorId, conditions, moduleRow.courseId)
 
     const videoRow = await this.loadLessonVideo(lessonId)
     if (!videoRow) apiError(HttpStatus.NOT_FOUND, "Video not found")
@@ -885,7 +960,7 @@ export class MediaService {
   }
 
   /** A fresh signed URL for one resource, honoring download vs view-only. */
-  async resourceUrl(resourceId: string, conditions: SQL) {
+  async resourceUrl(actorId: string, resourceId: string, conditions: SQL) {
     const resource = await this.loadResource(resourceId)
     const lessonRow = await db.query.lesson.findFirst({
       columns: { moduleId: true },
@@ -898,7 +973,7 @@ export class MediaService {
     })
     if (!moduleRow) apiError(HttpStatus.NOT_FOUND, "Module not found")
 
-    await this.assertLearnerEnrollment(conditions, moduleRow.courseId)
+    await this.assertLearnerEnrollment(actorId, conditions, moduleRow.courseId)
 
     const url = await this.storage.presignGet(resource.objectKey, {
       disposition: resource.downloadAllowed ? "attachment" : "inline",

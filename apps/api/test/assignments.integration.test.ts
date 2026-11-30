@@ -209,7 +209,11 @@ test("assignments: create, submit, grade, late reject, completion gate", {
       uploadUrl: string
       objectKey: string
     }
-    assert.ok(upload.objectKey.startsWith(`assignments/${assignment.id}/`))
+    assert.ok(
+      upload.objectKey.startsWith(
+        `assignments/${assignment.id}/${learner.userId}/`
+      )
+    )
 
     const submit = await request(
       `/api/v1/learning/assignments/${assignment.id}/submission`,

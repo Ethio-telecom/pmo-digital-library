@@ -855,16 +855,20 @@ export class EnrollmentsService {
    */
   private async lockContentEnrollment(
     tx: DatabaseTransaction,
+    actorId: string,
     courseId: string,
     conditions: SQL,
     mode: "active" | "content"
   ): Promise<EnrollmentRow> {
+    // Always the actor's own row — managers' coarse Enrollment update must not
+    // bind another learner's enrollment on content/write paths.
     const [active] = await tx
       .select()
       .from(enrollment)
       .where(
         and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "active")
         )
@@ -879,6 +883,7 @@ export class EnrollmentsService {
         .where(
           and(
             conditions,
+            eq(enrollment.employeeId, actorId),
             eq(enrollment.courseId, courseId),
             eq(enrollment.status, "completed")
           )
@@ -896,6 +901,7 @@ export class EnrollmentsService {
       .where(
         and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "completed")
         )
@@ -946,9 +952,9 @@ export class EnrollmentsService {
   }
 
   /** Learner home: the actor's own enrollments with course and progress. */
-  async myCourses(conditions: SQL) {
+  async myCourses(actorId: string, conditions: SQL) {
     const rows = await db.query.enrollment.findMany({
-      where: conditions,
+      where: and(conditions, eq(enrollment.employeeId, actorId)),
       with: {
         course: {
           columns: {
@@ -988,12 +994,13 @@ export class EnrollmentsService {
   }
 
   /** Learner course player data, gated on an active or completed enrollment. */
-  async learnerCourse(courseId: string, conditions: SQL) {
+  async learnerCourse(actorId: string, courseId: string, conditions: SQL) {
     // Prefer the current active enrollment when a prior completed row also exists.
     const enrollmentRow =
       (await db.query.enrollment.findFirst({
         where: and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "active")
         ),
@@ -1001,6 +1008,7 @@ export class EnrollmentsService {
       (await db.query.enrollment.findFirst({
         where: and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "completed")
         ),
@@ -1018,6 +1026,7 @@ export class EnrollmentsService {
         columns: { id: true, status: true },
         where: and(
           conditions,
+          eq(enrollment.employeeId, actorId),
           eq(enrollment.courseId, courseId),
           eq(enrollment.status, "pending_approval")
         ),
@@ -1432,17 +1441,20 @@ export class EnrollmentsService {
           eq(assessment.requiredForCompletion, true)
         )
       )
-    for (const required of requiredAssessments) {
-      const passed = await tx.query.assessmentAttempt.findFirst({
-        columns: { id: true },
-        where: and(
-          eq(assessmentAttempt.assessmentId, required.id),
-          eq(assessmentAttempt.enrollmentId, enrollmentId),
-          eq(assessmentAttempt.status, "released"),
-          eq(assessmentAttempt.passed, true)
-        ),
-      })
-      if (!passed) {
+    if (requiredAssessments.length > 0) {
+      const requiredIds = requiredAssessments.map((row) => row.id)
+      const passedRows = await tx
+        .selectDistinct({ assessmentId: assessmentAttempt.assessmentId })
+        .from(assessmentAttempt)
+        .where(
+          and(
+            eq(assessmentAttempt.enrollmentId, enrollmentId),
+            inArray(assessmentAttempt.assessmentId, requiredIds),
+            eq(assessmentAttempt.status, "released"),
+            eq(assessmentAttempt.passed, true)
+          )
+        )
+      if (passedRows.length < requiredIds.length) {
         return false
       }
     }
@@ -1456,16 +1468,19 @@ export class EnrollmentsService {
           eq(assignment.requiredForCompletion, true)
         )
       )
-    for (const required of requiredAssignments) {
-      const graded = await tx.query.assignmentSubmission.findFirst({
-        columns: { id: true },
-        where: and(
-          eq(assignmentSubmission.assignmentId, required.id),
-          eq(assignmentSubmission.enrollmentId, enrollmentId),
-          eq(assignmentSubmission.status, "graded")
-        ),
-      })
-      if (!graded) {
+    if (requiredAssignments.length > 0) {
+      const requiredIds = requiredAssignments.map((row) => row.id)
+      const gradedRows = await tx
+        .selectDistinct({ assignmentId: assignmentSubmission.assignmentId })
+        .from(assignmentSubmission)
+        .where(
+          and(
+            eq(assignmentSubmission.enrollmentId, enrollmentId),
+            inArray(assignmentSubmission.assignmentId, requiredIds),
+            eq(assignmentSubmission.status, "graded")
+          )
+        )
+      if (gradedRows.length < requiredIds.length) {
         return false
       }
     }
@@ -1544,6 +1559,7 @@ export class EnrollmentsService {
     return await db.transaction(async (tx) => {
       const enrollmentRow = await this.lockContentEnrollment(
         tx,
+        actorId,
         courseId,
         conditions,
         "active"
@@ -1611,6 +1627,7 @@ export class EnrollmentsService {
     return await db.transaction(async (tx) => {
       const enrollmentRow = await this.lockContentEnrollment(
         tx,
+        actorId,
         courseId,
         conditions,
         "content"

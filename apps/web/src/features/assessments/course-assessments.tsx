@@ -137,9 +137,11 @@ function AssessmentRow({
   onGrade: (attemptId: string) => void
 }) {
   const { t } = useI18n()
-  const { data: attempts = [] } = useQuery(
-    assessmentAttemptsQueryOptions(item.id)
-  )
+  const [expanded, setExpanded] = useState(false)
+  const { data: attempts = [] } = useQuery({
+    ...assessmentAttemptsQueryOptions(item.id),
+    enabled: expanded,
+  })
   const pending = attempts.filter(
     (attempt) => attempt.status === "pending_manual_grading"
   )
@@ -164,8 +166,16 @@ function AssessmentRow({
               : ""}
           </p>
         </div>
-        <Can I="update" a="Course">
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? t("Hide attempts") : t("Show attempts")}
+          </Button>
+          <Can I="update" a="Course">
             <Button size="sm" variant="outline" onClick={onEdit}>
               <SquarePenIcon data-icon="inline-start" />
               {t("Edit")}
@@ -174,36 +184,44 @@ function AssessmentRow({
               <Trash2Icon data-icon="inline-start" />
               {t("Delete")}
             </Button>
-          </div>
-        </Can>
+          </Can>
+        </div>
       </div>
-      {attempts.length > 0 ? (
+      {expanded ? (
         <div className="border-t px-3 py-2">
-          <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-            {t("Attempts")} ({attempts.length})
-            {pending.length > 0
-              ? ` · ${pending.length} ${t("awaiting grade")}`
-              : ""}
-          </p>
-          <ul className="flex flex-col gap-1">
-            {attempts.map((attempt) => (
-              <AttemptRow
-                key={attempt.id}
-                attempt={attempt}
-                onGrade={
-                  attempt.status === "pending_manual_grading" ||
-                  attempt.status === "graded"
-                    ? () => onGrade(attempt.id)
-                    : undefined
-                }
-              />
-            ))}
-          </ul>
-          {graded.length > 0 ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("Graded attempts can be released to the learner.")}
+          {attempts.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t("No attempts yet.")}
             </p>
-          ) : null}
+          ) : (
+            <>
+              <p className="mb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                {t("Attempts")} ({attempts.length})
+                {pending.length > 0
+                  ? ` · ${pending.length} ${t("awaiting grade")}`
+                  : ""}
+              </p>
+              <ul className="flex flex-col gap-1">
+                {attempts.map((attempt) => (
+                  <AttemptRow
+                    key={attempt.id}
+                    attempt={attempt}
+                    onGrade={
+                      attempt.status === "pending_manual_grading" ||
+                      attempt.status === "graded"
+                        ? () => onGrade(attempt.id)
+                        : undefined
+                    }
+                  />
+                ))}
+              </ul>
+              {graded.length > 0 ? (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {t("Graded attempts can be released to the learner.")}
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
       ) : null}
     </li>

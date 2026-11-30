@@ -33,7 +33,7 @@ export class CourseAssignmentsController {
   ) {}
 
   @Get()
-  @UsePermision("read", "Course")
+  @UsePermision("update", "Course")
   list(
     @Param("courseId") courseId: string,
     @Conditions() conditions: SQL

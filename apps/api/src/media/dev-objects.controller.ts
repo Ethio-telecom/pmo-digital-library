@@ -44,7 +44,15 @@ export class DevObjectsController {
       typeof req.headers["content-type"] === "string"
         ? req.headers["content-type"]
         : null
-    memory.writeObject(key, body, contentType)
+    try {
+      memory.writeObject(key, body, contentType)
+    } catch (error) {
+      res
+        .status(400)
+        .type("text/plain")
+        .send(error instanceof Error ? error.message : "Upload rejected")
+      return
+    }
     res.status(200).end()
   }
 

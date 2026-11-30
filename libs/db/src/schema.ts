@@ -73,6 +73,7 @@ export {
   lessonVideoRenditionRelations,
   mediaKind,
   organizationStorage,
+  storagePendingUpload,
   videoProgress,
   videoProgressRelations,
 } from "./schemas/media-schema.js"

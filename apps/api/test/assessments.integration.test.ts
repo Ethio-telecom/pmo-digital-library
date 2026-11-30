@@ -237,6 +237,23 @@ test("assessments: author, attempt, auto/manual grade, release, completion gate"
     )
     assert.equal(idor.status, 403)
 
+    // Learners with published-course read must not access instructor GET routes.
+    const deniedDetail = await request(
+      `/api/v1/assessments/${assessment.id}`,
+      learner.cookie
+    )
+    assert.equal(deniedDetail.status, 403)
+    const deniedAttempts = await request(
+      `/api/v1/assessments/${assessment.id}/attempts`,
+      learner.cookie
+    )
+    assert.equal(deniedAttempts.status, 403)
+    const deniedAttempt = await request(
+      `/api/v1/assessments/attempts/${attempt.id}`,
+      learner.cookie
+    )
+    assert.equal(deniedAttempt.status, 403)
+
     const completeLessonEarly = await request(
       `/api/v1/learning/lessons/${lesson.id}/complete`,
       learner.cookie,

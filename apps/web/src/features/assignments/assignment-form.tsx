@@ -269,7 +269,9 @@ export function AssignmentForm({
               <form.Field name="acceptPreset">
                 {(field) => (
                   <Field>
-                    <FieldLabel>{t("Accepted files")}</FieldLabel>
+                    <FieldLabel htmlFor="assignment-accept-files">
+                      {t("Accepted files")}
+                    </FieldLabel>
                     <Select
                       value={field.state.value}
                       onValueChange={(value) =>
@@ -278,7 +280,7 @@ export function AssignmentForm({
                         )
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger id="assignment-accept-files">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
