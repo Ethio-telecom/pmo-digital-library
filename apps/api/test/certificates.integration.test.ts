@@ -203,6 +203,11 @@ test("certificate issuance and verification: auto-issued once, verifiable, scope
     assert.equal(cert.status, "issued")
     assert.equal(cert.courseTitle, "Course CRT-101")
     assert.equal(cert.employeeName, "learner-cert-a@example.invalid")
+    assert.equal(
+      "pdfObjectKey" in cert,
+      false,
+      "storage keys must not appear in certificate list responses"
+    )
 
     // Learner course player now exposes the certificate.
     const afterCourse = await request(

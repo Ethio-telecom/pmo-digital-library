@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { createColumnHelper } from "@tanstack/react-table"
 import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { DataTableColumnHeader } from "@/components/table/column-header"
 import { createTableSearch } from "@/components/table/create-table-search"
 import type { dataTableFeatures } from "@/components/table/data-table"
@@ -60,11 +61,21 @@ function CertificatePdfDownloadButton({
       variant="outline"
       size="xs"
       onClick={async () => {
+        const tab = window.open("about:blank", "_blank", "noopener,noreferrer")
         try {
           const { url } = await getCertificatePdfUrl(certificateId)
-          window.open(url, "_blank", "noopener,noreferrer")
+          if (tab) {
+            tab.location.href = url
+          } else {
+            window.location.assign(url)
+          }
         } catch (error) {
-          window.console.error(error)
+          tab?.close()
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : t("Unable to download certificate PDF")
+          )
         }
       }}
     >
