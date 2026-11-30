@@ -193,7 +193,7 @@ flowchart LR
 
 **Demo / proof:** Create a required assignment; learner submits a PDF; instructor grades with feedback; course completion waits until assignment requirements are met together with lessons/assessment.
 
-#### S5 — Certificate PDF template and download · in-progress
+#### S5 — Certificate PDF template and download · done
 **Issue:** #12
 
 **Outcome:** Administrators configure an organization certificate template; on eligible completion the learner downloads a PDF certificate that includes identity, course, dates, number, and verification code; public verification still works.
