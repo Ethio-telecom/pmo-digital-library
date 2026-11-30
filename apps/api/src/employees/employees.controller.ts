@@ -61,8 +61,9 @@ export class EmployeesController {
   update(
     @Session() session: UserSession,
     @Param("id") id: string,
-    @Body({ schema: employeeUpdateInputSchema }) body: EmployeeUpdateInput
+    @Body({ schema: employeeUpdateInputSchema }) body: EmployeeUpdateInput,
+    @Conditions() conditions: SQL
   ) {
-    return this.employees.update(session.user.id, id, body)
+    return this.employees.update(session.user.id, id, body, conditions)
   }
 }

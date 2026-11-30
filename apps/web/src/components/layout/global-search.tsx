@@ -4,6 +4,7 @@ import {
   AwardIcon,
   BellIcon,
   BookOpenIcon,
+  Building2Icon,
   ClipboardListIcon,
   GraduationCapIcon,
   IdCardIcon,
@@ -57,6 +58,12 @@ const pages = [
     subject: "Employee",
   },
   {
+    title: "Departments",
+    to: "/departments",
+    icon: Building2Icon,
+    subject: "Department",
+  },
+  {
     title: "Enrollments",
     to: "/enrollments",
     icon: GraduationCapIcon,
@@ -87,6 +94,7 @@ const pages = [
 type ReadSubject =
   | "Course"
   | "Employee"
+  | "Department"
   | "Enrollment"
   | "Certificate"
   | "User"

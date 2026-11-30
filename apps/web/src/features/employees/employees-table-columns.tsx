@@ -1,8 +1,10 @@
 import { createColumnHelper } from "@tanstack/react-table"
 import { createTableSearch } from "@/components/table/create-table-search"
 import type { dataTableFeatures } from "@/components/table/data-table"
+import { RowActions } from "@/components/table/row-actions"
 import { formatRecordDate } from "@/lib/format"
 import type { Employee } from "./employees-api"
+import { EmployeesForm } from "./employees-form"
 
 /** The Employees list's URL state; the server searches, filters and sorts. */
 export const employeeTableSearch = createTableSearch({
@@ -10,7 +12,7 @@ export const employeeTableSearch = createTableSearch({
     { value: "employeeNumber", label: "Employee number" },
     { value: "name", label: "Name" },
     { value: "email", label: "Email" },
-    { value: "departmentId", label: "Department" },
+    { value: "departmentName", label: "Department" },
     { value: "createdAt", label: "Joined", kind: "date" },
   ],
   sortFields: ["employeeNumber", "name", "email", "createdAt"],
@@ -53,6 +55,23 @@ export function createEmployeesTableColumns() {
         <span className="text-muted-foreground">
           {formatRecordDate(row.original.createdAt)}
         </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "actions",
+      cell: ({ row }) => (
+        <RowActions
+          subject="Employee"
+          record={row.original}
+          edit={(open, onOpenChange) => (
+            <EmployeesForm
+              employee={row.original}
+              open={open}
+              onOpenChange={onOpenChange}
+              showTrigger={false}
+            />
+          )}
+        />
       ),
     }),
   ])

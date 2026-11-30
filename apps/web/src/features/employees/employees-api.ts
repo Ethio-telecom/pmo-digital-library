@@ -1,5 +1,8 @@
-import type { EmployeeInput, Page } from "@et/contracts"
-import { employeeInputSchema } from "@et/contracts"
+import type { EmployeeInput, EmployeeUpdateInput, Page } from "@et/contracts"
+import {
+  employeeInputSchema,
+  employeeUpdateInputSchema,
+} from "@et/contracts"
 import { queryOptions } from "@tanstack/react-query"
 import { api, json } from "@/lib/api"
 import { type ListQuery, listQueryString } from "@/lib/table-search-params"
@@ -30,6 +33,16 @@ export async function createEmployee(input: EmployeeInput): Promise<Employee> {
   return api<Employee>(
     "/api/v1/employees",
     json("POST", employeeInputSchema.parse(input))
+  )
+}
+
+export async function updateEmployee(
+  id: string,
+  input: EmployeeUpdateInput
+): Promise<Employee> {
+  return api<Employee>(
+    `/api/v1/employees/${encodeURIComponent(id)}`,
+    json("PATCH", employeeUpdateInputSchema.parse(input))
   )
 }
 

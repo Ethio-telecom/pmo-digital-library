@@ -20,7 +20,6 @@ import {
   eq,
   exists,
   ilike,
-  inArray,
   isNull,
   not,
   or,
@@ -41,6 +40,7 @@ import {
   textMatch,
 } from "../common/list-query.js"
 import { apiError } from "../http/api-error.js"
+import { employeeDepartmentScope } from "./employee-department-scope.js"
 
 const userColumns = {
   id: true,
@@ -81,19 +81,31 @@ function userTextFilter(
   return negate ? not(match) : match
 }
 
+function departmentNameFilter(rule: ListFilterRule): SQL {
+  if (
+    rule.operator === "equals" &&
+    (rule.value === "" || rule.value === "null")
+  ) {
+    return isNull(employee.departmentId)
+  }
+  const { predicate, negate } = textMatch(department.name, rule)
+  const match = exists(
+    db
+      .select({ id: sql`1` })
+      .from(department)
+      .where(and(eq(department.id, employee.departmentId), predicate))
+  )
+  return negate ? not(match) : match
+}
+
 function employeeFilter(rule: ListFilterRule): SQL {
   switch (rule.field) {
     case "name":
       return userTextFilter(user.name, rule)
     case "email":
       return userTextFilter(user.email, rule)
-    case "departmentId":
-      if (rule.operator === "equals") {
-        return rule.value === "" || rule.value === "null"
-          ? isNull(employee.departmentId)
-          : eq(employee.departmentId, rule.value)
-      }
-      return textFilter(employee.departmentId, rule)
+    case "departmentName":
+      return departmentNameFilter(rule)
     case "createdAt":
       return dateFilter(employee.createdAt, rule)
     default:
@@ -115,40 +127,12 @@ export class EmployeesService {
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
-  /**
-   * Managers with coarse Employee read are narrowed to departments they manage
-   * (plus their own employee row). Admins with manage-all / manage Employee skip
-   * this. Learners keep CASL self-scope only.
-   */
-  private async scopedEmployeeConditions(
-    actorId: string,
-    conditions: SQL
-  ): Promise<SQL> {
-    const ability = await this.authz.abilityForUser(actorId)
-    if (ability.can("manage", "all") || ability.can("manage", "Employee")) {
-      return conditions
-    }
-
-    const managed = await db.query.department.findMany({
-      columns: { id: true },
-      where: eq(department.managerId, actorId),
-    })
-    if (managed.length === 0) {
-      return conditions
-    }
-
-    const departmentScope = or(
-      inArray(
-        employee.departmentId,
-        managed.map((row) => row.id)
-      ),
-      eq(employee.id, actorId)
-    )!
-    return and(conditions, departmentScope)!
-  }
-
   async page(actorId: string, query: EmployeeListQuery, conditions: SQL) {
-    const scoped = await this.scopedEmployeeConditions(actorId, conditions)
+    const scoped = await employeeDepartmentScope(
+      this.authz,
+      actorId,
+      conditions
+    )
     const filters = [scoped]
     if (query.search) {
       const like = `%${escapeLike(query.search)}%`
@@ -195,7 +179,11 @@ export class EmployeesService {
   }
 
   async findOne(actorId: string, id: string, conditions: SQL) {
-    const scoped = await this.scopedEmployeeConditions(actorId, conditions)
+    const scoped = await employeeDepartmentScope(
+      this.authz,
+      actorId,
+      conditions
+    )
     const row = await db.query.employee.findFirst({
       where: and(scoped, eq(employee.id, id)),
       with: {
@@ -304,10 +292,20 @@ export class EmployeesService {
     })
   }
 
-  async update(actorId: string, id: string, input: EmployeeUpdateInput) {
+  async update(
+    actorId: string,
+    id: string,
+    input: EmployeeUpdateInput,
+    conditions: SQL
+  ) {
+    const scoped = await employeeDepartmentScope(
+      this.authz,
+      actorId,
+      conditions
+    )
     return await db.transaction(async (tx) => {
       const existing = await tx.query.employee.findFirst({
-        where: eq(employee.id, id),
+        where: and(scoped, eq(employee.id, id)),
         with: {
           user: { columns: userColumns },
           department: { columns: { id: true, name: true } },

@@ -2,6 +2,7 @@ import { AuthzService } from "@et/authz"
 import { certificate, course, db, employee, enrollment } from "@et/db"
 import { Inject, Injectable } from "@nestjs/common"
 import { and, eq, gte, type SQL, sql } from "drizzle-orm"
+import { employeeDepartmentScope } from "../employees/employee-department-scope.js"
 
 const countWhere = (condition: SQL) =>
   sql<number>`count(*) filter (where ${condition})`.mapWith(Number)
@@ -20,7 +21,11 @@ export class DashboardService {
   async summary(userId: string) {
     const ability = await this.authz.abilityForUser(userId)
     const courseScope = this.authz.conditions(ability, "read", "Course")
-    const employeeScope = this.authz.conditions(ability, "read", "Employee")
+    const employeeScope = await employeeDepartmentScope(
+      this.authz,
+      userId,
+      this.authz.conditions(ability, "read", "Employee")
+    )
     const enrollmentScope = this.authz.conditions(ability, "read", "Enrollment")
     const certificateScope = this.authz.conditions(
       ability,

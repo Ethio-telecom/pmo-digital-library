@@ -218,6 +218,88 @@ test("departments and manager employee scope", {
       managerUser.cookie
     )
     assert.equal(ownDept.status, 200, await ownDept.clone().text())
+
+    const patchNumberOnly = await request(
+      `/api/v1/employees/${learnerA.userId}`,
+      admin.cookie,
+      json("PATCH", { employeeNumber: "LRN-A2" })
+    )
+    assert.equal(
+      patchNumberOnly.status,
+      200,
+      await patchNumberOnly.clone().text()
+    )
+    const patched = (await patchNumberOnly.json()) as {
+      employeeNumber: string
+      departmentId: string | null
+    }
+    assert.equal(patched.employeeNumber, "LRN-A2")
+    assert.equal(patched.departmentId, deptABody.id)
+
+    // Coarse read Employee without department.managerId must fail closed.
+    const unassigned = await signUp("manager-unassigned@example.invalid")
+    authUserIds.push(unassigned.userId)
+    const unassignedEmployee = await request(
+      "/api/v1/employees",
+      admin.cookie,
+      json("POST", {
+        employeeNumber: "MGR-UNA",
+        userId: unassigned.userId,
+        departmentId: null,
+      })
+    )
+    assert.ok(
+      unassignedEmployee.status === 200 || unassignedEmployee.status === 201,
+      await unassignedEmployee.clone().text()
+    )
+    employeeIds.push(unassigned.userId)
+    await db.insert(userRole).values({
+      userId: unassigned.userId,
+      roleId: "test-manager-role",
+    })
+
+    const unassignedList = await request(
+      "/api/v1/employees?perPage=100",
+      unassigned.cookie
+    )
+    assert.equal(
+      unassignedList.status,
+      200,
+      await unassignedList.clone().text()
+    )
+    const unassignedBody = (await unassignedList.json()) as {
+      items: { id: string; employeeNumber: string }[]
+    }
+    assert.deepEqual(
+      unassignedBody.items.map((item) => item.employeeNumber),
+      ["MGR-UNA"]
+    )
+    const unassignedCross = await request(
+      `/api/v1/employees/${learnerA.userId}`,
+      unassigned.cookie
+    )
+    assert.equal(unassignedCross.status, 404)
+
+    const dashboard = await request("/api/v1/dashboard", managerUser.cookie)
+    assert.equal(dashboard.status, 200, await dashboard.clone().text())
+    const dashboardBody = (await dashboard.json()) as {
+      stats: { employeeCount: number }
+    }
+    assert.equal(dashboardBody.stats.employeeCount, 2)
+
+    const unassignedDashboard = await request(
+      "/api/v1/dashboard",
+      unassigned.cookie
+    )
+    assert.equal(
+      unassignedDashboard.status,
+      200,
+      await unassignedDashboard.clone().text()
+    )
+    const unassignedDashboardBody = (await unassignedDashboard.json()) as {
+      stats: { employeeCount: number }
+    }
+    assert.equal(unassignedDashboardBody.stats.employeeCount, 1)
   } finally {
     for (const id of departmentIds) {
       await db.delete(department).where(eq(department.id, id))

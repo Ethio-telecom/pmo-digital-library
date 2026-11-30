@@ -36,16 +36,26 @@ import { departmentsQueryOptions } from "@/features/departments/departments-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { usersQueryOptions } from "@/features/users"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
-import type { CreateEmployeeInput } from "./employees-api"
-import { createEmployee } from "./employees-api"
+import type { Employee } from "./employees-api"
+import { createEmployee, updateEmployee } from "./employees-api"
 
-const formSchema = z.object({
+const createSchema = z.object({
   employeeNumber: z
     .string()
     .trim()
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters."),
   userId: z.string().min(1, "User is required."),
+  departmentId: z.string(),
+})
+
+const editSchema = z.object({
+  employeeNumber: z
+    .string()
+    .trim()
+    .min(1, "Employee number is required.")
+    .max(40, "Employee number must be at most 40 characters."),
+  userId: z.string(),
   departmentId: z.string(),
 })
 
@@ -57,10 +67,12 @@ const blankValues = {
 }
 
 export function EmployeesForm({
+  employee,
   open: openProp,
   onOpenChange,
   showTrigger,
 }: {
+  employee?: Employee
   open?: boolean
   onOpenChange?: (open: boolean) => void
   showTrigger?: boolean
@@ -69,9 +81,10 @@ export function EmployeesForm({
   const dialog = useDialogOpen(openProp, onOpenChange)
   const { open } = dialog
   const queryClient = useQueryClient()
+  const editing = Boolean(employee)
   const { data: users = [] } = useQuery({
     ...usersQueryOptions,
-    enabled: open,
+    enabled: open && !editing,
   })
   const { data: departments = [] } = useQuery({
     ...departmentsQueryOptions,
@@ -90,39 +103,59 @@ export function EmployeesForm({
   ]
   const formId = "employees-form"
   const saveEmployee = useMutation({
-    mutationFn: (input: CreateEmployeeInput) => createEmployee(input),
+    mutationFn: async (value: z.output<typeof createSchema>) => {
+      const departmentId =
+        value.departmentId === NONE ? null : value.departmentId
+      if (employee) {
+        return updateEmployee(employee.id, {
+          employeeNumber: value.employeeNumber,
+          departmentId,
+        })
+      }
+      return createEmployee({
+        employeeNumber: value.employeeNumber,
+        userId: value.userId,
+        departmentId,
+      })
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["employees"] })
     },
   })
   const form = useForm({
     defaultValues: blankValues,
-    validators: { onSubmit: formSchema },
+    validators: { onSubmit: editing ? editSchema : createSchema },
     onSubmit: async ({ value }) => {
       try {
-        await saveEmployee.mutateAsync({
-          employeeNumber: value.employeeNumber,
-          userId: value.userId,
-          departmentId: value.departmentId === NONE ? null : value.departmentId,
-        })
-        toast.success(t("Employee created"), {
-          description: value.employeeNumber,
-        })
+        await saveEmployee.mutateAsync(value)
+        toast.success(
+          editing ? t("Employee updated") : t("Employee created"),
+          { description: value.employeeNumber }
+        )
         dialog.setOpen(false)
         form.reset(blankValues)
       } catch (error) {
         toast.error(
           error instanceof Error
             ? error.message
-            : t("Unable to create employee")
+            : t("Unable to save employee")
         )
       }
     },
   })
 
   React.useEffect(() => {
-    if (open) form.reset(blankValues)
-  }, [form, open])
+    if (!open) return
+    form.reset(
+      employee
+        ? {
+            employeeNumber: employee.employeeNumber,
+            userId: employee.id,
+            departmentId: employee.departmentId ?? NONE,
+          }
+        : blankValues
+    )
+  }, [form, open, employee])
 
   function handleOpenChange(nextOpen: boolean) {
     dialog.setOpen(nextOpen)
@@ -141,9 +174,13 @@ export function EmployeesForm({
       )}
       <DialogContent className="flex max-h-[min(40rem,calc(100vh-2rem))] flex-col overflow-hidden p-6 sm:max-w-lg">
         <DialogHeader className="shrink-0">
-          <DialogTitle>{t("Add Employee")}</DialogTitle>
+          <DialogTitle>
+            {editing ? t("Edit Employee") : t("Add Employee")}
+          </DialogTitle>
           <DialogDescription>
-            {t("Link a user account to an employee number.")}
+            {editing
+              ? t("Update the employee number or department assignment.")
+              : t("Link a user account to an employee number.")}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -186,50 +223,64 @@ export function EmployeesForm({
                 )
               }}
             />
-            <form.Field
-              name="userId"
-              children={(field) => {
-                const isInvalid =
-                  field.state.meta.isTouched && !field.state.meta.isValid
-                return (
-                  <Field data-invalid={isInvalid}>
-                    <FieldLabel htmlFor={field.name}>
-                      {t("User account")}
-                    </FieldLabel>
-                    <Select
-                      items={userItems}
-                      value={field.state.value || null}
-                      onValueChange={(value) => {
-                        if (value != null) field.handleChange(value)
-                      }}
-                    >
-                      <SelectTrigger
-                        id={field.name}
-                        className="w-full min-w-0"
-                        aria-invalid={isInvalid}
+            {editing ? (
+              <Field>
+                <FieldLabel>{t("User account")}</FieldLabel>
+                <Input
+                  value={`${employee?.name ?? ""} — ${employee?.email ?? ""}`}
+                  disabled
+                  readOnly
+                />
+                <FieldDescription>
+                  {t("The linked account cannot be changed here.")}
+                </FieldDescription>
+              </Field>
+            ) : (
+              <form.Field
+                name="userId"
+                children={(field) => {
+                  const isInvalid =
+                    field.state.meta.isTouched && !field.state.meta.isValid
+                  return (
+                    <Field data-invalid={isInvalid}>
+                      <FieldLabel htmlFor={field.name}>
+                        {t("User account")}
+                      </FieldLabel>
+                      <Select
+                        items={userItems}
+                        value={field.state.value || null}
+                        onValueChange={(value) => {
+                          if (value != null) field.handleChange(value)
+                        }}
                       >
-                        <SelectValue placeholder={t("Select a user")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {userItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
-                    <FieldDescription>
-                      {t("The employee signs in with this account.")}
-                    </FieldDescription>
-                    {isInvalid && (
-                      <FieldError errors={field.state.meta.errors} />
-                    )}
-                  </Field>
-                )
-              }}
-            />
+                        <SelectTrigger
+                          id={field.name}
+                          className="w-full min-w-0"
+                          aria-invalid={isInvalid}
+                        >
+                          <SelectValue placeholder={t("Select a user")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectGroup>
+                            {userItems.map((item) => (
+                              <SelectItem key={item.value} value={item.value}>
+                                {item.label}
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                        </SelectContent>
+                      </Select>
+                      <FieldDescription>
+                        {t("The employee signs in with this account.")}
+                      </FieldDescription>
+                      {isInvalid && (
+                        <FieldError errors={field.state.meta.errors} />
+                      )}
+                    </Field>
+                  )
+                }}
+              />
+            )}
             <form.Field
               name="departmentId"
               children={(field) => {
@@ -285,7 +336,11 @@ export function EmployeesForm({
               selector={(state) => state.isSubmitting}
               children={(isSubmitting) => (
                 <Button type="submit" form={formId} disabled={isSubmitting}>
-                  {isSubmitting ? t("Adding...") : t("Add Employee")}
+                  {isSubmitting
+                    ? t("Saving...")
+                    : editing
+                      ? t("Save changes")
+                      : t("Add Employee")}
                 </Button>
               )}
             />

@@ -118,7 +118,8 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Department",
       },
       {
-        // Coarse read; EmployeesService intersects with managed department ids.
+        // Coarse read; employeeDepartmentScope intersects managed department ids
+        // (fail-closed to self when the actor manages none).
         id: "perm_manager_read_employee",
         action: "read",
         subject: "Employee",

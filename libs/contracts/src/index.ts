@@ -120,6 +120,15 @@ const emptyToNull = z
 /** Optional FK: empty/absent → null; non-empty must be a non-blank id. */
 const optionalIdSchema = emptyToNull
 
+/**
+ * Patch FK: omitted key stays undefined; null/empty clears; non-empty must be
+ * a non-blank id. Do not use emptyToNull here — its transform turns absent into
+ * null and would clear FKs on partial updates.
+ */
+const patchOptionalIdSchema = z
+  .union([idSchema, z.null(), z.literal("").transform(() => null)])
+  .optional()
+
 export const employeeInputSchema = z.object({
   employeeNumber: z
     .string()
@@ -138,7 +147,7 @@ export const employeeUpdateInputSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters.")
     .optional(),
-  departmentId: optionalIdSchema,
+  departmentId: patchOptionalIdSchema,
 })
 export type EmployeeUpdateInput = z.output<typeof employeeUpdateInputSchema>
 
@@ -516,7 +525,7 @@ export const employeeListQuerySchema = listQuerySchema({
     "employeeNumber",
     "name",
     "email",
-    "departmentId",
+    "departmentName",
     "createdAt",
   ],
   dateFields: ["createdAt"],
