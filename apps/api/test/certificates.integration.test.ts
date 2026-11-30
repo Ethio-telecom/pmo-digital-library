@@ -302,6 +302,69 @@ test("certificate issuance and verification: auto-issued once, verifiable, scope
       `certificate delete must not be routable (got ${del.status})`
     )
 
+    const templateGetAdmin = await request(
+      "/api/v1/certificate-template",
+      admin.cookie
+    )
+    assert.equal(
+      templateGetAdmin.status,
+      200,
+      await templateGetAdmin.clone().text()
+    )
+    const templatePutAdmin = await request(
+      "/api/v1/certificate-template",
+      admin.cookie,
+      json("PUT", {
+        title: "Certificate of Completion",
+        issuerName: "Integration Test Issuer",
+      })
+    )
+    assert.equal(
+      templatePutAdmin.status,
+      200,
+      await templatePutAdmin.clone().text()
+    )
+
+    const templateGetLearner = await request(
+      "/api/v1/certificate-template",
+      learnerA.cookie
+    )
+    assert.equal(templateGetLearner.status, 403, await templateGetLearner.text())
+    const templatePutLearner = await request(
+      "/api/v1/certificate-template",
+      learnerA.cookie,
+      json("PUT", {
+        title: "Hijacked",
+        issuerName: "Hijacked",
+      })
+    )
+    assert.equal(templatePutLearner.status, 403, await templatePutLearner.text())
+
+    const pdfMeta = await request(
+      `/api/v1/certificates/${cert.id}/pdf`,
+      learnerA.cookie
+    )
+    assert.equal(pdfMeta.status, 200, await pdfMeta.clone().text())
+    const pdfUrl = ((await pdfMeta.json()) as { url: string }).url
+    assert.ok(pdfUrl)
+    const pdfBytes = await fetch(pdfUrl)
+    assert.equal(pdfBytes.status, 200, await pdfBytes.clone().text())
+    const header = new Uint8Array(await pdfBytes.arrayBuffer()).slice(0, 4)
+    assert.equal(
+      String.fromCharCode(...header),
+      "%PDF",
+      "certificate download body must be a PDF"
+    )
+
+    const pdfDenied = await request(
+      `/api/v1/certificates/${cert.id}/pdf`,
+      learnerB.cookie
+    )
+    assert.ok(
+      pdfDenied.status === 403 || pdfDenied.status === 404,
+      `cross-learner certificate PDF must be denied (got ${pdfDenied.status})`
+    )
+
     // Test hygiene: this suite shares one database with the other integration
     // suites, and learners see every *published* course globally. Archive the
     // courses we published so later suites (e.g. the course-authoring suite)

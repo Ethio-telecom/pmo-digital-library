@@ -13,7 +13,11 @@ import { Can, useAppAbility } from "@/features/authz"
 
 type NavSecondaryItem = {
   title: string
-  url: "/settings/users" | "/settings/roles" | "/audit-logs"
+  url:
+    | "/settings/users"
+    | "/settings/roles"
+    | "/settings/certificate-template"
+    | "/audit-logs"
   icon?: React.ReactNode
   action?: Action
   subject?: PageSubject

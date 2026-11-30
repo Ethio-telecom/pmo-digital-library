@@ -642,7 +642,8 @@ export class AssessmentsService {
       )
     }
 
-    return await db.transaction(async (tx) => {
+    let issuedCertificateId: string | null = null
+    const detail = await db.transaction(async (tx) => {
       const releasedAt = new Date()
       await tx
         .update(assessmentAttempt)
@@ -662,17 +663,20 @@ export class AssessmentsService {
         },
         tx
       )
-      await this.enrollments.evaluateCompletion(
+      const completion = await this.enrollments.evaluateCompletion(
         tx,
         actorId,
         attempt.enrollmentId
       )
+      issuedCertificateId = completion.issuedCertificateId
       return this.loadAttemptDetail(attemptId, {
         includeKeys: true,
         revealResults: true,
         tx,
       })
     })
+    await this.enrollments.renderIssuedCertificatePdf(issuedCertificateId)
+    return detail
   }
 
   async findAttemptInstructor(attemptId: string, conditions: SQL) {

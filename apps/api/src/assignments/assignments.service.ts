@@ -557,7 +557,8 @@ export class AssignmentsService {
       )
     }
 
-    return await db.transaction(async (tx) => {
+    let issuedCertificateId: string | null = null
+    const gradedRow = await db.transaction(async (tx) => {
       const [locked] = await tx
         .select()
         .from(assignmentSubmission)
@@ -596,14 +597,17 @@ export class AssignmentsService {
         },
         tx
       )
-      await this.enrollments.evaluateCompletion(
+      const completion = await this.enrollments.evaluateCompletion(
         tx,
         actorId,
         locked.enrollmentId
       )
+      issuedCertificateId = completion.issuedCertificateId
       const graded = await this.loadSubmission(submissionId, tx)
       return this.serializeSubmission(graded)
     })
+    await this.enrollments.renderIssuedCertificatePdf(issuedCertificateId)
+    return gradedRow
   }
 
   private serializeAssignment(row: typeof assignment.$inferSelect) {

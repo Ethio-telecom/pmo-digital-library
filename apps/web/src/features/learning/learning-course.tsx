@@ -35,6 +35,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { getCertificatePdfUrl } from "@/features/certificates"
 import {
   completeLesson,
   getResourceUrl,
@@ -223,6 +224,26 @@ function CertificateBanner({
       >
         {t("View certificates")}
       </Link>
+      <Button
+        type="button"
+        variant="outline"
+        size="xs"
+        onClick={async () => {
+          try {
+            const { url } = await getCertificatePdfUrl(certificate.id)
+            window.open(url, "_blank", "noopener,noreferrer")
+          } catch (error) {
+            toast.error(
+              error instanceof Error
+                ? error.message
+                : t("Unable to download certificate PDF")
+            )
+          }
+        }}
+      >
+        <DownloadIcon className="size-3" />
+        {t("Download PDF")}
+      </Button>
     </div>
   )
 }
