@@ -24,6 +24,7 @@ export type AppAbilityRule = RawRuleOf<AppAbility>
 
 export const ROLE_ADMIN = "admin"
 export const ROLE_LEARNER = "learner"
+export const ROLE_MANAGER = "manager"
 export const USER_ID_PLACEHOLDER = "${user.id}"
 
 type SeedPermission = {
@@ -101,6 +102,26 @@ export const SEEDED_ROLES: SeedRole[] = [
         action: "read",
         subject: "Certificate",
         conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
+    ],
+  },
+  {
+    id: "role_manager",
+    key: ROLE_MANAGER,
+    name: "Manager",
+    description:
+      "Department manager: read departments and employees in managed departments (scope enforced in services).",
+    permissions: [
+      {
+        id: "perm_manager_read_department",
+        action: "read",
+        subject: "Department",
+      },
+      {
+        // Coarse read; EmployeesService intersects with managed department ids.
+        id: "perm_manager_read_employee",
+        action: "read",
+        subject: "Employee",
       },
     ],
   },

@@ -28,6 +28,8 @@ export {
   courseRelations,
   courseStatus,
   deliveryType,
+  department,
+  departmentRelations,
   employee,
   employeeRelations,
   enrollment,

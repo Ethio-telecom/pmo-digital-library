@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router"
 import {
   AwardIcon,
   BookOpenIcon,
+  Building2Icon,
   ClipboardListIcon,
   GraduationCapIcon,
   IdCardIcon,
@@ -47,6 +48,13 @@ const data = {
       icon: <IdCardIcon />,
       action: "read",
       subject: "Employee",
+    },
+    {
+      title: "Departments",
+      url: "/departments",
+      icon: <Building2Icon />,
+      action: "read",
+      subject: "Department",
     },
     {
       title: "Enrollments",

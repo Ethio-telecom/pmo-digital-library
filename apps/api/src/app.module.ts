@@ -14,6 +14,7 @@ import { AuthzModule } from "./authz/authz.module.js"
 import { CertificatesModule } from "./certificates/certificates.module.js"
 import { CoursesModule } from "./courses/courses.module.js"
 import { DashboardModule } from "./dashboard/dashboard.module.js"
+import { DepartmentsModule } from "./departments/departments.module.js"
 import { EmployeesModule } from "./employees/employees.module.js"
 import { EnrollmentsModule } from "./enrollments/enrollments.module.js"
 import { HealthController } from "./health.controller.js"
@@ -54,6 +55,7 @@ class DatabaseShutdown implements OnApplicationShutdown {
     AuthzModule,
     NotificationsModule,
     DashboardModule,
+    DepartmentsModule,
     EmployeesModule,
     CoursesModule,
     EnrollmentsModule,

@@ -78,6 +78,13 @@
       "when": 1795873218924,
       "tag": "0010_video_progress",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796024128188,
+      "tag": "0011_tearful_smiling_tiger",
+      "breakpoints": true
     }
   ]
 }

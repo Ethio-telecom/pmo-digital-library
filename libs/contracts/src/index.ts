@@ -117,6 +117,9 @@ const emptyToNull = z
     return trimmed ? trimmed : null
   })
 
+/** Optional FK: empty/absent → null; non-empty must be a non-blank id. */
+const optionalIdSchema = emptyToNull
+
 export const employeeInputSchema = z.object({
   employeeNumber: z
     .string()
@@ -124,8 +127,33 @@ export const employeeInputSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters."),
   userId: idSchema,
+  departmentId: optionalIdSchema,
 })
 export type EmployeeInput = z.output<typeof employeeInputSchema>
+
+export const employeeUpdateInputSchema = z.object({
+  employeeNumber: z
+    .string()
+    .trim()
+    .min(1, "Employee number is required.")
+    .max(40, "Employee number must be at most 40 characters.")
+    .optional(),
+  departmentId: optionalIdSchema,
+})
+export type EmployeeUpdateInput = z.output<typeof employeeUpdateInputSchema>
+
+export const departmentInputSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Department name is required.")
+    .max(120, "Department name must be at most 120 characters."),
+  managerId: optionalIdSchema,
+})
+export type DepartmentInput = z.output<typeof departmentInputSchema>
+
+export const departmentUpdateInputSchema = departmentInputSchema.partial()
+export type DepartmentUpdateInput = z.output<typeof departmentUpdateInputSchema>
 
 export const COURSE_STATUSES = ["draft", "published", "archived"] as const
 export const COURSE_STATUS_LABELS = {
@@ -441,6 +469,7 @@ export const ACTIONS = ["manage", "create", "read", "update", "delete"] as const
 export const SUBJECTS = [
   "all",
   "Employee",
+  "Department",
   "Course",
   "Enrollment",
   "Certificate",
@@ -483,12 +512,25 @@ export const auditListQuerySchema = pageQuerySchema
   })
 export type AuditListQuery = z.output<typeof auditListQuerySchema>
 export const employeeListQuerySchema = listQuerySchema({
-  filterFields: ["employeeNumber", "name", "email", "createdAt"],
+  filterFields: [
+    "employeeNumber",
+    "name",
+    "email",
+    "departmentId",
+    "createdAt",
+  ],
   dateFields: ["createdAt"],
   sortFields: ["employeeNumber", "name", "email", "createdAt"],
   defaultSort: "createdAt",
 })
 export type EmployeeListQuery = z.output<typeof employeeListQuerySchema>
+export const departmentListQuerySchema = listQuerySchema({
+  filterFields: ["name", "createdAt"],
+  dateFields: ["createdAt"],
+  sortFields: ["name", "createdAt"],
+  defaultSort: "name",
+})
+export type DepartmentListQuery = z.output<typeof departmentListQuerySchema>
 export const courseListQuerySchema = listQuerySchema({
   filterFields: ["code", "title", "status", "delivery", "createdAt"],
   dateFields: ["createdAt"],

@@ -23,6 +23,7 @@ const pageTitles = [
   { to: "/dashboard", title: "Dashboard" },
   { to: "/courses", title: "Courses" },
   { to: "/employees", title: "Employees" },
+  { to: "/departments", title: "Departments" },
   { to: "/enrollments", title: "Enrollments" },
   { to: "/learning", title: "My Learning" },
   { to: "/certificates", title: "Certificates" },

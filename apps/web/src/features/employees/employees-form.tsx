@@ -32,6 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Can } from "@/features/authz"
+import { departmentsQueryOptions } from "@/features/departments/departments-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { usersQueryOptions } from "@/features/users"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
@@ -45,9 +46,15 @@ const formSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters."),
   userId: z.string().min(1, "User is required."),
+  departmentId: z.string(),
 })
 
-const blankValues = { employeeNumber: "", userId: "" }
+const NONE = "__none__"
+const blankValues = {
+  employeeNumber: "",
+  userId: "",
+  departmentId: NONE,
+}
 
 export function EmployeesForm({
   open: openProp,
@@ -66,10 +73,21 @@ export function EmployeesForm({
     ...usersQueryOptions,
     enabled: open,
   })
+  const { data: departments = [] } = useQuery({
+    ...departmentsQueryOptions,
+    enabled: open,
+  })
   const userItems = users.map((user) => ({
     label: `${user.name} — ${user.email}`,
     value: user.id,
   }))
+  const departmentItems = [
+    { label: t("No department"), value: NONE },
+    ...departments.map((department) => ({
+      label: department.name,
+      value: department.id,
+    })),
+  ]
   const formId = "employees-form"
   const saveEmployee = useMutation({
     mutationFn: (input: CreateEmployeeInput) => createEmployee(input),
@@ -82,7 +100,11 @@ export function EmployeesForm({
     validators: { onSubmit: formSchema },
     onSubmit: async ({ value }) => {
       try {
-        await saveEmployee.mutateAsync(value)
+        await saveEmployee.mutateAsync({
+          employeeNumber: value.employeeNumber,
+          userId: value.userId,
+          departmentId: value.departmentId === NONE ? null : value.departmentId,
+        })
         toast.success(t("Employee created"), {
           description: value.employeeNumber,
         })
@@ -200,6 +222,50 @@ export function EmployeesForm({
                     </Select>
                     <FieldDescription>
                       {t("The employee signs in with this account.")}
+                    </FieldDescription>
+                    {isInvalid && (
+                      <FieldError errors={field.state.meta.errors} />
+                    )}
+                  </Field>
+                )
+              }}
+            />
+            <form.Field
+              name="departmentId"
+              children={(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid
+                return (
+                  <Field data-invalid={isInvalid}>
+                    <FieldLabel htmlFor={field.name}>
+                      {t("Department")}
+                    </FieldLabel>
+                    <Select
+                      items={departmentItems}
+                      value={field.state.value}
+                      onValueChange={(value) => {
+                        if (value != null) field.handleChange(value)
+                      }}
+                    >
+                      <SelectTrigger
+                        id={field.name}
+                        className="w-full min-w-0"
+                        aria-invalid={isInvalid}
+                      >
+                        <SelectValue placeholder={t("Select a department")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {departmentItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FieldDescription>
+                      {t("Optional. Used for manager oversight.")}
                     </FieldDescription>
                     {isInvalid && (
                       <FieldError errors={field.state.meta.errors} />

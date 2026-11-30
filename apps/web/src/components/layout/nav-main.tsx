@@ -15,6 +15,7 @@ type NavMainItem = {
   url:
     | "/dashboard"
     | "/employees"
+    | "/departments"
     | "/courses"
     | "/enrollments"
     | "/learning"

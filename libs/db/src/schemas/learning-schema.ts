@@ -15,6 +15,9 @@ import { user } from "./auth-schema.js"
  * Employee training profile. Shares its primary key with `user` (employee.id =
  * user.id) so learner-scoped authorization conditions can reference it directly,
  * while keeping training data separate from authentication records.
+ *
+ * `departmentId` FK to `department` is declared in migrations (circular with
+ * `department.managerId`); keep column untyped-ref here for TypeScript.
  */
 export const employee = pgTable(
   "employee",
@@ -23,6 +26,7 @@ export const employee = pgTable(
       .primaryKey()
       .references(() => user.id, { onDelete: "restrict" }),
     employeeNumber: text("employee_number").notNull(),
+    departmentId: text("department_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -31,14 +35,52 @@ export const employee = pgTable(
   },
   (table) => [
     uniqueIndex("employee_employee_number_uidx").on(table.employeeNumber),
+    index("employee_department_idx").on(table.departmentId),
   ]
 )
+
+/**
+ * Organizational department. `managerId` points at an employee who may list and
+ * act on learners in this department (service-side scope; see Increment 4).
+ * Employee FK is migration-declared alongside employee.departmentId.
+ */
+export const department = pgTable(
+  "department",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    managerId: text("manager_id").references(() => employee.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [uniqueIndex("department_name_uidx").on(table.name)]
+)
+
+export const departmentRelations = relations(department, ({ one, many }) => ({
+  manager: one(employee, {
+    fields: [department.managerId],
+    references: [employee.id],
+    relationName: "department_manager",
+  }),
+  employees: many(employee, { relationName: "employee_department" }),
+}))
 
 export const employeeRelations = relations(employee, ({ one, many }) => ({
   user: one(user, {
     fields: [employee.id],
     references: [user.id],
   }),
+  department: one(department, {
+    fields: [employee.departmentId],
+    references: [department.id],
+    relationName: "employee_department",
+  }),
+  managedDepartments: many(department, { relationName: "department_manager" }),
   enrollments: many(enrollment),
   certificates: many(certificate),
 }))

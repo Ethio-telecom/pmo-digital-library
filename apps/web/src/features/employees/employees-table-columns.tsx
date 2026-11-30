@@ -10,6 +10,7 @@ export const employeeTableSearch = createTableSearch({
     { value: "employeeNumber", label: "Employee number" },
     { value: "name", label: "Name" },
     { value: "email", label: "Email" },
+    { value: "departmentId", label: "Department" },
     { value: "createdAt", label: "Joined", kind: "date" },
   ],
   sortFields: ["employeeNumber", "name", "email", "createdAt"],
@@ -36,6 +37,14 @@ export function createEmployeesTableColumns() {
       header: "Email",
       cell: ({ row }) => (
         <span className="text-muted-foreground">{row.original.email}</span>
+      ),
+    }),
+    columnHelper.accessor("departmentName", {
+      header: "Department",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">
+          {row.original.departmentName ?? "—"}
+        </span>
       ),
     }),
     columnHelper.accessor("createdAt", {

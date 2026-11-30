@@ -17,6 +17,7 @@ import type { PageSubject } from "./page-ability"
 
 const SUBJECT_LABELS: Record<PageSubject, string> = {
   Employee: "employees",
+  Department: "departments",
   Course: "courses",
   Enrollment: "enrollments",
   Certificate: "certificates",

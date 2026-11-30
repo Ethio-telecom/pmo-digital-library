@@ -7,6 +7,8 @@ import { type ListQuery, listQueryString } from "@/lib/table-search-params"
 export type Employee = {
   id: string
   employeeNumber: string
+  departmentId: string | null
+  departmentName: string | null
   name: string
   email: string
   createdAt: string

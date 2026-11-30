@@ -19,6 +19,7 @@ import { Route as MainCertificatesIndexRouteImport } from './routes/_main/certif
 import { Route as MainCoursesIndexRouteImport } from './routes/_main/courses/index'
 import { Route as MainCoursesCourseIdRouteImport } from './routes/_main/courses/$courseId'
 import { Route as MainDashboardIndexRouteImport } from './routes/_main/dashboard/index'
+import { Route as MainDepartmentsIndexRouteImport } from './routes/_main/departments/index'
 import { Route as MainEmployeesIndexRouteImport } from './routes/_main/employees/index'
 import { Route as MainEnrollmentsIndexRouteImport } from './routes/_main/enrollments/index'
 import { Route as MainLearningIndexRouteImport } from './routes/_main/learning/index'
@@ -77,6 +78,11 @@ const MainCoursesCourseIdRoute = MainCoursesCourseIdRouteImport.update({
 const MainDashboardIndexRoute = MainDashboardIndexRouteImport.update({
   id: '/dashboard/',
   path: '/dashboard/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainDepartmentsIndexRoute = MainDepartmentsIndexRouteImport.update({
+  id: '/departments/',
+  path: '/departments/',
   getParentRoute: () => MainRouteRoute,
 } as any)
 const MainEmployeesIndexRoute = MainEmployeesIndexRouteImport.update({
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/certificates/': typeof MainCertificatesIndexRoute
   '/courses/': typeof MainCoursesIndexRoute
   '/dashboard/': typeof MainDashboardIndexRoute
+  '/departments/': typeof MainDepartmentsIndexRoute
   '/employees/': typeof MainEmployeesIndexRoute
   '/enrollments/': typeof MainEnrollmentsIndexRoute
   '/learning/': typeof MainLearningIndexRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/certificates': typeof MainCertificatesIndexRoute
   '/courses': typeof MainCoursesIndexRoute
   '/dashboard': typeof MainDashboardIndexRoute
+  '/departments': typeof MainDepartmentsIndexRoute
   '/employees': typeof MainEmployeesIndexRoute
   '/enrollments': typeof MainEnrollmentsIndexRoute
   '/learning': typeof MainLearningIndexRoute
@@ -186,6 +194,7 @@ export interface FileRoutesById {
   '/_main/certificates/': typeof MainCertificatesIndexRoute
   '/_main/courses/': typeof MainCoursesIndexRoute
   '/_main/dashboard/': typeof MainDashboardIndexRoute
+  '/_main/departments/': typeof MainDepartmentsIndexRoute
   '/_main/employees/': typeof MainEmployeesIndexRoute
   '/_main/enrollments/': typeof MainEnrollmentsIndexRoute
   '/_main/learning/': typeof MainLearningIndexRoute
@@ -209,6 +218,7 @@ export interface FileRouteTypes {
     | '/certificates/'
     | '/courses/'
     | '/dashboard/'
+    | '/departments/'
     | '/employees/'
     | '/enrollments/'
     | '/learning/'
@@ -229,6 +239,7 @@ export interface FileRouteTypes {
     | '/certificates'
     | '/courses'
     | '/dashboard'
+    | '/departments'
     | '/employees'
     | '/enrollments'
     | '/learning'
@@ -251,6 +262,7 @@ export interface FileRouteTypes {
     | '/_main/certificates/'
     | '/_main/courses/'
     | '/_main/dashboard/'
+    | '/_main/departments/'
     | '/_main/employees/'
     | '/_main/enrollments/'
     | '/_main/learning/'
@@ -339,6 +351,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard/'
       preLoaderRoute: typeof MainDashboardIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/departments/': {
+      id: '/_main/departments/'
+      path: '/departments'
+      fullPath: '/departments/'
+      preLoaderRoute: typeof MainDepartmentsIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
     '/_main/employees/': {
@@ -438,6 +457,7 @@ interface MainRouteRouteChildren {
   MainCertificatesIndexRoute: typeof MainCertificatesIndexRoute
   MainCoursesIndexRoute: typeof MainCoursesIndexRoute
   MainDashboardIndexRoute: typeof MainDashboardIndexRoute
+  MainDepartmentsIndexRoute: typeof MainDepartmentsIndexRoute
   MainEmployeesIndexRoute: typeof MainEmployeesIndexRoute
   MainEnrollmentsIndexRoute: typeof MainEnrollmentsIndexRoute
   MainLearningIndexRoute: typeof MainLearningIndexRoute
@@ -454,6 +474,7 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainCertificatesIndexRoute: MainCertificatesIndexRoute,
   MainCoursesIndexRoute: MainCoursesIndexRoute,
   MainDashboardIndexRoute: MainDashboardIndexRoute,
+  MainDepartmentsIndexRoute: MainDepartmentsIndexRoute,
   MainEmployeesIndexRoute: MainEmployeesIndexRoute,
   MainEnrollmentsIndexRoute: MainEnrollmentsIndexRoute,
   MainLearningIndexRoute: MainLearningIndexRoute,

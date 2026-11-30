@@ -10,7 +10,10 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/v1/auth",
   trustedOrigins: [env.WEB_ORIGIN],
-  rateLimit: { enabled: true },
+  rateLimit: {
+    // Integration suites sign up many users in one process; keep prod/dev limited.
+    enabled: process.env.PERMISSION_INTEGRATION_TEST !== "1",
+  },
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
