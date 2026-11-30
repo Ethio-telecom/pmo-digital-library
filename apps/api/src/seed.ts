@@ -1,4 +1,5 @@
 import {
+  certificateTemplate,
   closeDb,
   course,
   courseModule,
@@ -227,6 +228,16 @@ async function seed() {
     })
     .onConflictDoNothing({ target: organizationStorage.id })
   console.log("Seeded default organization storage quota")
+
+  await db
+    .insert(certificateTemplate)
+    .values({
+      id: "default",
+      title: "Certificate of Completion",
+      issuerName: "Learning Management System",
+    })
+    .onConflictDoNothing({ target: certificateTemplate.id })
+  console.log("Seeded default certificate template")
 
   const adminId = await ensureUser(seedAdmin)
   const learnerId = await ensureUser(seedLearner)

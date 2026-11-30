@@ -120,6 +120,13 @@
       "when": 1796037600000,
       "tag": "0016_storage_pending_and_attempt_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796040000000,
+      "tag": "0017_certificate_pdf",
+      "breakpoints": true
     }
   ]
 }

@@ -67,3 +67,11 @@ export const certificateVerifyQueryOptions = (code: string) =>
     queryFn: () => verifyCertificate(code),
     retry: false,
   })
+
+export async function getCertificatePdfUrl(
+  certificateId: string
+): Promise<{ url: string }> {
+  return api<{ url: string }>(
+    `/api/v1/certificates/${encodeURIComponent(certificateId)}/pdf`
+  )
+}

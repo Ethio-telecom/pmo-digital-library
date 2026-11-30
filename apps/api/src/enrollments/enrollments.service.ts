@@ -199,8 +199,13 @@ function orderLessonsByCourse(
 export class EnrollmentsService {
   constructor(
     @Inject(AuthzService) private readonly authz: AuthzService,
+    @Inject(CertificatesService) private readonly certificates: CertificatesService,
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
+
+  renderIssuedCertificatePdf(certificateId: string | null | undefined) {
+    return this.certificates.renderIssuedCertificatePdf(certificateId)
+  }
 
   async page(actorId: string, query: EnrollmentListQuery, conditions: SQL) {
     const scoped = await enrollmentOrgScope(
@@ -1310,6 +1315,7 @@ export class EnrollmentsService {
     completedIds: Set<string>
     completedAtByLesson: Map<string, Date>
     completed: boolean
+    issuedCertificateId: string | null
   }> {
     const { enforceSequential = true } = options
     const orderedLessons = structure.lessons
@@ -1368,14 +1374,14 @@ export class EnrollmentsService {
       tx
     )
 
-    const completed = await this.evaluateCompletion(
+    const completion = await this.evaluateCompletion(
       tx,
       actorId,
       enrollmentRow.id,
       { structure, completedIds }
     )
 
-    return { completedIds, completedAtByLesson, completed }
+    return { completedIds, completedAtByLesson, ...completion }
   }
 
   /**
@@ -1393,7 +1399,7 @@ export class EnrollmentsService {
       structure?: CourseStructure
       completedIds?: Set<string>
     }
-  ): Promise<boolean> {
+  ): Promise<{ completed: boolean; issuedCertificateId: string | null }> {
     const [enrollmentRow] = await tx
       .select()
       .from(enrollment)
@@ -1403,10 +1409,10 @@ export class EnrollmentsService {
       apiError(HttpStatus.NOT_FOUND, "Enrollment not found")
     }
     if (enrollmentRow.status === "completed") {
-      return true
+      return { completed: true, issuedCertificateId: null }
     }
     if (enrollmentRow.status !== "active") {
-      return false
+      return { completed: false, issuedCertificateId: null }
     }
 
     const courseId = enrollmentRow.courseId
@@ -1430,7 +1436,7 @@ export class EnrollmentsService {
       completedIds.has(lessonRow.id)
     )
     if (!allMandatoryComplete) {
-      return false
+      return { completed: false, issuedCertificateId: null }
     }
 
     const requiredAssessments = await tx
@@ -1456,7 +1462,7 @@ export class EnrollmentsService {
           )
         )
       if (passedRows.length < requiredIds.length) {
-        return false
+        return { completed: false, issuedCertificateId: null }
       }
     }
 
@@ -1482,7 +1488,7 @@ export class EnrollmentsService {
           )
         )
       if (gradedRows.length < requiredIds.length) {
-        return false
+        return { completed: false, issuedCertificateId: null }
       }
     }
 
@@ -1528,7 +1534,7 @@ export class EnrollmentsService {
       },
       tx
     )
-    return true
+    return { completed: true, issuedCertificateId: issued.id }
   }
 
   private computeVideoPercent(
@@ -1557,7 +1563,8 @@ export class EnrollmentsService {
     }
     const courseId = lessonRow.module.courseId
 
-    return await db.transaction(async (tx) => {
+    let issuedCertificateId: string | null = null
+    const body = await db.transaction(async (tx) => {
       const enrollmentRow = await this.lockContentEnrollment(
         tx,
         actorId,
@@ -1573,15 +1580,20 @@ export class EnrollmentsService {
       )
 
       const structure = await this.loadCourseStructure(tx, courseId)
-      const { completedIds, completedAtByLesson, completed } =
-        await this.writeLessonCompletion(
-          tx,
-          actorId,
-          enrollmentRow,
-          courseId,
-          lessonId,
-          structure
-        )
+      const {
+        completedIds,
+        completedAtByLesson,
+        completed,
+        issuedCertificateId: issuedId,
+      } = await this.writeLessonCompletion(
+        tx,
+        actorId,
+        enrollmentRow,
+        courseId,
+        lessonId,
+        structure
+      )
+      issuedCertificateId = issuedId
 
       const progress = summarizeProgress(
         structure.lessons,
@@ -1599,6 +1611,8 @@ export class EnrollmentsService {
         completed,
       }
     })
+    await this.renderIssuedCertificatePdf(issuedCertificateId)
+    return body
   }
 
   /**
@@ -1625,7 +1639,8 @@ export class EnrollmentsService {
     }
     const courseId = lessonRow.module.courseId
 
-    return await db.transaction(async (tx) => {
+    let issuedCertificateId: string | null = null
+    const body = await db.transaction(async (tx) => {
       const enrollmentRow = await this.lockContentEnrollment(
         tx,
         actorId,
@@ -1720,6 +1735,7 @@ export class EnrollmentsService {
           )
           completedIds = result.completedIds
           completed = result.completed
+          issuedCertificateId = result.issuedCertificateId
           lessonCompleted = true
         }
       }
@@ -1738,5 +1754,7 @@ export class EnrollmentsService {
         completed,
       }
     })
+    await this.renderIssuedCertificatePdf(issuedCertificateId)
+    return body
   }
 }

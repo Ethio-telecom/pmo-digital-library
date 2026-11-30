@@ -1,3 +1,5 @@
+export * from "./certificate-template-api"
+export * from "./certificate-template-form"
 export * from "./certificate-verify-form"
 export * from "./certificates-api"
 export * from "./certificates-table"

@@ -108,6 +108,13 @@ const data = {
       subject: "Role",
     },
     {
+      title: "Certificate template",
+      url: "/settings/certificate-template",
+      icon: <AwardIcon />,
+      action: "read",
+      subject: "CertificateTemplate",
+    },
+    {
       title: "Audit Logs",
       url: "/audit-logs",
       icon: <ClipboardListIcon />,
