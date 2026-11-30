@@ -32,6 +32,7 @@
     "drizzle-orm": "catalog:",
     "express": "catalog:",
     "nestjs-pino": "catalog:",
+    "pdf-lib": "catalog:",
     "pino": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",

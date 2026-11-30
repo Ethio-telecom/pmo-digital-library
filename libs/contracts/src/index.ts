@@ -860,6 +860,7 @@ export const SUBJECTS = [
   "Assessment",
   "Assignment",
   "Certificate",
+  "CertificateTemplate",
   "User",
   "Role",
   "Permission",
@@ -962,4 +963,46 @@ export const certificateListQuerySchema = listQuerySchema({
   defaultSort: "issuedAt",
 })
 export type CertificateListQuery = z.output<typeof certificateListQuerySchema>
+
+/** Max bytes for an optional certificate-template logo upload. */
+export const CERTIFICATE_LOGO_MAX_BYTES = 2 * 1024 * 1024
+export const CERTIFICATE_LOGO_ALLOWED_MIME = [
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+] as const
+
+export const certificateTemplateInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  issuerName: z
+    .string()
+    .trim()
+    .min(1, "Issuer name is required.")
+    .max(120, "Issuer name must be at most 120 characters."),
+  logoObjectKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .nullable()
+    .optional()
+    .transform((value) => (value == null || value === "" ? null : value)),
+})
+export type CertificateTemplateInput = z.output<
+  typeof certificateTemplateInputSchema
+>
+
+export const certificateLogoUploadUrlInputSchema = z.object({
+  filename: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(120),
+  sizeBytes: z.number().int().min(1).max(CERTIFICATE_LOGO_MAX_BYTES),
+})
+export type CertificateLogoUploadUrlInput = z.output<
+  typeof certificateLogoUploadUrlInputSchema
+>
+
 export type Page<T> = { items: T[]; total: number }

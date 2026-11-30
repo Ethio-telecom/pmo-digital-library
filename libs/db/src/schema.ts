@@ -35,6 +35,7 @@ export {
   certificate,
   certificateRelations,
   certificateStatus,
+  certificateTemplate,
   course,
   courseCompletionRecord,
   courseCompletionRecordRelations,

@@ -41,6 +41,7 @@ import {
   sql,
 } from "drizzle-orm"
 import { insertCertificate } from "../certificates/certificate-issuance.js"
+import { CertificatesService } from "../certificates/certificates.service.js"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import {
   dateFilter,
