@@ -1,15 +1,24 @@
-import type { EnrollmentInput, Page } from "@et/contracts"
+import type {
+  EnrollmentInput,
+  LearningEnrollmentInput,
+  Page,
+  PageQuery,
+} from "@et/contracts"
 import {
+  ENROLLMENT_MODE_LABELS,
+  ENROLLMENT_MODES,
   ENROLLMENT_STATUS_LABELS,
   type ENROLLMENT_STATUSES,
   enrollmentInputSchema,
+  learningEnrollmentInputSchema,
 } from "@et/contracts"
 import { queryOptions } from "@tanstack/react-query"
 import { api, json } from "@/lib/api"
 import { type ListQuery, listQueryString } from "@/lib/table-search-params"
 
-export { ENROLLMENT_STATUS_LABELS }
+export { ENROLLMENT_MODE_LABELS, ENROLLMENT_MODES, ENROLLMENT_STATUS_LABELS }
 export type EnrollmentStatus = (typeof ENROLLMENT_STATUSES)[number]
+export type EnrollmentMode = (typeof ENROLLMENT_MODES)[number]
 
 export type Enrollment = {
   id: string
@@ -18,6 +27,8 @@ export type Enrollment = {
   status: EnrollmentStatus
   enrolledAt: string
   completedAt: string | null
+  decidedAt?: string | null
+  decidedBy?: string | null
   createdAt: string
   updatedAt: string
   employeeNumber: string
@@ -111,6 +122,57 @@ export async function createEnrollment(
     "/api/v1/enrollments",
     json("POST", enrollmentInputSchema.parse(input))
   )
+}
+
+export async function selfEnroll(
+  input: LearningEnrollmentInput
+): Promise<Enrollment> {
+  return api<Enrollment>(
+    "/api/v1/learning/enrollments",
+    json("POST", learningEnrollmentInputSchema.parse(input))
+  )
+}
+
+export async function approveEnrollment(id: string): Promise<Enrollment> {
+  return api<Enrollment>(
+    `/api/v1/enrollments/${encodeURIComponent(id)}/approve`,
+    { method: "POST" }
+  )
+}
+
+export async function rejectEnrollment(id: string): Promise<Enrollment> {
+  return api<Enrollment>(
+    `/api/v1/enrollments/${encodeURIComponent(id)}/reject`,
+    { method: "POST" }
+  )
+}
+
+export type CatalogCourse = {
+  id: string
+  code: string
+  title: string
+  description: string | null
+  status: string
+  enrollmentMode: EnrollmentMode
+  capacity: number | null
+  createdAt: string
+  prerequisites: Array<{ id: string; code: string; title: string }>
+  unmetPrerequisites: Array<{ id: string; code: string; title: string }>
+  prerequisitesMet: boolean
+  atCapacity: boolean
+  enrollment: { id: string; status: EnrollmentStatus } | null
+  canEnroll: boolean
+  canRequest: boolean
+}
+
+export async function listCatalog(
+  query: PageQuery = { page: 1, perPage: 20 }
+): Promise<Page<CatalogCourse>> {
+  const params = new URLSearchParams({
+    page: String(query.page),
+    perPage: String(query.perPage),
+  })
+  return api<Page<CatalogCourse>>(`/api/v1/learning/catalog?${params}`)
 }
 
 export async function listMyCourses(): Promise<LearnerCourseSummary[]> {
@@ -225,6 +287,14 @@ export const myCoursesQueryOptions = queryOptions({
   queryKey: ["learning", "my-courses"] as const,
   queryFn: listMyCourses,
 })
+
+export const catalogQueryOptions = (
+  query: PageQuery = { page: 1, perPage: 20 }
+) =>
+  queryOptions({
+    queryKey: ["learning", "catalog", query] as const,
+    queryFn: () => listCatalog(query),
+  })
 
 export const learnerCourseQueryOptions = (id: string) =>
   queryOptions({

@@ -24,6 +24,7 @@ import { Route as MainEmployeesIndexRouteImport } from './routes/_main/employees
 import { Route as MainEnrollmentsIndexRouteImport } from './routes/_main/enrollments/index'
 import { Route as MainLearningIndexRouteImport } from './routes/_main/learning/index'
 import { Route as MainLearningCourseIdRouteImport } from './routes/_main/learning/$courseId'
+import { Route as MainLearningCatalogRouteImport } from './routes/_main/learning/catalog'
 import { Route as MainNotificationsIndexRouteImport } from './routes/_main/notifications/index'
 import { Route as MainProfileIndexRouteImport } from './routes/_main/profile/index'
 import { Route as MainSettingsRolesRouteRouteImport } from './routes/_main/settings/roles/route'
@@ -105,6 +106,11 @@ const MainLearningCourseIdRoute = MainLearningCourseIdRouteImport.update({
   path: '/learning/$courseId',
   getParentRoute: () => MainRouteRoute,
 } as any)
+const MainLearningCatalogRoute = MainLearningCatalogRouteImport.update({
+  id: '/learning/catalog',
+  path: '/learning/catalog',
+  getParentRoute: () => MainRouteRoute,
+} as any)
 const MainNotificationsIndexRoute = MainNotificationsIndexRouteImport.update({
   id: '/notifications/',
   path: '/notifications/',
@@ -145,6 +151,7 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
+  '/learning/catalog': typeof MainLearningCatalogRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
   '/certificates/': typeof MainCertificatesIndexRoute
   '/courses/': typeof MainCoursesIndexRoute
@@ -166,6 +173,7 @@ export interface FileRoutesByTo {
   '/certificates/verify': typeof CertificatesVerifyRoute
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
+  '/learning/catalog': typeof MainLearningCatalogRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
   '/certificates': typeof MainCertificatesIndexRoute
   '/courses': typeof MainCoursesIndexRoute
@@ -190,6 +198,7 @@ export interface FileRoutesById {
   '/_main/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/_main/courses/$courseId': typeof MainCoursesCourseIdRoute
   '/_main/learning/$courseId': typeof MainLearningCourseIdRoute
+  '/_main/learning/catalog': typeof MainLearningCatalogRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
   '/_main/certificates/': typeof MainCertificatesIndexRoute
   '/_main/courses/': typeof MainCoursesIndexRoute
@@ -214,6 +223,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/courses/$courseId'
     | '/learning/$courseId'
+    | '/learning/catalog'
     | '/audit-logs/'
     | '/certificates/'
     | '/courses/'
@@ -235,6 +245,7 @@ export interface FileRouteTypes {
     | '/certificates/verify'
     | '/courses/$courseId'
     | '/learning/$courseId'
+    | '/learning/catalog'
     | '/audit-logs'
     | '/certificates'
     | '/courses'
@@ -258,6 +269,7 @@ export interface FileRouteTypes {
     | '/_main/settings/roles'
     | '/_main/courses/$courseId'
     | '/_main/learning/$courseId'
+    | '/_main/learning/catalog'
     | '/_main/audit-logs/'
     | '/_main/certificates/'
     | '/_main/courses/'
@@ -388,6 +400,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainLearningCourseIdRouteImport
       parentRoute: typeof MainRouteRoute
     }
+    '/_main/learning/catalog': {
+      id: '/_main/learning/catalog'
+      path: '/learning/catalog'
+      fullPath: '/learning/catalog'
+      preLoaderRoute: typeof MainLearningCatalogRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
     '/_main/notifications/': {
       id: '/_main/notifications/'
       path: '/notifications'
@@ -453,6 +472,7 @@ interface MainRouteRouteChildren {
   MainSettingsRolesRouteRoute: typeof MainSettingsRolesRouteRouteWithChildren
   MainCoursesCourseIdRoute: typeof MainCoursesCourseIdRoute
   MainLearningCourseIdRoute: typeof MainLearningCourseIdRoute
+  MainLearningCatalogRoute: typeof MainLearningCatalogRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
   MainCertificatesIndexRoute: typeof MainCertificatesIndexRoute
   MainCoursesIndexRoute: typeof MainCoursesIndexRoute
@@ -470,6 +490,7 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainSettingsRolesRouteRoute: MainSettingsRolesRouteRouteWithChildren,
   MainCoursesCourseIdRoute: MainCoursesCourseIdRoute,
   MainLearningCourseIdRoute: MainLearningCourseIdRoute,
+  MainLearningCatalogRoute: MainLearningCatalogRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,
   MainCertificatesIndexRoute: MainCertificatesIndexRoute,
   MainCoursesIndexRoute: MainCoursesIndexRoute,

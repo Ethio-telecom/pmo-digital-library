@@ -179,6 +179,13 @@ const courseCapacity = z
   .union([z.number().int().min(1, "Capacity must be at least 1."), z.null()])
   .default(null)
 
+export const ENROLLMENT_MODES = ["open", "approval", "invite_only"] as const
+export const ENROLLMENT_MODE_LABELS = {
+  open: "Open (self-enroll)",
+  approval: "Requires approval",
+  invite_only: "Invite only",
+} as const satisfies Record<(typeof ENROLLMENT_MODES)[number], string>
+
 export const courseInputSchema = z.object({
   code: z
     .string()
@@ -192,6 +199,7 @@ export const courseInputSchema = z.object({
     .max(120, "Title must be at most 120 characters."),
   description: emptyToNull.pipe(z.string().max(2000).nullable()),
   capacity: courseCapacity,
+  enrollmentMode: z.enum(ENROLLMENT_MODES).default("invite_only"),
 })
 export type CourseInput = z.output<typeof courseInputSchema>
 
@@ -203,8 +211,22 @@ export const courseUpdateInputSchema = z.object({
     .max(120, "Title must be at most 120 characters."),
   description: emptyToNull.pipe(z.string().max(2000).nullable()),
   capacity: courseCapacity,
+  enrollmentMode: z.enum(ENROLLMENT_MODES),
 })
 export type CourseUpdateInput = z.output<typeof courseUpdateInputSchema>
+
+export const coursePrerequisitesInputSchema = z.object({
+  prerequisiteCourseIds: z
+    .array(idSchema)
+    .max(32)
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      "Each prerequisite course may be listed only once."
+    ),
+})
+export type CoursePrerequisitesInput = z.output<
+  typeof coursePrerequisitesInputSchema
+>
 
 export const courseModuleInputSchema = z.object({
   title: z
@@ -415,10 +437,17 @@ export const resourceUpdateInputSchema = z.object({
 })
 export type ResourceUpdateInput = z.output<typeof resourceUpdateInputSchema>
 
-export const ENROLLMENT_STATUSES = ["active", "completed"] as const
+export const ENROLLMENT_STATUSES = [
+  "active",
+  "completed",
+  "pending_approval",
+  "rejected",
+] as const
 export const ENROLLMENT_STATUS_LABELS = {
   active: "Active",
   completed: "Completed",
+  pending_approval: "Pending approval",
+  rejected: "Rejected",
 } as const satisfies Record<(typeof ENROLLMENT_STATUSES)[number], string>
 
 export const enrollmentInputSchema = z.object({
@@ -426,6 +455,14 @@ export const enrollmentInputSchema = z.object({
   employeeId: idSchema,
 })
 export type EnrollmentInput = z.output<typeof enrollmentInputSchema>
+
+/** Learner self-enroll or request (actor is the employee). */
+export const learningEnrollmentInputSchema = z.object({
+  courseId: idSchema,
+})
+export type LearningEnrollmentInput = z.output<
+  typeof learningEnrollmentInputSchema
+>
 
 export const CERTIFICATE_STATUSES = ["issued", "revoked"] as const
 export const CERTIFICATE_STATUS_LABELS = {

@@ -85,6 +85,13 @@
       "when": 1796024128188,
       "tag": "0011_tearful_smiling_tiger",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796027173848,
+      "tag": "0012_red_risque",
+      "breakpoints": true
     }
   ]
 }

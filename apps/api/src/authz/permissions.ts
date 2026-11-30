@@ -90,6 +90,13 @@ export const SEEDED_ROLES: SeedRole[] = [
         conditions: { employeeId: USER_ID_PLACEHOLDER },
       },
       {
+        // Self-enroll / request: create only for the learner's own employee id.
+        id: "perm_create_enrollment_self",
+        action: "create",
+        subject: "Enrollment",
+        conditions: { employeeId: USER_ID_PLACEHOLDER },
+      },
+      {
         // Lesson completion writes progress on the learner's own enrollment.
         id: "perm_update_enrollment_self",
         action: "update",
@@ -110,7 +117,7 @@ export const SEEDED_ROLES: SeedRole[] = [
     key: ROLE_MANAGER,
     name: "Manager",
     description:
-      "Department manager: read departments and employees in managed departments (scope enforced in services).",
+      "Department manager: read departments and employees in managed departments; approve enrollment requests for those learners (scope enforced in services).",
     permissions: [
       {
         id: "perm_manager_read_department",
@@ -123,6 +130,24 @@ export const SEEDED_ROLES: SeedRole[] = [
         id: "perm_manager_read_employee",
         action: "read",
         subject: "Employee",
+      },
+      {
+        // Coarse; enrollmentDepartmentScope + approve/reject related-data checks.
+        id: "perm_manager_read_enrollment",
+        action: "read",
+        subject: "Enrollment",
+      },
+      {
+        id: "perm_manager_update_enrollment",
+        action: "update",
+        subject: "Enrollment",
+      },
+      {
+        // Catalog / course titles on pending enrollments.
+        id: "perm_manager_read_course_published",
+        action: "read",
+        subject: "Course",
+        conditions: { status: "published" },
       },
     ],
   },

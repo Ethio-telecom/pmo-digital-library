@@ -91,6 +91,17 @@ export const courseStatus = pgEnum("course_status", [
   "archived",
 ])
 
+/**
+ * How learners may join a published course. Default `invite_only` preserves
+ * admin-direct enrollment. `open` self-enrolls to active; `approval` creates a
+ * pending request until a manager/admin decides.
+ */
+export const enrollmentMode = pgEnum("enrollment_mode", [
+  "open",
+  "approval",
+  "invite_only",
+])
+
 /** Classroom/blended arrive in a later increment; the MVP ships online only. */
 export const deliveryType = pgEnum("delivery_type", ["online"])
 
@@ -108,6 +119,9 @@ export const course = pgTable(
     description: text("description"),
     deliveryType: deliveryType("delivery_type").default("online").notNull(),
     status: courseStatus("status").default("draft").notNull(),
+    enrollmentMode: enrollmentMode("enrollment_mode")
+      .default("invite_only")
+      .notNull(),
     capacity: integer("capacity"),
     createdBy: text("created_by").references(() => user.id),
     archivedAt: timestamp("archived_at"),
@@ -120,6 +134,30 @@ export const course = pgTable(
   (table) => [
     uniqueIndex("course_code_uidx").on(table.code),
     index("course_status_idx").on(table.status, table.createdAt),
+  ]
+)
+
+/**
+ * A course the learner must have completed before enrolling in `courseId`.
+ * Self-reference and cycles are rejected in the service.
+ */
+export const coursePrerequisite = pgTable(
+  "course_prerequisite",
+  {
+    id: text("id").primaryKey(),
+    courseId: text("course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "cascade" }),
+    prerequisiteCourseId: text("prerequisite_course_id")
+      .notNull()
+      .references(() => course.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("course_prereq_uidx").on(
+      table.courseId,
+      table.prerequisiteCourseId
+    ),
   ]
 )
 
@@ -181,7 +219,29 @@ export const lesson = pgTable(
 export const courseRelations = relations(course, ({ many }) => ({
   modules: many(courseModule),
   enrollments: many(enrollment),
+  prerequisites: many(coursePrerequisite, {
+    relationName: "course_prerequisites",
+  }),
+  requiredBy: many(coursePrerequisite, {
+    relationName: "prerequisite_of",
+  }),
 }))
+
+export const coursePrerequisiteRelations = relations(
+  coursePrerequisite,
+  ({ one }) => ({
+    course: one(course, {
+      fields: [coursePrerequisite.courseId],
+      references: [course.id],
+      relationName: "course_prerequisites",
+    }),
+    prerequisiteCourse: one(course, {
+      fields: [coursePrerequisite.prerequisiteCourseId],
+      references: [course.id],
+      relationName: "prerequisite_of",
+    }),
+  })
+)
 
 export const courseModuleRelations = relations(
   courseModule,
@@ -204,13 +264,15 @@ export const lessonRelations = relations(lesson, ({ one }) => ({
 export const enrollmentStatus = pgEnum("enrollment_status", [
   "active",
   "completed",
+  "pending_approval",
+  "rejected",
 ])
 
 /**
  * A learner's enrollment in a course. The partial unique index permits at most
- * one *active* enrollment per (employee, course) (BR-003) while still allowing a
- * later re-enrollment history. `status` moves active → completed only, and is
- * owned solely by `EnrollmentsService`.
+ * one open row (`active` or `pending_approval`) per (employee, course) (BR-003)
+ * while still allowing later history. Status transitions are owned solely by
+ * `EnrollmentsService`.
  */
 export const enrollment = pgTable(
   "enrollment",
@@ -225,6 +287,8 @@ export const enrollment = pgTable(
     status: enrollmentStatus("status").default("active").notNull(),
     enrolledAt: timestamp("enrolled_at").notNull(),
     completedAt: timestamp("completed_at"),
+    decidedAt: timestamp("decided_at"),
+    decidedBy: text("decided_by").references(() => user.id),
     createdBy: text("created_by").references(() => user.id),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
@@ -233,9 +297,9 @@ export const enrollment = pgTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex("enrollment_active_uidx")
+    uniqueIndex("enrollment_open_uidx")
       .on(table.employeeId, table.courseId)
-      .where(sql`${table.status} = 'active'`),
+      .where(sql`${table.status} IN ('active', 'pending_approval')`),
     index("enrollment_employee_status_idx").on(table.employeeId, table.status),
     index("enrollment_course_status_idx").on(table.courseId, table.status),
     index("enrollment_created_at_idx").on(table.createdAt),

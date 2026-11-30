@@ -3,7 +3,12 @@ import { createTableSearch } from "@/components/table/create-table-search"
 import type { dataTableFeatures } from "@/components/table/data-table"
 import { Badge } from "@/components/ui/badge"
 import { formatRecordDate } from "@/lib/format"
-import type { Enrollment, EnrollmentStatus } from "./enrollments-api"
+import { EnrollmentDecisionActions } from "./enrollment-actions"
+import {
+  ENROLLMENT_STATUS_LABELS,
+  type Enrollment,
+  type EnrollmentStatus,
+} from "./enrollments-api"
 
 /** The Enrollments list's URL state; the server searches, filters and sorts. */
 export const enrollmentTableSearch = createTableSearch({
@@ -21,12 +26,14 @@ export const enrollmentTableSearch = createTableSearch({
 const STATUS_CLASS: Record<EnrollmentStatus, string> = {
   active: "text-sky-600 dark:text-sky-400",
   completed: "text-emerald-600 dark:text-emerald-400",
+  pending_approval: "text-amber-700 dark:text-amber-400",
+  rejected: "text-destructive",
 }
 
 function EnrollmentStatusBadge({ status }: { status: EnrollmentStatus }) {
   return (
     <Badge variant="outline" className={STATUS_CLASS[status]}>
-      {status === "active" ? "Active" : "Completed"}
+      {ENROLLMENT_STATUS_LABELS[status]}
     </Badge>
   )
 }
@@ -70,6 +77,14 @@ export function createEnrollmentsTableColumns() {
         <span className="text-muted-foreground">
           {formatRecordDate(row.original.enrolledAt)}
         </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "actions",
+      header: "Actions",
+      enableHiding: false,
+      cell: ({ row }) => (
+        <EnrollmentDecisionActions enrollment={row.original} />
       ),
     }),
   ])

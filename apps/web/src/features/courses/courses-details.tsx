@@ -12,11 +12,13 @@ import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { formatRecordDate } from "@/lib/format"
 import { CourseCurriculum } from "./course-curriculum"
+import { CoursePrerequisites } from "./course-prerequisites"
 import { CourseStatusBadge, DeliveryTypeBadge } from "./course-values"
 import {
   archiveCourse,
   type CourseDetail,
   courseQueryOptions,
+  ENROLLMENT_MODE_LABELS,
   publishCourse,
 } from "./courses-api"
 import { CoursesForm } from "./courses-form"
@@ -67,6 +69,10 @@ function CourseDetailsView({ course }: { course: CourseDetail }) {
     {
       label: t("Delivery"),
       value: <DeliveryTypeBadge type={course.deliveryType} />,
+    },
+    {
+      label: t("Enrollment"),
+      value: t(ENROLLMENT_MODE_LABELS[course.enrollmentMode]),
     },
     {
       label: t("Capacity"),
@@ -126,6 +132,11 @@ function CourseDetailsView({ course }: { course: CourseDetail }) {
             value: "curriculum",
             label: t("Curriculum"),
             content: <CourseCurriculum course={course} />,
+          },
+          {
+            value: "prerequisites",
+            label: t("Prerequisites"),
+            content: <CoursePrerequisites course={course} />,
           },
         ]}
       />

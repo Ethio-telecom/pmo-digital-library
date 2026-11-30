@@ -4,11 +4,13 @@ import {
   type CourseListQuery,
   type CourseModuleInput,
   type CourseModuleUpdateInput,
+  type CoursePrerequisitesInput,
   type CourseUpdateInput,
   courseInputSchema,
   courseListQuerySchema,
   courseModuleInputSchema,
   courseModuleUpdateInputSchema,
+  coursePrerequisitesInputSchema,
   courseUpdateInputSchema,
   type LessonInput,
   type LessonUpdateInput,
@@ -24,6 +26,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from "@nestjs/common"
 import { Session, type UserSession } from "@thallesp/nestjs-better-auth"
@@ -69,6 +72,18 @@ export class CoursesController {
     @Conditions() conditions: SQL
   ) {
     return this.courses.update(session.user.id, id, body, conditions)
+  }
+
+  @Put(":id/prerequisites")
+  @UsePermision("update", "Course")
+  setPrerequisites(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Body({ schema: coursePrerequisitesInputSchema })
+    body: CoursePrerequisitesInput,
+    @Conditions() conditions: SQL
+  ) {
+    return this.courses.setPrerequisites(session.user.id, id, body, conditions)
   }
 
   @Post(":id/publish")

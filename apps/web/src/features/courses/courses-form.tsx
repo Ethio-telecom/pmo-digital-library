@@ -29,15 +29,29 @@ import {
   InputGroupText,
   InputGroupTextarea,
 } from "@/components/ui/input-group"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
 import type {
   Course,
   CreateCourseInput,
+  EnrollmentMode,
   UpdateCourseInput,
 } from "./courses-api"
-import { createCourse, updateCourse } from "./courses-api"
+import {
+  createCourse,
+  ENROLLMENT_MODE_LABELS,
+  ENROLLMENT_MODES,
+  updateCourse,
+} from "./courses-api"
 
 const formSchema = z.object({
   code: z
@@ -58,7 +72,13 @@ const formSchema = z.object({
       (value) => value === "" || (/^\d+$/.test(value) && Number(value) >= 1),
       "Capacity must be a positive whole number, or blank for unlimited."
     ),
+  enrollmentMode: z.enum(ENROLLMENT_MODES),
 })
+
+const enrollmentModeItems = ENROLLMENT_MODES.map((value) => ({
+  value,
+  label: ENROLLMENT_MODE_LABELS[value],
+}))
 
 function courseFormValues(course?: Course) {
   return {
@@ -66,6 +86,7 @@ function courseFormValues(course?: Course) {
     title: course?.title ?? "",
     description: course?.description ?? "",
     capacity: course?.capacity != null ? String(course.capacity) : "",
+    enrollmentMode: (course?.enrollmentMode ?? "invite_only") as EnrollmentMode,
   }
 }
 
@@ -93,6 +114,7 @@ export function CoursesForm({
       title: string
       description: string
       capacity: string
+      enrollmentMode: EnrollmentMode
     }) => {
       const capacity = value.capacity === "" ? null : Number(value.capacity)
       if (isEdit) {
@@ -100,6 +122,7 @@ export function CoursesForm({
           title: value.title,
           description: value.description || null,
           capacity,
+          enrollmentMode: value.enrollmentMode,
         } satisfies UpdateCourseInput)
       }
       return createCourse({
@@ -107,6 +130,7 @@ export function CoursesForm({
         title: value.title,
         description: value.description || null,
         capacity,
+        enrollmentMode: value.enrollmentMode,
       } satisfies CreateCourseInput)
     },
     onSuccess: async () => {
@@ -292,6 +316,53 @@ export function CoursesForm({
                     />
                     <FieldDescription>
                       {t("Leave blank for unlimited enrollment.")}
+                    </FieldDescription>
+                    {isInvalid && (
+                      <FieldError errors={field.state.meta.errors} />
+                    )}
+                  </Field>
+                )
+              }}
+            />
+            <form.Field
+              name="enrollmentMode"
+              children={(field) => {
+                const isInvalid =
+                  field.state.meta.isTouched && !field.state.meta.isValid
+                return (
+                  <Field data-invalid={isInvalid}>
+                    <FieldLabel htmlFor={field.name}>
+                      {t("Enrollment mode")}
+                    </FieldLabel>
+                    <Select
+                      items={enrollmentModeItems}
+                      value={field.state.value}
+                      onValueChange={(value) => {
+                        if (value != null)
+                          field.handleChange(value as EnrollmentMode)
+                      }}
+                    >
+                      <SelectTrigger
+                        id={field.name}
+                        className="w-full min-w-0"
+                        aria-invalid={isInvalid}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {enrollmentModeItems.map((item) => (
+                            <SelectItem key={item.value} value={item.value}>
+                              {t(item.label)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    <FieldDescription>
+                      {t(
+                        "Open lets learners self-enroll. Approval requires a manager. Invite only is admin enroll."
+                      )}
                     </FieldDescription>
                     {isInvalid && (
                       <FieldError errors={field.state.meta.errors} />

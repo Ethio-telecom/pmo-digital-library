@@ -33,6 +33,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>
 }
 
-export function json(method: "POST" | "PATCH", value: unknown): RequestInit {
+export function json(
+  method: "POST" | "PATCH" | "PUT",
+  value: unknown
+): RequestInit {
   return { method, body: JSON.stringify(value) }
 }

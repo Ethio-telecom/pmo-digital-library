@@ -47,6 +47,7 @@ function makeCourse(overrides: Partial<Course> & { id: string }): Course {
     description: null,
     deliveryType: "online",
     status: "published",
+    enrollmentMode: "invite_only",
     capacity: null,
     createdBy: null,
     archivedAt: null,

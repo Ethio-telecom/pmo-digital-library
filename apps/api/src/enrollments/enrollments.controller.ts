@@ -4,6 +4,10 @@ import {
   type EnrollmentListQuery,
   enrollmentInputSchema,
   enrollmentListQuerySchema,
+  type LearningEnrollmentInput,
+  learningEnrollmentInputSchema,
+  type PageQuery,
+  pageQuerySchema,
   type VideoProgressInput,
   videoProgressInputSchema,
 } from "@et/contracts"
@@ -30,10 +34,11 @@ export class EnrollmentsController {
   @Get()
   @UsePermision("read", "Enrollment")
   page(
+    @Session() session: UserSession,
     @Query({ schema: enrollmentListQuerySchema }) query: EnrollmentListQuery,
     @Conditions() conditions: SQL
   ) {
-    return this.enrollments.page(query, conditions)
+    return this.enrollments.page(session.user.id, query, conditions)
   }
 
   @Post()
@@ -44,6 +49,18 @@ export class EnrollmentsController {
   ) {
     return this.enrollments.create(session.user.id, body)
   }
+
+  @Post(":id/approve")
+  @UsePermision("update", "Enrollment")
+  approve(@Session() session: UserSession, @Param("id") id: string) {
+    return this.enrollments.approve(session.user.id, id)
+  }
+
+  @Post(":id/reject")
+  @UsePermision("update", "Enrollment")
+  reject(@Session() session: UserSession, @Param("id") id: string) {
+    return this.enrollments.reject(session.user.id, id)
+  }
 }
 
 @Controller("learning")
@@ -52,6 +69,25 @@ export class LearningController {
     @Inject(EnrollmentsService)
     private readonly enrollments: EnrollmentsService
   ) {}
+
+  @Get("catalog")
+  @UsePermision("read", "Course")
+  catalog(
+    @Session() session: UserSession,
+    @Query({ schema: pageQuerySchema }) query: PageQuery,
+    @Conditions() conditions: SQL
+  ) {
+    return this.enrollments.catalog(session.user.id, query, conditions)
+  }
+
+  @Post("enrollments")
+  @UsePermision("create", "Enrollment")
+  selfEnroll(
+    @Session() session: UserSession,
+    @Body({ schema: learningEnrollmentInputSchema }) body: LearningEnrollmentInput
+  ) {
+    return this.enrollments.selfEnroll(session.user.id, body)
+  }
 
   @Get("my-courses")
   @UsePermision("read", "Enrollment")

@@ -2,6 +2,7 @@ import type {
   CourseInput,
   CourseModuleInput,
   CourseModuleUpdateInput,
+  CoursePrerequisitesInput,
   CourseUpdateInput,
   LessonInput,
   LessonUpdateInput,
@@ -13,9 +14,12 @@ import {
   courseInputSchema,
   courseModuleInputSchema,
   courseModuleUpdateInputSchema,
+  coursePrerequisitesInputSchema,
   courseUpdateInputSchema,
   DELIVERY_TYPE_LABELS,
   DELIVERY_TYPES,
+  ENROLLMENT_MODE_LABELS,
+  ENROLLMENT_MODES,
   lessonInputSchema,
   lessonUpdateInputSchema,
 } from "@et/contracts"
@@ -28,9 +32,12 @@ export {
   COURSE_STATUSES,
   DELIVERY_TYPE_LABELS,
   DELIVERY_TYPES,
+  ENROLLMENT_MODE_LABELS,
+  ENROLLMENT_MODES,
 }
 export type CourseStatus = (typeof COURSE_STATUSES)[number]
 export type DeliveryType = (typeof DELIVERY_TYPES)[number]
+export type EnrollmentMode = (typeof ENROLLMENT_MODES)[number]
 
 export type Course = {
   id: string
@@ -39,11 +46,19 @@ export type Course = {
   description: string | null
   deliveryType: DeliveryType
   status: CourseStatus
+  enrollmentMode: EnrollmentMode
   capacity: number | null
   createdBy: string | null
   archivedAt: string | null
   createdAt: string
   updatedAt: string
+}
+
+export type CoursePrerequisite = {
+  id: string
+  code: string
+  title: string
+  status: CourseStatus
 }
 
 export type Lesson = {
@@ -99,6 +114,7 @@ export type CourseModule = {
 export type CourseDetail = Course & {
   modules: Array<CourseModule & { lessons: Lesson[] }>
   enrollmentCount?: number
+  prerequisites: CoursePrerequisite[]
 }
 
 export type CreateCourseInput = CourseInput
@@ -141,6 +157,16 @@ export async function archiveCourse(id: string): Promise<Course> {
   return api<Course>(`/api/v1/courses/${encodeURIComponent(id)}/archive`, {
     method: "POST",
   })
+}
+
+export async function setCoursePrerequisites(
+  id: string,
+  input: CoursePrerequisitesInput
+): Promise<CoursePrerequisite[]> {
+  return api<CoursePrerequisite[]>(
+    `/api/v1/courses/${encodeURIComponent(id)}/prerequisites`,
+    json("PUT", coursePrerequisitesInputSchema.parse(input))
+  )
 }
 
 export async function addModule(

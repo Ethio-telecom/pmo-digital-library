@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link } from "@tanstack/react-router"
 
 import { PageHeader } from "@/components/page-header"
 import { RouteError } from "@/components/route-error"
+import { buttonVariants } from "@/components/ui/button"
 import { CanView, requirePageAbility } from "@/features/authz"
 import { myCoursesQueryOptions } from "@/features/enrollments"
 import { LearningHome } from "@/features/learning"
@@ -23,6 +24,14 @@ function LearningPage() {
         <PageHeader
           title="My Learning"
           subtitle="The courses you are enrolled in, with your progress."
+          actions={
+            <Link
+              to="/learning/catalog"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              Browse catalog
+            </Link>
+          }
         />
         <LearningHome />
       </div>

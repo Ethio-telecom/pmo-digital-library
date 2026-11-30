@@ -5,6 +5,7 @@ import {
   type CourseListQuery,
   type CourseModuleInput,
   type CourseModuleUpdateInput,
+  type CoursePrerequisitesInput,
   type CourseUpdateInput,
   DELIVERY_TYPE_LABELS,
   type LessonInput,
@@ -13,6 +14,7 @@ import {
 import {
   course,
   courseModule,
+  coursePrerequisite,
   courseResource,
   type DatabaseTransaction,
   db,
@@ -275,6 +277,15 @@ export class CoursesService {
       })
     }
 
+    const prereqRows = await db.query.coursePrerequisite.findMany({
+      where: eq(coursePrerequisite.courseId, id),
+      with: {
+        prerequisiteCourse: {
+          columns: { id: true, code: true, title: true, status: true },
+        },
+      },
+    })
+
     return {
       ...row,
       modules: row.modules.map((module) => ({
@@ -286,6 +297,12 @@ export class CoursesService {
         })),
       })),
       enrollmentCount: enrolled?.value ?? 0,
+      prerequisites: prereqRows.map((item) => ({
+        id: item.prerequisiteCourse.id,
+        code: item.prerequisiteCourse.code,
+        title: item.prerequisiteCourse.title,
+        status: item.prerequisiteCourse.status,
+      })),
     }
   }
 
@@ -297,6 +314,7 @@ export class CoursesService {
       description: input.description,
       deliveryType: "online" as const,
       status: "draft" as const,
+      enrollmentMode: input.enrollmentMode,
       capacity: input.capacity,
       createdBy: userId,
       archivedAt: null,
@@ -330,6 +348,7 @@ export class CoursesService {
           description: candidate.description,
           deliveryType: candidate.deliveryType,
           status: candidate.status,
+          enrollmentMode: candidate.enrollmentMode,
           capacity: candidate.capacity,
           createdBy: candidate.createdBy,
           createdAt: candidate.createdAt,
@@ -352,6 +371,7 @@ export class CoursesService {
             code: row.code,
             title: row.title,
             status: row.status,
+            enrollmentMode: row.enrollmentMode,
           },
         },
         tx
@@ -383,6 +403,7 @@ export class CoursesService {
           title: input.title,
           description: input.description,
           capacity: input.capacity,
+          enrollmentMode: input.enrollmentMode,
         })
         .where(and(conditions, eq(course.id, id)))
         .returning()
@@ -394,11 +415,13 @@ export class CoursesService {
           title: existing.title,
           description: existing.description,
           capacity: existing.capacity,
+          enrollmentMode: existing.enrollmentMode,
         },
         {
           title: row.title,
           description: row.description,
           capacity: row.capacity,
+          enrollmentMode: row.enrollmentMode,
         }
       )
       if (changes)
@@ -419,6 +442,140 @@ export class CoursesService {
 
     if (!updated) apiError(HttpStatus.NOT_FOUND, "Course not found")
     return updated
+  }
+
+  /**
+   * Replaces the prerequisite course set for a course. Rejects self-reference
+   * and simple cycles (A requires B requires A).
+   */
+  async setPrerequisites(
+    userId: string,
+    id: string,
+    input: CoursePrerequisitesInput,
+    conditions: SQL
+  ) {
+    return await db.transaction(async (tx) => {
+      const existing = await this.lockCourse(tx, id, conditions)
+      await this.authz.assert(userId, "update", an("Course", existing), [
+        "prerequisites",
+      ])
+
+      if (input.prerequisiteCourseIds.includes(id)) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "A course cannot require itself as a prerequisite."
+        )
+      }
+
+      if (input.prerequisiteCourseIds.length > 0) {
+        const found = await tx
+          .select({ id: course.id })
+          .from(course)
+          .where(inArray(course.id, input.prerequisiteCourseIds))
+        if (found.length !== input.prerequisiteCourseIds.length) {
+          apiError(HttpStatus.BAD_REQUEST, "Prerequisite course not found.")
+        }
+
+        await this.assertNoPrerequisiteCycle(
+          tx,
+          id,
+          input.prerequisiteCourseIds
+        )
+      }
+
+      await tx
+        .delete(coursePrerequisite)
+        .where(eq(coursePrerequisite.courseId, id))
+
+      if (input.prerequisiteCourseIds.length > 0) {
+        await tx.insert(coursePrerequisite).values(
+          input.prerequisiteCourseIds.map((prerequisiteCourseId) => ({
+            id: crypto.randomUUID(),
+            courseId: id,
+            prerequisiteCourseId,
+          }))
+        )
+      }
+
+      await this.audit?.record(
+        {
+          actorId: userId,
+          actorType: "USER",
+          action: "COURSE_PREREQUISITES_SET",
+          resourceType: "course",
+          resourceId: id,
+          newValues: { prerequisiteCourseIds: input.prerequisiteCourseIds },
+        },
+        tx
+      )
+
+      const prereqRows = await tx.query.coursePrerequisite.findMany({
+        where: eq(coursePrerequisite.courseId, id),
+        with: {
+          prerequisiteCourse: {
+            columns: { id: true, code: true, title: true, status: true },
+          },
+        },
+      })
+
+      return prereqRows.map((item) => ({
+        id: item.prerequisiteCourse.id,
+        code: item.prerequisiteCourse.code,
+        title: item.prerequisiteCourse.title,
+        status: item.prerequisiteCourse.status,
+      }))
+    })
+  }
+
+  /**
+   * Rejects when any proposed prerequisite already requires `courseId`
+   * (directly or transitively), which would form a cycle.
+   */
+  private async assertNoPrerequisiteCycle(
+    tx: DatabaseTransaction,
+    courseId: string,
+    prerequisiteCourseIds: string[]
+  ) {
+    const all = await tx
+      .select({
+        courseId: coursePrerequisite.courseId,
+        prerequisiteCourseId: coursePrerequisite.prerequisiteCourseId,
+      })
+      .from(coursePrerequisite)
+
+    const edges = new Map<string, string[]>()
+    for (const row of all) {
+      if (row.courseId === courseId) continue
+      const list = edges.get(row.courseId) ?? []
+      list.push(row.prerequisiteCourseId)
+      edges.set(row.courseId, list)
+    }
+    for (const prereqId of prerequisiteCourseIds) {
+      const list = edges.get(courseId) ?? []
+      list.push(prereqId)
+      edges.set(courseId, list)
+    }
+
+    const visiting = new Set<string>()
+    const visited = new Set<string>()
+    const walk = (node: string): boolean => {
+      if (visiting.has(node)) return true
+      if (visited.has(node)) return false
+      visiting.add(node)
+      for (const next of edges.get(node) ?? []) {
+        if (walk(next)) return true
+      }
+      visiting.delete(node)
+      visited.add(node)
+      return false
+    }
+
+    if (walk(courseId)) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "Prerequisite courses cannot form a cycle."
+      )
+    }
   }
 
   async publish(userId: string, id: string, conditions: SQL) {

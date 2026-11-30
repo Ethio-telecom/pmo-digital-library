@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import {
+  ENROLLMENT_STATUS_LABELS,
   type LearnerCourseSummary,
   myCoursesQueryOptions,
 } from "@/features/enrollments"
@@ -36,10 +37,14 @@ export function ProgressBar({ percent }: { percent: number }) {
   )
 }
 
-type StatusFilter = "all" | "in-progress" | "completed"
+type StatusFilter = "all" | "in-progress" | "pending" | "completed"
 
 const isCompleted = (enrollment: LearnerCourseSummary) =>
-  enrollment.progress.completed
+  enrollment.status === "completed" || enrollment.progress.completed
+const isPending = (enrollment: LearnerCourseSummary) =>
+  enrollment.status === "pending_approval"
+const isInProgress = (enrollment: LearnerCourseSummary) =>
+  enrollment.status === "active" && !isCompleted(enrollment)
 
 /**
  * My Learning: the learner's enrolled courses as Docebo-style cards with a
@@ -56,26 +61,29 @@ export function LearningHome() {
       <EmptyState
         icon={GraduationCapIcon}
         title="No Courses Yet"
-        description="You are not enrolled in any courses yet. Your assigned courses will appear here."
+        description="You are not enrolled in any courses yet. Browse the catalog to join an open course."
       />
     )
   }
 
   const counts: Record<StatusFilter, number> = {
     all: enrollments.length,
-    "in-progress": enrollments.filter((entry) => !isCompleted(entry)).length,
+    "in-progress": enrollments.filter(isInProgress).length,
+    pending: enrollments.filter(isPending).length,
     completed: enrollments.filter(isCompleted).length,
   }
 
   const visible = enrollments.filter((enrollment) => {
     if (filter === "completed") return isCompleted(enrollment)
-    if (filter === "in-progress") return !isCompleted(enrollment)
+    if (filter === "pending") return isPending(enrollment)
+    if (filter === "in-progress") return isInProgress(enrollment)
     return true
   })
 
   const filters: { id: StatusFilter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "in-progress", label: "In progress" },
+    { id: "pending", label: "Pending" },
     { id: "completed", label: "Completed" },
   ]
 
@@ -119,14 +127,29 @@ export function LearningHome() {
   )
 }
 
+function statusBadgeClass(status: LearnerCourseSummary["status"]) {
+  switch (status) {
+    case "completed":
+      return "text-emerald-600 dark:text-emerald-400"
+    case "pending_approval":
+      return "text-amber-700 dark:text-amber-400"
+    case "rejected":
+      return "text-destructive"
+    default:
+      return "text-sky-600 dark:text-sky-400"
+  }
+}
+
 function LearnerCourseCard({
   enrollment,
 }: {
   enrollment: LearnerCourseSummary
 }) {
   const { t } = useI18n()
-  const { course, progress } = enrollment
-  const completed = progress.completed
+  const { course, progress, status } = enrollment
+  const completed = status === "completed" || progress.completed
+  const pending = status === "pending_approval"
+  const canOpen = status === "active" || status === "completed"
 
   return (
     <Card className="h-full justify-between">
@@ -143,39 +166,45 @@ function LearnerCourseCard({
           </div>
         </div>
         <CardAction>
-          {completed ? (
-            <Badge
-              variant="outline"
-              className="text-emerald-600 dark:text-emerald-400"
-            >
-              {t("Completed")}
-            </Badge>
-          ) : (
-            <Badge variant="outline" className="text-sky-600 dark:text-sky-400">
-              {t("Active")}
-            </Badge>
-          )}
+          <Badge variant="outline" className={statusBadgeClass(status)}>
+            {t(ENROLLMENT_STATUS_LABELS[status])}
+          </Badge>
         </CardAction>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-1.5">
-        <ProgressBar percent={progress.percent} />
-        <div className="flex items-center justify-between text-xs text-muted-foreground">
-          <span>
-            {progress.completedLessons}/{progress.totalLessons} {t("lessons")}
-          </span>
-          <span className="tabular-nums">{progress.percent}%</span>
-        </div>
+        {pending ? (
+          <p className="text-sm text-muted-foreground">
+            {t("Waiting for a manager to approve your request.")}
+          </p>
+        ) : (
+          <>
+            <ProgressBar percent={progress.percent} />
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                {progress.completedLessons}/{progress.totalLessons}{" "}
+                {t("lessons")}
+              </span>
+              <span className="tabular-nums">{progress.percent}%</span>
+            </div>
+          </>
+        )}
       </CardContent>
 
       <CardFooter>
-        <Link
-          to="/learning/$courseId"
-          params={{ courseId: course.id }}
-          className={buttonVariants({ variant: "default", size: "sm" })}
-        >
-          {completed ? t("Review Course") : t("Continue Course")}
-        </Link>
+        {canOpen ? (
+          <Link
+            to="/learning/$courseId"
+            params={{ courseId: course.id }}
+            className={buttonVariants({ variant: "default", size: "sm" })}
+          >
+            {completed ? t("Review Course") : t("Continue Course")}
+          </Link>
+        ) : (
+          <Button size="sm" variant="outline" disabled>
+            {pending ? t("Pending approval") : t("Unavailable")}
+          </Button>
+        )}
       </CardFooter>
     </Card>
   )

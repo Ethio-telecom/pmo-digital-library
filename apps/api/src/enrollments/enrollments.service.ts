@@ -3,12 +3,15 @@ import {
   ENROLLMENT_STATUS_LABELS,
   type EnrollmentInput,
   type EnrollmentListQuery,
+  type LearningEnrollmentInput,
+  type PageQuery,
 } from "@et/contracts"
 import {
   certificate,
   course,
   courseCompletionRecord,
   courseModule,
+  coursePrerequisite,
   type DatabaseTransaction,
   db,
   employee,
@@ -45,6 +48,13 @@ import {
   textMatch,
 } from "../common/list-query.js"
 import { apiError } from "../http/api-error.js"
+import {
+  actorManagesEmployeeDepartment,
+  enrollmentDepartmentScope,
+} from "./enrollment-department-scope.js"
+
+const OPEN_ENROLLMENT_STATUSES = ["active", "pending_approval"] as const
+const CONTENT_ENROLLMENT_STATUSES = ["active", "completed"] as const
 
 const employeeNumberSql = sql`(select ${employee.employeeNumber} from ${employee} where ${employee.id} = ${enrollment.employeeId})`
 const courseCodeSql = sql`(select ${course.code} from ${course} where ${course.id} = ${enrollment.courseId})`
@@ -188,8 +198,13 @@ export class EnrollmentsService {
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
-  async page(query: EnrollmentListQuery, conditions: SQL) {
-    const filters: SQL[] = [conditions]
+  async page(actorId: string, query: EnrollmentListQuery, conditions: SQL) {
+    const scoped = await enrollmentDepartmentScope(
+      this.authz,
+      actorId,
+      conditions
+    )
+    const filters: SQL[] = [scoped]
     if (query.search) {
       const like = `%${escapeLike(query.search)}%`
       filters.push(
@@ -259,6 +274,7 @@ export class EnrollmentsService {
     )
   }
 
+  /** Admin direct enrollment — always creates `active`, regardless of mode. */
   async create(actorId: string, input: EnrollmentInput) {
     const candidate = {
       id: crypto.randomUUID(),
@@ -273,61 +289,29 @@ export class EnrollmentsService {
       ...Object.keys(input),
     ])
 
+    // Learners may create only their own enrollment via POST /learning/enrollments.
+    // Direct enroll requires create for an arbitrary employee (admin / manage).
+    const ability = await this.authz.abilityForUser(actorId)
+    const canDirectEnroll = ability.can(
+      "create",
+      an("Enrollment", {
+        ...candidate,
+        employeeId: "__other_employee__",
+      })
+    )
+    if (!canDirectEnroll) {
+      apiError(
+        HttpStatus.FORBIDDEN,
+        "Direct enrollment requires administrator permission. Use the course catalog to enroll yourself."
+      )
+    }
+
     return await db.transaction(async (tx) => {
-      const courseRow = await tx.query.course.findFirst({
-        where: (table, { eq: eqOp }) => eqOp(table.id, input.courseId),
-      })
-      if (!courseRow) {
-        apiError(HttpStatus.BAD_REQUEST, "Course not found")
-      }
-      if (courseRow.status !== "published") {
-        apiError(
-          HttpStatus.BAD_REQUEST,
-          "Only a published course can be enrolled into."
-        )
-      }
-
-      const employeeRow = await tx.query.employee.findFirst({
-        columns: { id: true },
-        where: (table, { eq: eqOp }) => eqOp(table.id, input.employeeId),
-      })
-      if (!employeeRow) {
-        apiError(HttpStatus.BAD_REQUEST, "Employee not found")
-      }
-
-      const duplicate = await tx.query.enrollment.findFirst({
-        columns: { id: true },
-        where: (table, { and: andOp, eq: eqOp }) =>
-          andOp(
-            eqOp(table.employeeId, input.employeeId),
-            eqOp(table.courseId, input.courseId),
-            eqOp(table.status, "active")
-          ),
-      })
-      if (duplicate) {
-        apiError(
-          HttpStatus.BAD_REQUEST,
-          "This employee is already actively enrolled in this course."
-        )
-      }
-
-      if (courseRow.capacity != null) {
-        const [active] = await tx
-          .select({ value: count() })
-          .from(enrollment)
-          .where(
-            and(
-              eq(enrollment.courseId, input.courseId),
-              eq(enrollment.status, "active")
-            )
-          )
-        if ((active?.value ?? 0) >= courseRow.capacity) {
-          apiError(
-            HttpStatus.BAD_REQUEST,
-            "This course has reached its enrollment capacity."
-          )
-        }
-      }
+      const courseRow = await this.assertEnrollmentGuards(
+        tx,
+        input.courseId,
+        input.employeeId
+      )
 
       const [row] = await tx
         .insert(enrollment)
@@ -369,6 +353,514 @@ export class EnrollmentsService {
         courseTitle: courseRow.title,
       }
     })
+  }
+
+  /**
+   * Learner self-enroll (`open` → active) or request (`approval` → pending).
+   * `invite_only` courses reject learner enrollment.
+   */
+  async selfEnroll(actorId: string, input: LearningEnrollmentInput) {
+    const employeeId = actorId
+    const employeeRow = await db.query.employee.findFirst({
+      columns: { id: true },
+      where: eq(employee.id, employeeId),
+    })
+    if (!employeeRow) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "An employee profile is required to enroll."
+      )
+    }
+
+    return await db.transaction(async (tx) => {
+      const courseRow = await this.assertEnrollmentGuards(
+        tx,
+        input.courseId,
+        employeeId
+      )
+
+      if (courseRow.enrollmentMode === "invite_only") {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "This course is invite-only. Ask an administrator to enroll you."
+        )
+      }
+
+      const status =
+        courseRow.enrollmentMode === "open"
+          ? ("active" as const)
+          : ("pending_approval" as const)
+
+      const candidate = {
+        id: crypto.randomUUID(),
+        employeeId,
+        courseId: input.courseId,
+        status,
+        enrolledAt: new Date(),
+        createdBy: actorId,
+      }
+      await this.authz.assert(
+        actorId,
+        "create",
+        an("Enrollment", candidate),
+        ["courseId", "employeeId"]
+      )
+
+      const [row] = await tx
+        .insert(enrollment)
+        .values({
+          id: candidate.id,
+          employeeId: candidate.employeeId,
+          courseId: candidate.courseId,
+          status: candidate.status,
+          enrolledAt: candidate.enrolledAt,
+          createdBy: candidate.createdBy,
+        })
+        .returning()
+
+      if (!row) {
+        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to enroll")
+      }
+
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action:
+            status === "active"
+              ? "ENROLLMENT_SELF_ENROLLED"
+              : "ENROLLMENT_REQUESTED",
+          resourceType: "enrollment",
+          resourceId: row.id,
+          newValues: {
+            employeeId: row.employeeId,
+            courseId: row.courseId,
+            status: row.status,
+          },
+        },
+        tx
+      )
+
+      return {
+        ...row,
+        employeeNumber: "",
+        employeeName: "",
+        courseCode: courseRow.code,
+        courseTitle: courseRow.title,
+      }
+    })
+  }
+
+  async approve(actorId: string, enrollmentId: string) {
+    return await this.decideEnrollment(actorId, enrollmentId, "active")
+  }
+
+  async reject(actorId: string, enrollmentId: string) {
+    return await this.decideEnrollment(actorId, enrollmentId, "rejected")
+  }
+
+  private async decideEnrollment(
+    actorId: string,
+    enrollmentId: string,
+    nextStatus: "active" | "rejected"
+  ) {
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(enrollment)
+        .where(eq(enrollment.id, enrollmentId))
+        .for("update")
+
+      if (!existing) {
+        apiError(HttpStatus.NOT_FOUND, "Enrollment not found")
+      }
+      if (existing.status !== "pending_approval") {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "Only pending enrollment requests can be decided."
+        )
+      }
+
+      await this.authz.assert(
+        actorId,
+        "update",
+        an("Enrollment", { ...existing, status: nextStatus }),
+        ["status", "decidedAt", "decidedBy"]
+      )
+
+      const ability = await this.authz.abilityForUser(actorId)
+      const isAdmin =
+        ability.can("manage", "all") || ability.can("manage", "Enrollment")
+      if (!isAdmin) {
+        const manages = await actorManagesEmployeeDepartment(
+          actorId,
+          existing.employeeId
+        )
+        if (!manages) {
+          apiError(
+            HttpStatus.FORBIDDEN,
+            "You can only decide enrollment requests for learners in your department."
+          )
+        }
+      }
+
+      // Re-check capacity on approve (pending already counted; still verify).
+      if (nextStatus === "active") {
+        const courseRow = await tx.query.course.findFirst({
+          where: eq(course.id, existing.courseId),
+        })
+        if (!courseRow || courseRow.status !== "published") {
+          apiError(
+            HttpStatus.BAD_REQUEST,
+            "Only a published course can be enrolled into."
+          )
+        }
+        if (courseRow.capacity != null) {
+          const [open] = await tx
+            .select({ value: count() })
+            .from(enrollment)
+            .where(
+              and(
+                eq(enrollment.courseId, existing.courseId),
+                inArray(enrollment.status, [...OPEN_ENROLLMENT_STATUSES]),
+                sql`${enrollment.id} <> ${existing.id}`
+              )
+            )
+          if ((open?.value ?? 0) >= courseRow.capacity) {
+            apiError(
+              HttpStatus.BAD_REQUEST,
+              "This course has reached its enrollment capacity."
+            )
+          }
+        }
+      }
+
+      const decidedAt = new Date()
+      const [row] = await tx
+        .update(enrollment)
+        .set({
+          status: nextStatus,
+          decidedAt,
+          decidedBy: actorId,
+        })
+        .where(eq(enrollment.id, enrollmentId))
+        .returning()
+
+      if (!row) {
+        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to update enrollment")
+      }
+
+      const courseRow = await tx.query.course.findFirst({
+        columns: { code: true, title: true },
+        where: eq(course.id, row.courseId),
+      })
+
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action:
+            nextStatus === "active"
+              ? "ENROLLMENT_APPROVED"
+              : "ENROLLMENT_REJECTED",
+          resourceType: "enrollment",
+          resourceId: row.id,
+          newValues: {
+            status: row.status,
+            decidedAt: row.decidedAt,
+            decidedBy: row.decidedBy,
+          },
+        },
+        tx
+      )
+
+      return {
+        ...row,
+        employeeNumber: "",
+        employeeName: "",
+        courseCode: courseRow?.code ?? "",
+        courseTitle: courseRow?.title ?? "",
+      }
+    })
+  }
+
+  /**
+   * Published open/approval courses a learner may join or request, with
+   * eligibility flags (prerequisites, capacity, existing open enrollment).
+   */
+  async catalog(actorId: string, query: PageQuery, conditions: SQL) {
+    const employeeRow = await db.query.employee.findFirst({
+      columns: { id: true },
+      where: eq(employee.id, actorId),
+    })
+
+    const filters: SQL[] = [
+      conditions,
+      eq(course.status, "published"),
+      inArray(course.enrollmentMode, ["open", "approval"]),
+    ]
+    const where = and(...filters)
+    const order = desc
+
+    return await paginate(
+      query,
+      async (window) => {
+        const rows = await db.query.course.findMany({
+          where,
+          columns: {
+            id: true,
+            code: true,
+            title: true,
+            description: true,
+            status: true,
+            enrollmentMode: true,
+            capacity: true,
+            createdAt: true,
+          },
+          orderBy: [order(course.createdAt), order(course.id)],
+          ...window,
+        })
+
+        const courseIds = rows.map((row) => row.id)
+        const [ownEnrollments, prereqRows, openCounts] = await Promise.all([
+          employeeRow && courseIds.length
+            ? db.query.enrollment.findMany({
+                where: and(
+                  eq(enrollment.employeeId, actorId),
+                  inArray(enrollment.courseId, courseIds),
+                  inArray(enrollment.status, [
+                    ...OPEN_ENROLLMENT_STATUSES,
+                    "completed",
+                    "rejected",
+                  ])
+                ),
+                columns: {
+                  id: true,
+                  courseId: true,
+                  status: true,
+                },
+                orderBy: [desc(enrollment.createdAt)],
+              })
+            : Promise.resolve([]),
+          courseIds.length
+            ? db.query.coursePrerequisite.findMany({
+                where: inArray(coursePrerequisite.courseId, courseIds),
+                columns: {
+                  courseId: true,
+                  prerequisiteCourseId: true,
+                },
+                with: {
+                  prerequisiteCourse: {
+                    columns: { id: true, code: true, title: true },
+                  },
+                },
+              })
+            : Promise.resolve([]),
+          courseIds.length
+            ? db
+                .select({
+                  courseId: enrollment.courseId,
+                  value: count(),
+                })
+                .from(enrollment)
+                .where(
+                  and(
+                    inArray(enrollment.courseId, courseIds),
+                    inArray(enrollment.status, [...OPEN_ENROLLMENT_STATUSES])
+                  )
+                )
+                .groupBy(enrollment.courseId)
+            : Promise.resolve([]),
+        ])
+
+        const enrollmentByCourse = new Map<
+          string,
+          { id: string; status: string }
+        >()
+        for (const item of ownEnrollments) {
+          if (!enrollmentByCourse.has(item.courseId)) {
+            enrollmentByCourse.set(item.courseId, {
+              id: item.id,
+              status: item.status,
+            })
+          }
+        }
+
+        const prereqsByCourse = new Map<
+          string,
+          Array<{ id: string; code: string; title: string }>
+        >()
+        for (const item of prereqRows) {
+          const list = prereqsByCourse.get(item.courseId) ?? []
+          list.push({
+            id: item.prerequisiteCourse.id,
+            code: item.prerequisiteCourse.code,
+            title: item.prerequisiteCourse.title,
+          })
+          prereqsByCourse.set(item.courseId, list)
+        }
+
+        const openByCourse = new Map(
+          openCounts.map((row) => [row.courseId, Number(row.value)] as const)
+        )
+
+        const completedPrereqIds = new Set<string>()
+        if (employeeRow) {
+          const allPrereqIds = [
+            ...new Set(prereqRows.map((p) => p.prerequisiteCourseId)),
+          ]
+          if (allPrereqIds.length > 0) {
+            const completed = await db
+              .select({ courseId: enrollment.courseId })
+              .from(enrollment)
+              .where(
+                and(
+                  eq(enrollment.employeeId, actorId),
+                  eq(enrollment.status, "completed"),
+                  inArray(enrollment.courseId, allPrereqIds)
+                )
+              )
+            for (const row of completed) completedPrereqIds.add(row.courseId)
+          }
+        }
+
+        return rows.map((row) => {
+          const prerequisites = prereqsByCourse.get(row.id) ?? []
+          const unmet = prerequisites.filter(
+            (p) => !completedPrereqIds.has(p.id)
+          )
+          const own = enrollmentByCourse.get(row.id) ?? null
+          const openCount = openByCourse.get(row.id) ?? 0
+          const atCapacity =
+            row.capacity != null ? openCount >= row.capacity : false
+          const hasOpen =
+            own != null &&
+            (own.status === "active" || own.status === "pending_approval")
+          const canJoin =
+            employeeRow != null &&
+            !hasOpen &&
+            unmet.length === 0 &&
+            !atCapacity &&
+            (row.enrollmentMode === "open" || row.enrollmentMode === "approval")
+
+          return {
+            ...row,
+            prerequisites,
+            unmetPrerequisites: unmet,
+            prerequisitesMet: unmet.length === 0,
+            atCapacity,
+            enrollment: own,
+            canEnroll: canJoin && row.enrollmentMode === "open",
+            canRequest: canJoin && row.enrollmentMode === "approval",
+          }
+        })
+      },
+      () => db.select({ value: count() }).from(course).where(where)
+    )
+  }
+
+  /**
+   * Shared guards for admin and learner enrollment writes: published course,
+   * known employee, no open duplicate, capacity, prerequisites completed.
+   */
+  private async assertEnrollmentGuards(
+    tx: DatabaseTransaction,
+    courseId: string,
+    employeeId: string
+  ) {
+    const courseRow = await tx.query.course.findFirst({
+      where: eq(course.id, courseId),
+    })
+    if (!courseRow) {
+      apiError(HttpStatus.BAD_REQUEST, "Course not found")
+    }
+    if (courseRow.status !== "published") {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "Only a published course can be enrolled into."
+      )
+    }
+
+    const employeeRow = await tx.query.employee.findFirst({
+      columns: { id: true },
+      where: eq(employee.id, employeeId),
+    })
+    if (!employeeRow) {
+      apiError(HttpStatus.BAD_REQUEST, "Employee not found")
+    }
+
+    const duplicate = await tx.query.enrollment.findFirst({
+      columns: { id: true, status: true },
+      where: and(
+        eq(enrollment.employeeId, employeeId),
+        eq(enrollment.courseId, courseId),
+        inArray(enrollment.status, [...OPEN_ENROLLMENT_STATUSES])
+      ),
+    })
+    if (duplicate) {
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        duplicate.status === "pending_approval"
+          ? "An enrollment request for this course is already pending."
+          : "This employee is already actively enrolled in this course."
+      )
+    }
+
+    if (courseRow.capacity != null) {
+      const [open] = await tx
+        .select({ value: count() })
+        .from(enrollment)
+        .where(
+          and(
+            eq(enrollment.courseId, courseId),
+            inArray(enrollment.status, [...OPEN_ENROLLMENT_STATUSES])
+          )
+        )
+      if ((open?.value ?? 0) >= courseRow.capacity) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "This course has reached its enrollment capacity."
+        )
+      }
+    }
+
+    const prereqs = await tx.query.coursePrerequisite.findMany({
+      where: eq(coursePrerequisite.courseId, courseId),
+      columns: { prerequisiteCourseId: true },
+      with: {
+        prerequisiteCourse: { columns: { code: true, title: true } },
+      },
+    })
+    if (prereqs.length > 0) {
+      const completed = await tx
+        .select({ courseId: enrollment.courseId })
+        .from(enrollment)
+        .where(
+          and(
+            eq(enrollment.employeeId, employeeId),
+            eq(enrollment.status, "completed"),
+            inArray(
+              enrollment.courseId,
+              prereqs.map((p) => p.prerequisiteCourseId)
+            )
+          )
+        )
+      const completedIds = new Set(completed.map((row) => row.courseId))
+      const unmet = prereqs.filter(
+        (p) => !completedIds.has(p.prerequisiteCourseId)
+      )
+      if (unmet.length > 0) {
+        const labels = unmet
+          .map((p) => p.prerequisiteCourse.code)
+          .join(", ")
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          `Complete prerequisite course(s) first: ${labels}.`
+        )
+      }
+    }
+
+    return courseRow
   }
 
   /** Learner home: the actor's own enrollments with course and progress. */
@@ -413,10 +905,14 @@ export class EnrollmentsService {
     })
   }
 
-  /** Learner course player data, gated on the actor's own enrollment. */
+  /** Learner course player data, gated on an active or completed enrollment. */
   async learnerCourse(courseId: string, conditions: SQL) {
     const enrollmentRow = await db.query.enrollment.findFirst({
-      where: and(conditions, eq(enrollment.courseId, courseId)),
+      where: and(
+        conditions,
+        eq(enrollment.courseId, courseId),
+        inArray(enrollment.status, [...CONTENT_ENROLLMENT_STATUSES])
+      ),
     })
 
     if (!enrollmentRow) {
@@ -426,6 +922,20 @@ export class EnrollmentsService {
       })
       if (!courseExists) {
         apiError(HttpStatus.NOT_FOUND, "Course not found")
+      }
+      const pending = await db.query.enrollment.findFirst({
+        columns: { id: true, status: true },
+        where: and(
+          conditions,
+          eq(enrollment.courseId, courseId),
+          eq(enrollment.status, "pending_approval")
+        ),
+      })
+      if (pending) {
+        apiError(
+          HttpStatus.FORBIDDEN,
+          "Your enrollment request is pending approval."
+        )
       }
       apiError(HttpStatus.FORBIDDEN, "You are not enrolled in this course.")
     }
@@ -747,6 +1257,12 @@ export class EnrollmentsService {
       if (enrollmentRow.status === "completed") {
         apiError(HttpStatus.BAD_REQUEST, "This course is already completed.")
       }
+      if (enrollmentRow.status !== "active") {
+        apiError(
+          HttpStatus.FORBIDDEN,
+          "You can only complete lessons on an active enrollment."
+        )
+      }
 
       const structure = await this.loadCourseStructure(tx, courseId)
       const { completedIds, completedAtByLesson, completed } =
@@ -816,6 +1332,15 @@ export class EnrollmentsService {
         an("Enrollment", enrollmentRow),
         ["status", "completedAt"]
       )
+      if (
+        enrollmentRow.status !== "active" &&
+        enrollmentRow.status !== "completed"
+      ) {
+        apiError(
+          HttpStatus.FORBIDDEN,
+          "You can only record video progress on an active enrollment."
+        )
+      }
 
       const videoRow = await tx.query.lessonVideo.findFirst({
         where: eq(lessonVideo.lessonId, lessonId),

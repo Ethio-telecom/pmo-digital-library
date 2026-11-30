@@ -71,6 +71,13 @@ const data = {
       subject: "Enrollment",
     },
     {
+      title: "Catalog",
+      url: "/learning/catalog",
+      icon: <BookOpenIcon />,
+      action: "read",
+      subject: "Course",
+    },
+    {
       title: "Certificates",
       url: "/certificates",
       icon: <AwardIcon />,

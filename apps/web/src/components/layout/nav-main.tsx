@@ -19,6 +19,7 @@ type NavMainItem = {
     | "/courses"
     | "/enrollments"
     | "/learning"
+    | "/learning/catalog"
     | "/certificates"
     | "/profile"
   icon?: React.ReactNode

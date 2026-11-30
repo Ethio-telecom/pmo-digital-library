@@ -127,7 +127,7 @@ flowchart LR
 
 **Demo / proof:** Create two departments; assign learners; as manager of Dept A list only A’s people; attempt to read Dept B’s employee → denied.
 
-#### S2 — Self-enrollment, approval, and prerequisites · planned
+#### S2 — Self-enrollment, approval, and prerequisites · done
 **Issue:** #9
 
 **Outcome:** A published course can allow self-enrollment or require approval; learners can request or self-enroll; managers/admins approve or reject; course prerequisites block enrollment until satisfied; direct admin enrollment remains.
