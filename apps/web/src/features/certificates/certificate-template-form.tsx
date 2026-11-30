@@ -85,7 +85,7 @@ export function CertificateTemplateForm() {
 
   if (isLoading || !template) {
     return (
-      <p className="max-w-xl px-4 text-sm text-muted-foreground lg:px-0">
+      <p className="max-w-xl px-4 text-sm text-muted-foreground lg:px-6">
         {t("Loading…")}
       </p>
     )
@@ -98,109 +98,139 @@ export function CertificateTemplateForm() {
 
   return (
     <form
-      className="max-w-xl space-y-6 px-4 lg:px-0"
+      className="max-w-xl space-y-6 px-4 lg:px-6"
       onSubmit={(event) => {
         event.preventDefault()
         void form.handleSubmit()
       }}
     >
-      <FieldGroup>
-        <form.Field name="title">
-          {(field) => (
-            <Field data-invalid={field.state.meta.errors.length > 0}>
-              <FieldLabel htmlFor="certificate-template-title">
-                {t("Certificate title")}
-              </FieldLabel>
-              <Input
-                id="certificate-template-title"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
-        </form.Field>
-        <form.Field name="issuerName">
-          {(field) => (
-            <Field data-invalid={field.state.meta.errors.length > 0}>
-              <FieldLabel htmlFor="certificate-template-issuer">
-                {t("Issuer name")}
-              </FieldLabel>
-              <Input
-                id="certificate-template-issuer"
-                value={field.state.value}
-                onBlur={field.handleBlur}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-              <FieldDescription>
-                {t("Shown on issued PDF certificates.")}
-              </FieldDescription>
-              <FieldError errors={field.state.meta.errors} />
-            </Field>
-          )}
-        </form.Field>
-        <Field>
-          <FieldLabel>{t("Logo")}</FieldLabel>
-          <FieldDescription>
-            {t("Optional PNG, JPEG, or WebP (max 2 MB).")}
-          </FieldDescription>
-          <div className="flex flex-wrap items-center gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={uploadingLogo}
-              onClick={() =>
-                document.getElementById("certificate-template-logo")?.click()
-              }
-            >
-              <ImageIcon className="size-4" />
-              {hasLogo ? t("Replace logo") : t("Upload logo")}
-            </Button>
-            <input
-              id="certificate-template-logo"
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              className="sr-only"
-              onChange={async (event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ""
-                if (!file) return
-                setUploadingLogo(true)
-                try {
-                  const objectKey = await uploadCertificateLogo(file)
-                  setPendingLogoObjectKey(objectKey)
-                  toast.success(t("Logo uploaded"))
-                } catch (error) {
-                  toast.error(
-                    error instanceof Error
-                      ? error.message
-                      : t("Logo upload failed")
-                  )
-                } finally {
-                  setUploadingLogo(false)
-                }
-              }}
-            />
-            {hasLogo ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setPendingLogoObjectKey(null)}
-              >
-                <XIcon className="size-4" />
-                {t("Remove logo")}
+      <Can I="update" a="CertificateTemplate" passThrough>
+        {({ isAllowed }) => (
+          <>
+            <FieldGroup>
+              <form.Field name="title">
+                {(field) => (
+                  <Field data-invalid={field.state.meta.errors.length > 0}>
+                    <FieldLabel htmlFor="certificate-template-title">
+                      {t("Certificate title")}
+                    </FieldLabel>
+                    <Input
+                      id="certificate-template-title"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                      disabled={!isAllowed}
+                      readOnly={!isAllowed}
+                    />
+                    <FieldError errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+              <form.Field name="issuerName">
+                {(field) => (
+                  <Field data-invalid={field.state.meta.errors.length > 0}>
+                    <FieldLabel htmlFor="certificate-template-issuer">
+                      {t("Issuer name")}
+                    </FieldLabel>
+                    <Input
+                      id="certificate-template-issuer"
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                      disabled={!isAllowed}
+                      readOnly={!isAllowed}
+                    />
+                    <FieldDescription>
+                      {t("Shown on issued PDF certificates.")}
+                    </FieldDescription>
+                    <FieldError errors={field.state.meta.errors} />
+                  </Field>
+                )}
+              </form.Field>
+              <Field>
+                <FieldLabel htmlFor="certificate-template-logo">
+                  {t("Logo")}
+                </FieldLabel>
+                <FieldDescription>
+                  {t("Optional PNG or JPEG (max 2 MB).")}
+                </FieldDescription>
+                {isAllowed ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={uploadingLogo}
+                      onClick={() =>
+                        document
+                          .getElementById("certificate-template-logo")
+                          ?.click()
+                      }
+                    >
+                      <ImageIcon className="size-4" />
+                      {uploadingLogo
+                        ? t("Uploading…")
+                        : hasLogo
+                          ? t("Replace logo")
+                          : t("Upload logo")}
+                    </Button>
+                    <input
+                      id="certificate-template-logo"
+                      type="file"
+                      accept="image/png,image/jpeg"
+                      className="sr-only"
+                      onChange={async (event) => {
+                        const file = event.target.files?.[0]
+                        event.target.value = ""
+                        if (!file) return
+                        setUploadingLogo(true)
+                        try {
+                          const objectKey = await uploadCertificateLogo(file)
+                          setPendingLogoObjectKey(objectKey)
+                          toast.success(t("Logo uploaded"))
+                        } catch (error) {
+                          toast.error(
+                            error instanceof Error
+                              ? error.message
+                              : t("Logo upload failed")
+                          )
+                        } finally {
+                          setUploadingLogo(false)
+                        }
+                      }}
+                    />
+                    {hasLogo ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setPendingLogoObjectKey(null)}
+                      >
+                        <XIcon className="size-4" />
+                        {t("Remove logo")}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="pt-2 text-sm text-muted-foreground">
+                    {hasLogo
+                      ? t("A logo is currently set for new certificates.")
+                      : t("No logo set.")}
+                  </p>
+                )}
+              </Field>
+            </FieldGroup>
+            {isAllowed ? (
+              <Button type="submit" disabled={save.isPending}>
+                {save.isPending ? t("Saving…") : t("Save template")}
               </Button>
             ) : null}
-          </div>
-        </Field>
-      </FieldGroup>
-      <Can I="update" a="CertificateTemplate">
-        <Button type="submit" disabled={save.isPending}>
-          {save.isPending ? t("Saving…") : t("Save template")}
-        </Button>
+          </>
+        )}
       </Can>
     </form>
   )

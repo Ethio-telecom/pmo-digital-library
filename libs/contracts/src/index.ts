@@ -969,7 +969,6 @@ export const CERTIFICATE_LOGO_MAX_BYTES = 2 * 1024 * 1024
 export const CERTIFICATE_LOGO_ALLOWED_MIME = [
   "image/png",
   "image/jpeg",
-  "image/webp",
 ] as const
 
 export const certificateTemplateInputSchema = z.object({

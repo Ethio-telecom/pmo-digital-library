@@ -31,6 +31,7 @@ const pageTitles = [
   { to: "/profile", title: "My Profile" },
   { to: "/settings/users", title: "Users" },
   { to: "/settings/roles", title: "Roles" },
+  { to: "/settings/certificate-template", title: "Certificate template" },
   { to: "/audit-logs", title: "Audit Logs" },
   { to: "/notifications", title: "Notifications" },
 ] as const

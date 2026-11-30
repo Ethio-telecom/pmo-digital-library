@@ -229,10 +229,16 @@ function CertificateBanner({
         variant="outline"
         size="xs"
         onClick={async () => {
+          const tab = window.open("about:blank", "_blank", "noopener,noreferrer")
           try {
             const { url } = await getCertificatePdfUrl(certificate.id)
-            window.open(url, "_blank", "noopener,noreferrer")
+            if (tab) {
+              tab.location.href = url
+            } else {
+              window.location.assign(url)
+            }
           } catch (error) {
+            tab?.close()
             toast.error(
               error instanceof Error
                 ? error.message

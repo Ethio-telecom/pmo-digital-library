@@ -17,7 +17,7 @@ import {
   employee,
   user,
 } from "@et/db"
-import { HttpStatus, Inject, Injectable } from "@nestjs/common"
+import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common"
 import {
   and,
   asc,
@@ -95,7 +95,8 @@ function serializeCertificate<
     course: { code: string; title: string } | null
   },
 >(row: T) {
-  const { employee: emp, course: crs, ...rest } = row
+  const { employee: emp, course: crs, pdfObjectKey: _pdfObjectKey, ...rest } =
+    row as T & { pdfObjectKey?: string | null }
   return {
     ...rest,
     employeeNumber: emp?.employeeNumber ?? "",
@@ -117,6 +118,8 @@ function serializeTemplate(row: typeof certificateTemplate.$inferSelect) {
 
 @Injectable()
 export class CertificatesService {
+  private readonly logger = new Logger(CertificatesService.name)
+
   constructor(
     @Inject(AuthzService) private readonly authz: AuthzService,
     @Inject(STORAGE) private readonly storage: StoragePort,
@@ -288,10 +291,7 @@ export class CertificatesService {
         contentType
       )
     ) {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "Logo must be a PNG, JPEG, or WebP image."
-      )
+      apiError(HttpStatus.BAD_REQUEST, "Logo must be a PNG or JPEG image.")
     }
     if (input.sizeBytes > CERTIFICATE_LOGO_MAX_BYTES) {
       apiError(
@@ -341,11 +341,19 @@ export class CertificatesService {
 
   /**
    * After-commit hook: render the PDF into object storage and persist
-   * `pdfObjectKey` on the certificate row. Safe to call repeatedly.
+   * `pdfObjectKey` on the certificate row. Failures are logged only — the
+   * enrollment already committed; `GET …/pdf` regenerates when the key is null.
    */
   async renderIssuedCertificatePdf(certificateId: string | null | undefined) {
     if (!certificateId) return
-    await this.renderAndStorePdf(certificateId)
+    try {
+      await this.renderAndStorePdf(certificateId)
+    } catch (error) {
+      this.logger.error(
+        `Certificate PDF render failed for ${certificateId}`,
+        error instanceof Error ? error.stack : error
+      )
+    }
   }
 
   async renderAndStorePdf(certificateId: string): Promise<string> {
@@ -426,7 +434,11 @@ export class CertificatesService {
   }
 
   private async acceptLogoObjectKey(actorId: string, objectKey: string) {
-    if (!objectKey.startsWith(`${LOGO_KEY_PREFIX}${actorId}/`)) {
+    const expected = new RegExp(
+      `^${LOGO_KEY_PREFIX}${actorId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/[0-9a-f-]{36}$`,
+      "i"
+    )
+    if (!expected.test(objectKey)) {
       apiError(HttpStatus.BAD_REQUEST, "Logo upload key is invalid.")
     }
     const head = await this.storage.headObject(objectKey)
@@ -439,10 +451,7 @@ export class CertificatesService {
         contentType
       )
     ) {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "Logo must be a PNG, JPEG, or WebP image."
-      )
+      apiError(HttpStatus.BAD_REQUEST, "Logo must be a PNG or JPEG image.")
     }
     if (
       head.sizeBytes != null &&
