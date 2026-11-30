@@ -125,11 +125,7 @@ test("assignments: create, submit, grade, late reject, completion gate", {
         acceptMimeTypes: ["application/pdf"],
       })
     )
-    assert.equal(
-      assignmentRes.status,
-      201,
-      await assignmentRes.clone().text()
-    )
+    assert.equal(assignmentRes.status, 201, await assignmentRes.clone().text())
     const assignment = (await assignmentRes.json()) as {
       id: string
       requiredForCompletion: boolean
@@ -287,7 +283,11 @@ test("assignments: create, submit, grade, late reject, completion gate", {
       learner.cookie,
       { method: "POST" }
     )
-    assert.equal(completeLesson.status, 201, await completeLesson.clone().text())
+    assert.equal(
+      completeLesson.status,
+      201,
+      await completeLesson.clone().text()
+    )
     const early = (await completeLesson.json()) as { completed: boolean }
     assert.equal(early.completed, false)
 

@@ -1,8 +1,5 @@
 import type { EmployeeInput, EmployeeUpdateInput, Page } from "@et/contracts"
-import {
-  employeeInputSchema,
-  employeeUpdateInputSchema,
-} from "@et/contracts"
+import { employeeInputSchema, employeeUpdateInputSchema } from "@et/contracts"
 import { queryOptions } from "@tanstack/react-query"
 import { api, json } from "@/lib/api"
 import { type ListQuery, listQueryString } from "@/lib/table-search-params"

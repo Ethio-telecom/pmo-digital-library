@@ -7,10 +7,7 @@ import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { SectionsTable } from "@/features/sections"
 import { formatRecordDate } from "@/lib/format"
-import {
-  type Department,
-  departmentQueryOptions,
-} from "./departments-api"
+import { type Department, departmentQueryOptions } from "./departments-api"
 import { DepartmentsForm } from "./departments-form"
 
 export function DepartmentDetails({ departmentId }: { departmentId: string }) {

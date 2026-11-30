@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button"
 import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { AssignmentForm } from "./assignment-form"
-import { SubmissionGradeDialog } from "./submission-grade-dialog"
 import {
-  SUBMISSION_STATUS_LABELS,
   type AssignmentSubmission,
   type AssignmentSummary,
   assignmentSubmissionsQueryOptions,
   courseAssignmentsQueryOptions,
+  SUBMISSION_STATUS_LABELS,
 } from "./assignments-api"
+import { SubmissionGradeDialog } from "./submission-grade-dialog"
 
 export function CourseAssignments({ courseId }: { courseId: string }) {
   const { t } = useI18n()

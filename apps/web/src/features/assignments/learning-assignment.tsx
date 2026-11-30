@@ -9,9 +9,9 @@ import { Field, FieldLabel } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import {
-  SUBMISSION_STATUS_LABELS,
   getLearnerSubmissionFileUrl,
   learnerAssignmentQueryOptions,
+  SUBMISSION_STATUS_LABELS,
   uploadAssignmentFile,
   upsertAssignmentSubmission,
 } from "./assignments-api"
@@ -161,8 +161,7 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
   const hasFile = file != null || data.submission?.objectKey != null
   const canSubmit = (hasText || hasFile) && !editingLocked
   const accept =
-    data.acceptMimeTypes?.join(",") ??
-    ASSIGNMENT_DEFAULT_ACCEPT_MIME.join(",")
+    data.acceptMimeTypes?.join(",") ?? ASSIGNMENT_DEFAULT_ACCEPT_MIME.join(",")
 
   return (
     <div className="flex flex-col gap-3 border-t pt-3">
@@ -226,9 +225,7 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-xs text-muted-foreground">
               {t("File attached")}
-              {data.submission.mimeType
-                ? ` · ${data.submission.mimeType}`
-                : ""}
+              {data.submission.mimeType ? ` · ${data.submission.mimeType}` : ""}
             </p>
             <Button
               type="button"
@@ -237,7 +234,8 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
               className="h-auto px-0 text-xs"
               onClick={async () => {
                 try {
-                  const { url } = await getLearnerSubmissionFileUrl(assignmentId)
+                  const { url } =
+                    await getLearnerSubmissionFileUrl(assignmentId)
                   window.open(url, "_blank", "noopener,noreferrer")
                 } catch (openError) {
                   toast.error(

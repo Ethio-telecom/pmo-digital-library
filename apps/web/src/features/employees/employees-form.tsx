@@ -129,17 +129,14 @@ export function EmployeesForm({
     onSubmit: async ({ value }) => {
       try {
         await saveEmployee.mutateAsync(value)
-        toast.success(
-          editing ? t("Employee updated") : t("Employee created"),
-          { description: value.employeeNumber }
-        )
+        toast.success(editing ? t("Employee updated") : t("Employee created"), {
+          description: value.employeeNumber,
+        })
         dialog.setOpen(false)
         form.reset(blankValues)
       } catch (error) {
         toast.error(
-          error instanceof Error
-            ? error.message
-            : t("Unable to save employee")
+          error instanceof Error ? error.message : t("Unable to save employee")
         )
       }
     },
@@ -289,9 +286,7 @@ export function EmployeesForm({
                   field.state.meta.isTouched && !field.state.meta.isValid
                 return (
                   <Field data-invalid={isInvalid}>
-                    <FieldLabel htmlFor={field.name}>
-                      {t("Section")}
-                    </FieldLabel>
+                    <FieldLabel htmlFor={field.name}>{t("Section")}</FieldLabel>
                     <Select
                       items={sectionItems}
                       value={field.state.value}

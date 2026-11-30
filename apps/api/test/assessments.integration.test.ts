@@ -144,11 +144,7 @@ test("assessments: author, attempt, auto/manual grade, release, completion gate"
         ],
       })
     )
-    assert.equal(
-      assessmentRes.status,
-      201,
-      await assessmentRes.clone().text()
-    )
+    assert.equal(assessmentRes.status, 201, await assessmentRes.clone().text())
     const assessment = (await assessmentRes.json()) as {
       id: string
       questions: Array<{
@@ -197,7 +193,9 @@ test("assessments: author, attempt, auto/manual grade, release, completion gate"
       assessment: { questions: unknown[] }
     }
     assert.equal(attempt.status, "in_progress")
-    assert.ok(!("correctOptionId" in (attempt.assessment.questions[0] as object)))
+    assert.ok(
+      !("correctOptionId" in (attempt.assessment.questions[0] as object))
+    )
 
     const save = await request(
       `/api/v1/learning/attempts/${attempt.id}/answers`,

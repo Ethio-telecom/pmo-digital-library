@@ -14,4 +14,3 @@ import { EnrollmentsService } from "./enrollments.service.js"
   exports: [EnrollmentsService],
 })
 export class EnrollmentsModule {}
-

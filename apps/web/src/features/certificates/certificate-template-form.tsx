@@ -15,9 +15,9 @@ import { Input } from "@/components/ui/input"
 import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import {
+  type CertificateTemplate,
   certificateTemplateInputSchema,
   certificateTemplateQueryOptions,
-  type CertificateTemplate,
   updateCertificateTemplate,
   uploadCertificateLogo,
 } from "./certificate-template-api"
@@ -33,7 +33,9 @@ function templateValues(template: CertificateTemplate) {
 export function CertificateTemplateForm() {
   const { t } = useI18n()
   const queryClient = useQueryClient()
-  const { data: template, isLoading } = useQuery(certificateTemplateQueryOptions)
+  const { data: template, isLoading } = useQuery(
+    certificateTemplateQueryOptions
+  )
   const [pendingLogoObjectKey, setPendingLogoObjectKey] = React.useState<
     string | null | undefined
   >(undefined)

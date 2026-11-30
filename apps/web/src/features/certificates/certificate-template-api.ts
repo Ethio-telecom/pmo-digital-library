@@ -1,8 +1,8 @@
 import {
   CERTIFICATE_LOGO_ALLOWED_MIME,
   CERTIFICATE_LOGO_MAX_BYTES,
-  certificateTemplateInputSchema,
   type CertificateTemplateInput,
+  certificateTemplateInputSchema,
 } from "@et/contracts"
 import { queryOptions } from "@tanstack/react-query"
 import { api, json } from "@/lib/api"
@@ -49,14 +49,10 @@ export async function uploadCertificateLogo(file: File): Promise<string> {
       contentType as (typeof CERTIFICATE_LOGO_ALLOWED_MIME)[number]
     )
   ) {
-    throw new Error(
-      `Logo must be ${CERTIFICATE_LOGO_ALLOWED_MIME.join(", ")}.`
-    )
+    throw new Error(`Logo must be ${CERTIFICATE_LOGO_ALLOWED_MIME.join(", ")}.`)
   }
   if (file.size > CERTIFICATE_LOGO_MAX_BYTES) {
-    throw new Error(
-      `Logo must be at most ${CERTIFICATE_LOGO_MAX_BYTES} bytes.`
-    )
+    throw new Error(`Logo must be at most ${CERTIFICATE_LOGO_MAX_BYTES} bytes.`)
   }
   const presign = await createCertificateLogoUploadUrl({
     filename: file.name,
@@ -72,8 +68,8 @@ export async function uploadCertificateLogo(file: File): Promise<string> {
   return presign.objectKey
 }
 
-export { certificateTemplateInputSchema }
 export type { CertificateTemplateInput }
+export { certificateTemplateInputSchema }
 
 export const certificateTemplateQueryOptions = queryOptions({
   queryKey: ["certificate-template"] as const,

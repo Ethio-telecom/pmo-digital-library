@@ -84,17 +84,15 @@ export class LearningController {
   @UsePermision("create", "Enrollment")
   selfEnroll(
     @Session() session: UserSession,
-    @Body({ schema: learningEnrollmentInputSchema }) body: LearningEnrollmentInput
+    @Body({ schema: learningEnrollmentInputSchema })
+    body: LearningEnrollmentInput
   ) {
     return this.enrollments.selfEnroll(session.user.id, body)
   }
 
   @Get("my-courses")
   @UsePermision("read", "Enrollment")
-  myCourses(
-    @Session() session: UserSession,
-    @Conditions() conditions: SQL
-  ) {
+  myCourses(@Session() session: UserSession, @Conditions() conditions: SQL) {
     return this.enrollments.myCourses(session.user.id, conditions)
   }
 
@@ -105,11 +103,7 @@ export class LearningController {
     @Param("courseId") courseId: string,
     @Conditions() conditions: SQL
   ) {
-    return this.enrollments.learnerCourse(
-      session.user.id,
-      courseId,
-      conditions
-    )
+    return this.enrollments.learnerCourse(session.user.id, courseId, conditions)
   }
 
   @Post("lessons/:lessonId/complete")

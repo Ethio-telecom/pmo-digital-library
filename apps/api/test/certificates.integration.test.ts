@@ -334,7 +334,11 @@ test("certificate issuance and verification: auto-issued once, verifiable, scope
       "/api/v1/certificate-template",
       learnerA.cookie
     )
-    assert.equal(templateGetLearner.status, 403, await templateGetLearner.text())
+    assert.equal(
+      templateGetLearner.status,
+      403,
+      await templateGetLearner.text()
+    )
     const templatePutLearner = await request(
       "/api/v1/certificate-template",
       learnerA.cookie,
@@ -343,7 +347,11 @@ test("certificate issuance and verification: auto-issued once, verifiable, scope
         issuerName: "Hijacked",
       })
     )
-    assert.equal(templatePutLearner.status, 403, await templatePutLearner.text())
+    assert.equal(
+      templatePutLearner.status,
+      403,
+      await templatePutLearner.text()
+    )
 
     const pdfMeta = await request(
       `/api/v1/certificates/${cert.id}/pdf`,

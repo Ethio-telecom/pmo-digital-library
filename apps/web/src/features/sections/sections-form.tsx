@@ -35,11 +35,7 @@ import { Can } from "@/features/authz"
 import { employeesQueryOptions } from "@/features/employees/employees-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
-import {
-  createSection,
-  type Section,
-  updateSection,
-} from "./sections-api"
+import { createSection, type Section, updateSection } from "./sections-api"
 
 const formSchema = z.object({
   name: z
@@ -112,17 +108,14 @@ export function SectionsForm({
     onSubmit: async ({ value }) => {
       try {
         await saveSection.mutateAsync(value)
-        toast.success(
-          editing ? t("Section updated") : t("Section created"),
-          { description: value.name }
-        )
+        toast.success(editing ? t("Section updated") : t("Section created"), {
+          description: value.name,
+        })
         dialog.setOpen(false)
         form.reset(blankValues)
       } catch (error) {
         toast.error(
-          error instanceof Error
-            ? error.message
-            : t("Unable to save section")
+          error instanceof Error ? error.message : t("Unable to save section")
         )
       }
     },
@@ -161,7 +154,9 @@ export function SectionsForm({
             {editing ? t("Edit Section") : t("Add Section")}
           </DialogTitle>
           <DialogDescription>
-            {t("Group employees within a department and assign a section manager.")}
+            {t(
+              "Group employees within a department and assign a section manager."
+            )}
           </DialogDescription>
         </DialogHeader>
         <form

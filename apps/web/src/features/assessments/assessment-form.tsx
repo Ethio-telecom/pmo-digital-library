@@ -34,9 +34,9 @@ import { useI18n } from "@/features/i18n/i18n-provider"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
 import {
   type AssessmentDetail,
+  createAssessment,
   QUESTION_TYPE_LABELS,
   QUESTION_TYPES,
-  createAssessment,
   updateAssessment,
 } from "./assessments-api"
 
@@ -144,9 +144,7 @@ export function AssessmentForm({
   const dialog = useDialogOpen(openProp, onOpenChange)
   const { open } = dialog
   const queryClient = useQueryClient()
-  const formId = isEdit
-    ? `assessment-form-${assessment.id}`
-    : "assessment-form"
+  const formId = isEdit ? `assessment-form-${assessment.id}` : "assessment-form"
 
   const save = useMutation({
     mutationFn: (value: FormValues) => {
@@ -218,9 +216,7 @@ export function AssessmentForm({
                     value={field.state.value}
                     disabled={softOnly}
                     onBlur={field.handleBlur}
-                    onChange={(event) =>
-                      field.handleChange(event.target.value)
-                    }
+                    onChange={(event) => field.handleChange(event.target.value)}
                   />
                   <FieldError errors={field.state.meta.errors} />
                 </Field>
@@ -401,8 +397,7 @@ export function AssessmentForm({
                                             />
                                           )}
                                         </form.Field>
-                                        {optionsField.state.value.length >
-                                        2 ? (
+                                        {optionsField.state.value.length > 2 ? (
                                           <Button
                                             type="button"
                                             size="icon-sm"

@@ -582,7 +582,13 @@ export const assessmentInputSchema = z
     lessonId: optionalIdSchema,
     passingScorePercent: z.number().int().min(0).max(100).default(70),
     maxAttempts: z.number().int().min(1).max(100).nullable().optional(),
-    timeLimitSeconds: z.number().int().min(30).max(86_400).nullable().optional(),
+    timeLimitSeconds: z
+      .number()
+      .int()
+      .min(30)
+      .max(86_400)
+      .nullable()
+      .optional(),
     availableFrom: z.coerce.date().nullable().optional(),
     availableUntil: z.coerce.date().nullable().optional(),
     requiredForCompletion: z.boolean().default(false),

@@ -196,7 +196,9 @@ export function AssignmentForm({
               <form.Field name="title">
                 {(field) => (
                   <Field data-invalid={field.state.meta.errors.length > 0}>
-                    <FieldLabel htmlFor="assignment-title">{t("Title")}</FieldLabel>
+                    <FieldLabel htmlFor="assignment-title">
+                      {t("Title")}
+                    </FieldLabel>
                     <Input
                       id="assignment-title"
                       value={field.state.value}
@@ -288,7 +290,9 @@ export function AssignmentForm({
                           <SelectItem value="org_default">
                             {t("Organization media allowlist")}
                           </SelectItem>
-                          <SelectItem value="pdf_only">{t("PDF only")}</SelectItem>
+                          <SelectItem value="pdf_only">
+                            {t("PDF only")}
+                          </SelectItem>
                         </SelectGroup>
                       </SelectContent>
                     </Select>
