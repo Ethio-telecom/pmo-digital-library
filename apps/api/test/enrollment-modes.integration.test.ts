@@ -171,7 +171,11 @@ test("self-enrollment, approval, prerequisites, invite-only", {
       json("PATCH", { sectionId: sectionBId })
     )
 
-    const openCourse = await makePublishedCourse(admin.cookie, "OPEN-101", "open")
+    const openCourse = await makePublishedCourse(
+      admin.cookie,
+      "OPEN-101",
+      "open"
+    )
     const approvalCourse = await makePublishedCourse(
       admin.cookie,
       "APPR-101",
@@ -239,7 +243,10 @@ test("self-enrollment, approval, prerequisites, invite-only", {
       { method: "POST" }
     )
     assert.equal(approved.status, 201, await approved.clone().text())
-    assert.equal(((await approved.json()) as { status: string }).status, "active")
+    assert.equal(
+      ((await approved.json()) as { status: string }).status,
+      "active"
+    )
 
     // After approve, content is available.
     assert.equal(
@@ -327,7 +334,10 @@ test("self-enrollment, approval, prerequisites, invite-only", {
       json("POST", { courseId: gatedCourse })
     )
     assert.equal(gatedOk.status, 201, await gatedOk.clone().text())
-    assert.equal(((await gatedOk.json()) as { status: string }).status, "active")
+    assert.equal(
+      ((await gatedOk.json()) as { status: string }).status,
+      "active"
+    )
 
     // Catalog lists open/approval courses with eligibility flags.
     const catalog = await request("/api/v1/learning/catalog", learnerA.cookie)

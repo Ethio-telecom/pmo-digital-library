@@ -199,7 +199,8 @@ function orderLessonsByCourse(
 export class EnrollmentsService {
   constructor(
     @Inject(AuthzService) private readonly authz: AuthzService,
-    @Inject(CertificatesService) private readonly certificates: CertificatesService,
+    @Inject(CertificatesService)
+    private readonly certificates: CertificatesService,
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
@@ -208,11 +209,7 @@ export class EnrollmentsService {
   }
 
   async page(actorId: string, query: EnrollmentListQuery, conditions: SQL) {
-    const scoped = await enrollmentOrgScope(
-      this.authz,
-      actorId,
-      conditions
-    )
+    const scoped = await enrollmentOrgScope(this.authz, actorId, conditions)
     const filters: SQL[] = [scoped]
     if (query.search) {
       const like = `%${escapeLike(query.search)}%`
@@ -408,12 +405,10 @@ export class EnrollmentsService {
         enrolledAt: new Date(),
         createdBy: actorId,
       }
-      await this.authz.assert(
-        actorId,
-        "create",
-        an("Enrollment", candidate),
-        ["courseId", "employeeId"]
-      )
+      await this.authz.assert(actorId, "create", an("Enrollment", candidate), [
+        "courseId",
+        "employeeId",
+      ])
 
       const [row] = await tx
         .insert(enrollment)
@@ -508,10 +503,7 @@ export class EnrollmentsService {
       const isAdmin =
         ability.can("manage", "all") || ability.can("manage", "Enrollment")
       if (!isAdmin) {
-        const manages = await actorManagesEmployee(
-          actorId,
-          existing.employeeId
-        )
+        const manages = await actorManagesEmployee(actorId, existing.employeeId)
         if (!manages) {
           apiError(
             HttpStatus.FORBIDDEN,
@@ -570,7 +562,10 @@ export class EnrollmentsService {
         .returning()
 
       if (!row) {
-        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to update enrollment")
+        apiError(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Unable to update enrollment"
+        )
       }
 
       const courseRow = await tx.query.course.findFirst({

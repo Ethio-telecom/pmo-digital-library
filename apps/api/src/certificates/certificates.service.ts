@@ -95,8 +95,12 @@ function serializeCertificate<
     course: { code: string; title: string } | null
   },
 >(row: T) {
-  const { employee: emp, course: crs, pdfObjectKey: _pdfObjectKey, ...rest } =
-    row as T & { pdfObjectKey?: string | null }
+  const {
+    employee: emp,
+    course: crs,
+    pdfObjectKey: _pdfObjectKey,
+    ...rest
+  } = row as T & { pdfObjectKey?: string | null }
   return {
     ...rest,
     employeeNumber: emp?.employeeNumber ?? "",
@@ -325,8 +329,7 @@ export class CertificatesService {
     }
     await this.authz.assert(actorId, "read", an("Certificate", row))
 
-    const objectKey =
-      row.pdfObjectKey ?? (await this.renderAndStorePdf(row.id))
+    const objectKey = row.pdfObjectKey ?? (await this.renderAndStorePdf(row.id))
     if (!objectKey) {
       apiError(HttpStatus.NOT_FOUND, "Certificate PDF is not available")
     }
@@ -453,10 +456,7 @@ export class CertificatesService {
     ) {
       apiError(HttpStatus.BAD_REQUEST, "Logo must be a PNG or JPEG image.")
     }
-    if (
-      head.sizeBytes != null &&
-      head.sizeBytes > CERTIFICATE_LOGO_MAX_BYTES
-    ) {
+    if (head.sizeBytes != null && head.sizeBytes > CERTIFICATE_LOGO_MAX_BYTES) {
       apiError(
         HttpStatus.BAD_REQUEST,
         `Logo must be at most ${CERTIFICATE_LOGO_MAX_BYTES} bytes.`

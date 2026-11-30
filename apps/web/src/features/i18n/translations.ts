@@ -182,8 +182,7 @@ export const amharic: Record<string, string> = {
     "የሠራተኛ ቁጥር ወይም የክፍል ምደባ ያዘምኑ።",
   "Update the employee number or section assignment.":
     "የሠራተኛ ቁጥር ወይም የክፍለ ክፍል ምደባ ያዘምኑ።",
-  "The linked account cannot be changed here.":
-    "የተገናኘው መለያ እዚህ መቀየር አይቻልም።",
+  "The linked account cannot be changed here.": "የተገናኘው መለያ እዚህ መቀየር አይቻልም።",
   "Select a manager": "አስተዳዳሪ ይምረጡ",
   "Select a department": "ክፍል ይምረጡ",
   "Select a section": "ክፍለ ክፍል ይምረጡ",

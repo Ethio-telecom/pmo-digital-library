@@ -46,11 +46,7 @@ export interface StoragePort {
    * download so a long video does not expire mid-playback.
    */
   presignStream(key: string, options: { contentType: string }): Promise<string>
-  putObject(
-    key: string,
-    body: Buffer,
-    contentType: string
-  ): Promise<void>
+  putObject(key: string, body: Buffer, contentType: string): Promise<void>
   getObject(
     key: string
   ): Promise<{ body: Buffer; contentType: string | null } | null>
@@ -178,10 +174,7 @@ export class MemoryStorage implements StoragePort {
   /** Writes bytes from a browser/dev PUT into memory and optional disk. */
   writeObject(key: string, body: Buffer, contentType: string | null) {
     const existing = this.objects.get(key)
-    if (
-      existing?.sizeBytes != null &&
-      body.byteLength > existing.sizeBytes
-    ) {
+    if (existing?.sizeBytes != null && body.byteLength > existing.sizeBytes) {
       throw new Error(
         `Upload exceeds declared size (${body.byteLength} > ${existing.sizeBytes}).`
       )

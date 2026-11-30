@@ -1,30 +1,30 @@
 import { AuthzService, an } from "@et/authz"
 import {
   ASSIGNMENT_DEFAULT_ACCEPT_MIME,
-  MEDIA_MAX_BYTES,
   type AssignmentInput,
   type AssignmentSubmissionInput,
   type AssignmentSubmissionUploadUrlInput,
   type AssignmentUpdateInput,
   type GradeAssignmentSubmissionInput,
+  MEDIA_MAX_BYTES,
 } from "@et/contracts"
 import {
   assignment,
   assignmentSubmission,
   course,
+  courseResource,
   type DatabaseTransaction,
   db,
   enrollment,
-  organizationStorage,
-  courseResource,
   lessonVideo,
+  organizationStorage,
   storagePendingUpload,
 } from "@et/db"
-import { HttpStatus, Inject, Injectable, forwardRef } from "@nestjs/common"
+import { forwardRef, HttpStatus, Inject, Injectable } from "@nestjs/common"
 import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
-import { env } from "../env.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
+import { env } from "../env.js"
 import { apiError } from "../http/api-error.js"
 import { STORAGE, type StoragePort } from "../media/storage.js"
 
@@ -220,11 +220,7 @@ export class AssignmentsService {
       row.courseId,
       conditions
     )
-    await this.authz.assert(
-      actorId,
-      "update",
-      an("Enrollment", enrollmentRow)
-    )
+    await this.authz.assert(actorId, "update", an("Enrollment", enrollmentRow))
     this.assertCanSubmit(row)
     this.validateUpload(row, {
       contentType: input.contentType,
@@ -268,11 +264,7 @@ export class AssignmentsService {
       row.courseId,
       conditions
     )
-    await this.authz.assert(
-      actorId,
-      "update",
-      an("Enrollment", enrollmentRow)
-    )
+    await this.authz.assert(actorId, "update", an("Enrollment", enrollmentRow))
     this.assertCanSubmit(row)
 
     let mimeType: string | null = null
@@ -292,7 +284,10 @@ export class AssignmentsService {
       }
       const info = await this.storage.headObject(input.objectKey)
       if (!info) {
-        apiError(HttpStatus.BAD_REQUEST, "The uploaded file could not be found.")
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "The uploaded file could not be found."
+        )
       }
       mimeType = info.contentType ?? ""
       sizeBytes = info.sizeBytes ?? 0

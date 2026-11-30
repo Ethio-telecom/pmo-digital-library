@@ -57,10 +57,7 @@ export async function enrollmentOrgScope(
         )
       )
   )
-  return and(
-    conditions,
-    or(inManagedOrg, eq(enrollment.employeeId, actorId))!
-  )!
+  return and(conditions, or(inManagedOrg, eq(enrollment.employeeId, actorId))!)!
 }
 
 /**

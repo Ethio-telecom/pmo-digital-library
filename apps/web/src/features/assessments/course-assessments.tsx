@@ -4,7 +4,12 @@ import {
   useQueryClient,
   useSuspenseQuery,
 } from "@tanstack/react-query"
-import { ListChecksIcon, PlusIcon, SquarePenIcon, Trash2Icon } from "lucide-react"
+import {
+  ListChecksIcon,
+  PlusIcon,
+  SquarePenIcon,
+  Trash2Icon,
+} from "lucide-react"
 import { useState } from "react"
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog"
 import { Badge } from "@/components/ui/badge"
@@ -12,17 +17,17 @@ import { Button } from "@/components/ui/button"
 import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { AssessmentForm } from "./assessment-form"
-import { AttemptGradeDialog } from "./attempt-grade-dialog"
 import {
-  ATTEMPT_STATUS_LABELS,
   type AssessmentDetail,
   type AssessmentSummary,
+  ATTEMPT_STATUS_LABELS,
   type AttemptSummary,
   assessmentAttemptsQueryOptions,
   assessmentQueryOptions,
   courseAssessmentsQueryOptions,
   deleteAssessment,
 } from "./assessments-api"
+import { AttemptGradeDialog } from "./attempt-grade-dialog"
 
 export function CourseAssessments({ courseId }: { courseId: string }) {
   const { t } = useI18n()

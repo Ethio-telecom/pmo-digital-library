@@ -82,10 +82,7 @@ export class DevObjectsController {
 
     if (disposition === "attachment") {
       const safeName = filename?.replaceAll(/["\r\n]/g, "") || "download"
-      res.setHeader(
-        "Content-Disposition",
-        `attachment; filename="${safeName}"`
-      )
+      res.setHeader("Content-Disposition", `attachment; filename="${safeName}"`)
     } else {
       res.setHeader("Content-Disposition", "inline")
     }

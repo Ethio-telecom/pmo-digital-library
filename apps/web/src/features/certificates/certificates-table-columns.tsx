@@ -11,9 +11,9 @@ import { Button } from "@/components/ui/button"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { formatRecordDate } from "@/lib/format"
 import {
-  getCertificatePdfUrl,
   type Certificate,
   type CertificateStatus,
+  getCertificatePdfUrl,
 } from "./certificates-api"
 
 /** The Certificates list's URL state; the server searches, filters and sorts. */

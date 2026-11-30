@@ -2,7 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { CheckIcon, XIcon } from "lucide-react"
 import { useState } from "react"
 import { toast } from "sonner"
-import { ConfirmDeleteDialog, RecordName } from "@/components/confirm-delete-dialog"
+import {
+  ConfirmDeleteDialog,
+  RecordName,
+} from "@/components/confirm-delete-dialog"
 import { Button } from "@/components/ui/button"
 import { Can } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
@@ -39,7 +42,9 @@ export function EnrollmentDecisionActions({
     },
     onError: (error) =>
       toast.error(
-        error instanceof Error ? error.message : t("Unable to approve enrollment")
+        error instanceof Error
+          ? error.message
+          : t("Unable to approve enrollment")
       ),
   })
 

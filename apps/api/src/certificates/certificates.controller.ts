@@ -17,7 +17,11 @@ import {
   Put,
   Query,
 } from "@nestjs/common"
-import { AllowAnonymous, Session, type UserSession } from "@thallesp/nestjs-better-auth"
+import {
+  AllowAnonymous,
+  Session,
+  type UserSession,
+} from "@thallesp/nestjs-better-auth"
 import type { SQL } from "drizzle-orm"
 import { CertificatesService } from "./certificates.service.js"
 
