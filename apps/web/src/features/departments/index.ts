@@ -1,4 +1,5 @@
 export * from "./departments-api"
+export * from "./departments-details"
 export * from "./departments-form"
 export * from "./departments-table"
 export * from "./departments-table-columns"

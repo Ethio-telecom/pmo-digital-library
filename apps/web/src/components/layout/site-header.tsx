@@ -15,6 +15,7 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { useAppAbility } from "@/features/authz"
 import { courseQueryOptions } from "@/features/courses/courses-api"
+import { departmentQueryOptions } from "@/features/departments/departments-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { LanguageSelect } from "@/features/i18n/language-select" // feature:i18n
 import { NotificationBell } from "@/features/notifications/notification-bell"
@@ -40,14 +41,33 @@ export function SiteHeader() {
   const ability = useAppAbility()
   const courseMatch = matchRoute({ to: "/courses/$courseId" })
   const courseId = courseMatch ? courseMatch.courseId : ""
+  const departmentMatch = matchRoute({ to: "/departments/$departmentId" })
+  const departmentId = departmentMatch ? departmentMatch.departmentId : ""
   const { data: course } = useQuery({
     ...courseQueryOptions(courseId),
     enabled: Boolean(courseId) && ability.can("read", "Course"),
   })
+  const { data: department } = useQuery({
+    ...departmentQueryOptions(departmentId),
+    enabled: Boolean(departmentId) && ability.can("read", "Department"),
+  })
   const title =
     pageTitles.find((page) => matchRoute({ to: page.to, fuzzy: true }))
       ?.title ?? "PMO Office"
-  const detailTitle = courseId ? (course?.title ?? t("Course")) : null
+  const detail =
+    courseId != null && courseId !== ""
+      ? {
+          listTo: "/courses" as const,
+          listLabel: t("Courses"),
+          title: course?.title ?? t("Course"),
+        }
+      : departmentId != null && departmentId !== ""
+        ? {
+            listTo: "/departments" as const,
+            listLabel: t("Departments"),
+            title: department?.name ?? t("Department"),
+          }
+        : null
 
   return (
     <header className="flex h-(--header-height) shrink-0 items-center gap-2 border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
@@ -57,18 +77,18 @@ export function SiteHeader() {
           orientation="vertical"
           className="mx-2 h-4 data-vertical:self-auto"
         />
-        {detailTitle ? (
+        {detail ? (
           <Breadcrumb className="min-w-0">
             <BreadcrumbList className="flex-nowrap text-base font-medium">
               <BreadcrumbItem className="shrink-0">
-                <BreadcrumbLink render={<Link to="/courses" />}>
-                  {t("Courses")}
+                <BreadcrumbLink render={<Link to={detail.listTo} />}>
+                  {detail.listLabel}
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator />
               <BreadcrumbItem className="min-w-0">
-                <BreadcrumbPage className="block truncate" title={detailTitle}>
-                  {detailTitle}
+                <BreadcrumbPage className="block truncate" title={detail.title}>
+                  {detail.title}
                 </BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>

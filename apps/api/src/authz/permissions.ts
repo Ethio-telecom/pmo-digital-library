@@ -117,7 +117,7 @@ export const SEEDED_ROLES: SeedRole[] = [
     key: ROLE_MANAGER,
     name: "Manager",
     description:
-      "Department manager: read departments and employees in managed departments; approve enrollment requests for those learners (scope enforced in services).",
+      "Org manager: read departments/sections and employees in managed departments or sections; approve enrollment requests for those learners (scope enforced in services).",
     permissions: [
       {
         id: "perm_manager_read_department",
@@ -125,14 +125,19 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Department",
       },
       {
-        // Coarse read; employeeDepartmentScope intersects managed department ids
+        id: "perm_manager_read_section",
+        action: "read",
+        subject: "Section",
+      },
+      {
+        // Coarse read; employeeOrgScope intersects managed department/section ids
         // (fail-closed to self when the actor manages none).
         id: "perm_manager_read_employee",
         action: "read",
         subject: "Employee",
       },
       {
-        // Coarse; enrollmentDepartmentScope + approve/reject related-data checks.
+        // Coarse; enrollmentOrgScope + approve/reject related-data checks.
         id: "perm_manager_read_enrollment",
         action: "read",
         subject: "Enrollment",

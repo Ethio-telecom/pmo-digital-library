@@ -75,6 +75,8 @@ export function EmployeesTable() {
         }}
         columnLabels={{
           employeeNumber: "Employee number",
+          sectionName: "Section",
+          departmentName: "Department",
           createdAt: "Joined",
         }}
       >

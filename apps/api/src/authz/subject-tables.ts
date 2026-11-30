@@ -8,6 +8,7 @@ import {
   enrollment,
   permission,
   role,
+  section,
   user,
 } from "@et/db"
 
@@ -15,6 +16,7 @@ import {
 export const SUBJECT_TABLES = {
   Employee: employee,
   Department: department,
+  Section: section,
   Course: course,
   Enrollment: enrollment,
   Assessment: assessment,

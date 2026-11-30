@@ -7,6 +7,8 @@ export const amharic: Record<string, string> = {
   Employee: "ሠራተኛ",
   Departments: "ክፍሎች",
   Department: "ክፍል",
+  Sections: "ክፍለ ክፍሎች",
+  Section: "ክፍለ ክፍል",
   Enrollments: "ምዝገባዎች",
   Enrollment: "ምዝገባ",
   Certificates: "የምስክር ወረቀቶች",
@@ -145,36 +147,61 @@ export const amharic: Record<string, string> = {
   "No Courses Yet": "ገና ኮርሶች የሉም",
   "No Employees Yet": "ገና ሠራተኞች የሉም",
   "No Departments Yet": "ገና ክፍሎች የሉም",
+  "No Sections Yet": "ገና ክፍለ ክፍሎች የሉም",
   "No Enrollments Yet": "ገና ምዝገባዎች የሉም",
   "Add Department": "ክፍል ጨምር",
   "Edit Department": "ክፍል አርትዕ",
+  "Add Section": "ክፍለ ክፍል ጨምር",
+  "Edit Section": "ክፍለ ክፍል አርትዕ",
   "Department created": "ክፍሉ ተፈጥሯል",
   "Department updated": "ክፍሉ ተዘምኗል",
+  "Section created": "ክፍለ ክፍሉ ተፈጥሯል",
+  "Section updated": "ክፍለ ክፍሉ ተዘምኗል",
   "Unable to save department": "ክፍሉን ማስቀመጥ አልተቻለም",
+  "Unable to save section": "ክፍለ ክፍሉን ማስቀመጥ አልተቻለም",
   "Organize employees and assign a department manager.":
     "ሠራተኞችን ያደራጁ እና የክፍል አስተዳዳሪ ይመድቡ።",
+  "Group employees within a department and assign a section manager.":
+    "በክፍል ውስጥ ሠራተኞችን ይቧድኑ እና የክፍለ ክፍል አስተዳዳሪ ይመድቡ።",
   "Create a department to group employees and assign a manager.":
     "ሠራተኞችን ለመቧደን እና አስተዳዳሪ ለመመደብ ክፍል ይፍጠሩ።",
+  "Create a section to group employees within this department.":
+    "በዚህ ክፍል ውስጥ ሠራተኞችን ለመቧደን ክፍለ ክፍል ይፍጠሩ።",
   "Search departments by name": "ክፍሎችን በስም ፈልግ",
+  "Search sections by name": "ክፍለ ክፍሎችን በስም ፈልግ",
   "Clear Department Search": "የክፍል ፍለጋን አጥፋ",
+  "Clear Section Search": "የክፍለ ክፍል ፍለጋን አጥፋ",
   Manager: "አስተዳዳሪ",
   "No manager": "አስተዳዳሪ የለም",
   "No department": "ክፍል የለም",
+  "No section": "ክፍለ ክፍል የለም",
   "Edit Employee": "ሠራተኛ አርትዕ",
   "Employee updated": "ሠራተኛው ተዘምኗል",
   "Unable to save employee": "ሠራተኛውን ማስቀመጥ አልተቻለም",
   "Update the employee number or department assignment.":
     "የሠራተኛ ቁጥር ወይም የክፍል ምደባ ያዘምኑ።",
+  "Update the employee number or section assignment.":
+    "የሠራተኛ ቁጥር ወይም የክፍለ ክፍል ምደባ ያዘምኑ።",
   "The linked account cannot be changed here.":
     "የተገናኘው መለያ እዚህ መቀየር አይቻልም።",
   "Select a manager": "አስተዳዳሪ ይምረጡ",
   "Select a department": "ክፍል ይምረጡ",
+  "Select a section": "ክፍለ ክፍል ይምረጡ",
   "The manager can list employees in this department.":
     "አስተዳዳሪው በዚህ ክፍል ውስጥ ያሉ ሠራተኞችን ማየት ይችላል።",
+  "The manager can list employees in this section.":
+    "አስተዳዳሪው በዚህ ክፍለ ክፍል ውስጥ ያሉ ሠራተኞችን ማየት ይችላል።",
+  "Optional. Used for manager oversight.": "አማራጭ። ለአስተዳዳሪ ቁጥጥር ይጠቅማል።",
+  "Optional. Department is inferred from the section.":
+    "አማራጭ። ክፍሉ ከክፍለ ክፍሉ ይገኛል።",
+  "Department is required": "ክፍል ያስፈልጋል",
   "Save changes": "ለውጦችን አስቀምጥ",
   "Department name is required.": "የክፍል ስም ያስፈልጋል።",
   "Department name must be at most 120 characters.":
     "የክፍል ስም ከ120 ቁምፊዎች መብለጥ የለበትም።",
+  "Section name is required.": "የክፍለ ክፍል ስም ያስፈልጋል።",
+  "Section name must be at most 120 characters.":
+    "የክፍለ ክፍል ስም ከ120 ቁምፊዎች መብለጥ የለበትም።",
   "No Certificates Yet": "ገና የምስክር ወረቀቶች የሉም",
   "No Users Yet": "ገና ተጠቃሚዎች የሉም",
   "No Roles Yet": "ገና ሚናዎች የሉም",

@@ -12,6 +12,7 @@ export const employeeTableSearch = createTableSearch({
     { value: "employeeNumber", label: "Employee number" },
     { value: "name", label: "Name" },
     { value: "email", label: "Email" },
+    { value: "sectionName", label: "Section" },
     { value: "departmentName", label: "Department" },
     { value: "createdAt", label: "Joined", kind: "date" },
   ],
@@ -39,6 +40,14 @@ export function createEmployeesTableColumns() {
       header: "Email",
       cell: ({ row }) => (
         <span className="text-muted-foreground">{row.original.email}</span>
+      ),
+    }),
+    columnHelper.accessor("sectionName", {
+      header: "Section",
+      cell: ({ row }) => (
+        <span className="text-muted-foreground">
+          {row.original.sectionName ?? "—"}
+        </span>
       ),
     }),
     columnHelper.accessor("departmentName", {

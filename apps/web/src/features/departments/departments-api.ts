@@ -61,3 +61,9 @@ export const departmentPageQueryOptions = (query: ListQuery) =>
     queryKey: ["departments", "page", query] as const,
     queryFn: () => listDepartments(query),
   })
+
+export const departmentQueryOptions = (id: string) =>
+  queryOptions({
+    queryKey: ["departments", id] as const,
+    queryFn: () => getDepartment(id),
+  })

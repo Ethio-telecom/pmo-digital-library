@@ -32,8 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Can } from "@/features/authz"
-import { departmentsQueryOptions } from "@/features/departments/departments-api"
 import { useI18n } from "@/features/i18n/i18n-provider"
+import { sectionsQueryOptions } from "@/features/sections/sections-api"
 import { usersQueryOptions } from "@/features/users"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
 import type { Employee } from "./employees-api"
@@ -46,7 +46,7 @@ const createSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters."),
   userId: z.string().min(1, "User is required."),
-  departmentId: z.string(),
+  sectionId: z.string(),
 })
 
 const editSchema = z.object({
@@ -56,14 +56,14 @@ const editSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters."),
   userId: z.string(),
-  departmentId: z.string(),
+  sectionId: z.string(),
 })
 
 const NONE = "__none__"
 const blankValues = {
   employeeNumber: "",
   userId: "",
-  departmentId: NONE,
+  sectionId: NONE,
 }
 
 export function EmployeesForm({
@@ -86,36 +86,37 @@ export function EmployeesForm({
     ...usersQueryOptions,
     enabled: open && !editing,
   })
-  const { data: departments = [] } = useQuery({
-    ...departmentsQueryOptions,
+  const { data: sections = [] } = useQuery({
+    ...sectionsQueryOptions(),
     enabled: open,
   })
   const userItems = users.map((user) => ({
     label: `${user.name} — ${user.email}`,
     value: user.id,
   }))
-  const departmentItems = [
-    { label: t("No department"), value: NONE },
-    ...departments.map((department) => ({
-      label: department.name,
-      value: department.id,
+  const sectionItems = [
+    { label: t("No section"), value: NONE },
+    ...sections.map((section) => ({
+      label: section.departmentName
+        ? `${section.departmentName} / ${section.name}`
+        : section.name,
+      value: section.id,
     })),
   ]
   const formId = "employees-form"
   const saveEmployee = useMutation({
     mutationFn: async (value: z.output<typeof createSchema>) => {
-      const departmentId =
-        value.departmentId === NONE ? null : value.departmentId
+      const sectionId = value.sectionId === NONE ? null : value.sectionId
       if (employee) {
         return updateEmployee(employee.id, {
           employeeNumber: value.employeeNumber,
-          departmentId,
+          sectionId,
         })
       }
       return createEmployee({
         employeeNumber: value.employeeNumber,
         userId: value.userId,
-        departmentId,
+        sectionId,
       })
     },
     onSuccess: async () => {
@@ -151,7 +152,7 @@ export function EmployeesForm({
         ? {
             employeeNumber: employee.employeeNumber,
             userId: employee.id,
-            departmentId: employee.departmentId ?? NONE,
+            sectionId: employee.sectionId ?? NONE,
           }
         : blankValues
     )
@@ -179,7 +180,7 @@ export function EmployeesForm({
           </DialogTitle>
           <DialogDescription>
             {editing
-              ? t("Update the employee number or department assignment.")
+              ? t("Update the employee number or section assignment.")
               : t("Link a user account to an employee number.")}
           </DialogDescription>
         </DialogHeader>
@@ -282,17 +283,17 @@ export function EmployeesForm({
               />
             )}
             <form.Field
-              name="departmentId"
+              name="sectionId"
               children={(field) => {
                 const isInvalid =
                   field.state.meta.isTouched && !field.state.meta.isValid
                 return (
                   <Field data-invalid={isInvalid}>
                     <FieldLabel htmlFor={field.name}>
-                      {t("Department")}
+                      {t("Section")}
                     </FieldLabel>
                     <Select
-                      items={departmentItems}
+                      items={sectionItems}
                       value={field.state.value}
                       onValueChange={(value) => {
                         if (value != null) field.handleChange(value)
@@ -303,11 +304,11 @@ export function EmployeesForm({
                         className="w-full min-w-0"
                         aria-invalid={isInvalid}
                       >
-                        <SelectValue placeholder={t("Select a department")} />
+                        <SelectValue placeholder={t("Select a section")} />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
-                          {departmentItems.map((item) => (
+                          {sectionItems.map((item) => (
                             <SelectItem key={item.value} value={item.value}>
                               {item.label}
                             </SelectItem>
@@ -316,7 +317,7 @@ export function EmployeesForm({
                       </SelectContent>
                     </Select>
                     <FieldDescription>
-                      {t("Optional. Used for manager oversight.")}
+                      {t("Optional. Department is inferred from the section.")}
                     </FieldDescription>
                     {isInvalid && (
                       <FieldError errors={field.state.meta.errors} />

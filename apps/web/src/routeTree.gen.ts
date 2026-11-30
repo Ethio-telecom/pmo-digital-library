@@ -20,6 +20,7 @@ import { Route as MainCoursesIndexRouteImport } from './routes/_main/courses/ind
 import { Route as MainCoursesCourseIdRouteImport } from './routes/_main/courses/$courseId'
 import { Route as MainDashboardIndexRouteImport } from './routes/_main/dashboard/index'
 import { Route as MainDepartmentsIndexRouteImport } from './routes/_main/departments/index'
+import { Route as MainDepartmentsDepartmentIdRouteImport } from './routes/_main/departments/$departmentId'
 import { Route as MainEmployeesIndexRouteImport } from './routes/_main/employees/index'
 import { Route as MainEnrollmentsIndexRouteImport } from './routes/_main/enrollments/index'
 import { Route as MainLearningIndexRouteImport } from './routes/_main/learning/index'
@@ -86,6 +87,12 @@ const MainDepartmentsIndexRoute = MainDepartmentsIndexRouteImport.update({
   path: '/departments/',
   getParentRoute: () => MainRouteRoute,
 } as any)
+const MainDepartmentsDepartmentIdRoute =
+  MainDepartmentsDepartmentIdRouteImport.update({
+    id: '/departments/$departmentId',
+    path: '/departments/$departmentId',
+    getParentRoute: () => MainRouteRoute,
+  } as any)
 const MainEmployeesIndexRoute = MainEmployeesIndexRouteImport.update({
   id: '/employees/',
   path: '/employees/',
@@ -150,6 +157,7 @@ export interface FileRoutesByFullPath {
   '/certificates/verify': typeof CertificatesVerifyRoute
   '/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
+  '/departments/$departmentId': typeof MainDepartmentsDepartmentIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
   '/learning/catalog': typeof MainLearningCatalogRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
@@ -172,6 +180,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/certificates/verify': typeof CertificatesVerifyRoute
   '/courses/$courseId': typeof MainCoursesCourseIdRoute
+  '/departments/$departmentId': typeof MainDepartmentsDepartmentIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
   '/learning/catalog': typeof MainLearningCatalogRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
@@ -197,6 +206,7 @@ export interface FileRoutesById {
   '/certificates/verify': typeof CertificatesVerifyRoute
   '/_main/settings/roles': typeof MainSettingsRolesRouteRouteWithChildren
   '/_main/courses/$courseId': typeof MainCoursesCourseIdRoute
+  '/_main/departments/$departmentId': typeof MainDepartmentsDepartmentIdRoute
   '/_main/learning/$courseId': typeof MainLearningCourseIdRoute
   '/_main/learning/catalog': typeof MainLearningCatalogRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/certificates/verify'
     | '/settings/roles'
     | '/courses/$courseId'
+    | '/departments/$departmentId'
     | '/learning/$courseId'
     | '/learning/catalog'
     | '/audit-logs/'
@@ -244,6 +255,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/certificates/verify'
     | '/courses/$courseId'
+    | '/departments/$departmentId'
     | '/learning/$courseId'
     | '/learning/catalog'
     | '/audit-logs'
@@ -268,6 +280,7 @@ export interface FileRouteTypes {
     | '/certificates/verify'
     | '/_main/settings/roles'
     | '/_main/courses/$courseId'
+    | '/_main/departments/$departmentId'
     | '/_main/learning/$courseId'
     | '/_main/learning/catalog'
     | '/_main/audit-logs/'
@@ -372,6 +385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainDepartmentsIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
+    '/_main/departments/$departmentId': {
+      id: '/_main/departments/$departmentId'
+      path: '/departments/$departmentId'
+      fullPath: '/departments/$departmentId'
+      preLoaderRoute: typeof MainDepartmentsDepartmentIdRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
     '/_main/employees/': {
       id: '/_main/employees/'
       path: '/employees'
@@ -471,6 +491,7 @@ const MainSettingsRolesRouteRouteWithChildren =
 interface MainRouteRouteChildren {
   MainSettingsRolesRouteRoute: typeof MainSettingsRolesRouteRouteWithChildren
   MainCoursesCourseIdRoute: typeof MainCoursesCourseIdRoute
+  MainDepartmentsDepartmentIdRoute: typeof MainDepartmentsDepartmentIdRoute
   MainLearningCourseIdRoute: typeof MainLearningCourseIdRoute
   MainLearningCatalogRoute: typeof MainLearningCatalogRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
@@ -489,6 +510,7 @@ interface MainRouteRouteChildren {
 const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainSettingsRolesRouteRoute: MainSettingsRolesRouteRouteWithChildren,
   MainCoursesCourseIdRoute: MainCoursesCourseIdRoute,
+  MainDepartmentsDepartmentIdRoute: MainDepartmentsDepartmentIdRoute,
   MainLearningCourseIdRoute: MainLearningCourseIdRoute,
   MainLearningCatalogRoute: MainLearningCatalogRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,

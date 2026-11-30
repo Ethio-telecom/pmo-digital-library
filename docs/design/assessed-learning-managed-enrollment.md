@@ -14,13 +14,20 @@ Existing patterns reused and not redesigned: shared `employee.id = user.id`, CAS
 Additive changes across `learning-schema.ts` (and small satellite schemas if preferred for assessments/assignments). One or more generated migrations via `pnpm db:generate`; review enum alters and partial unique index rewrites carefully (Postgres enum add is additive; widening the enrollment partial unique index requires drop/recreate).
 
 ```ts
-// --- Org (S1) ---
+// --- Org (S1 / S1b) ---
 department(id PK, name text NOT NULL, managerId text NULL REFERENCES employee(id) ON DELETE SET NULL,
   createdAt, updatedAt)
   unique department_name_uidx(name)   // org-scoped later with CAP-22
 
-employee += departmentId text NULL REFERENCES department(id) ON DELETE SET NULL
-  index employee_department_idx(departmentId)
+section(id PK, departmentId NOT NULL REFERENCES department(id) ON DELETE CASCADE,
+  name text NOT NULL, managerId text NULL REFERENCES employee(id) ON DELETE SET NULL,
+  createdAt, updatedAt)
+  unique section_department_name_uidx(departmentId, name)
+  index section_department_idx(departmentId)
+
+employee += sectionId text NULL REFERENCES section(id) ON DELETE SET NULL
+  index employee_section_idx(sectionId)
+  // Department is inferred via section.departmentId (no employee.departmentId).
 
 // --- Course enrollment settings (S2) ---
 enrollmentMode = pgEnum("enrollment_mode", ["open", "approval", "invite_only"])
@@ -137,9 +144,12 @@ All under `/api/v1`. Session actor; `apiError` 4xx. Lists use `listQuerySchema` 
 | `GET /departments` | pageQuery | `{ items, total }` | 403 | read `Department` |
 | `POST /departments` | `{ name, managerId? }` | department | 400 dup name / unknown manager, 403 | create `Department` |
 | `PATCH /departments/:id` | `{ name?, managerId? }` | department | 400/403/404 | update `Department` |
-| `GET /employees` | + `departmentId?` | `{ items, total }` | 403 | read `Employee` (+ service scope for managers) |
-| `POST /employees` | `{ employeeNumber, userId, departmentId? }` | employee | 400/403 | create `Employee` |
-| `PATCH /employees/:id` | `{ employeeNumber?, departmentId? }` | employee | 400/403/404 | update `Employee` |
+| `GET /sections` | pageQuery + `departmentId?` | `{ items, total }` | 403 | read `Section` |
+| `POST /sections` | `{ departmentId, name, managerId? }` | section | 400 dup name / unknown dept/manager, 403 | create `Section` |
+| `PATCH /sections/:id` | `{ name?, managerId? }` | section | 400/403/404 | update `Section` |
+| `GET /employees` | pageQuery | `{ items, total }` | 403 | read `Employee` (+ service scope for managers) |
+| `POST /employees` | `{ employeeNumber, userId, sectionId? }` | employee | 400/403 | create `Employee` |
+| `PATCH /employees/:id` | `{ employeeNumber?, sectionId? }` | employee | 400/403/404 | update `Employee` |
 
 ### Enrollment modes & prerequisites (S2)
 
@@ -263,22 +273,23 @@ stateDiagram-v2
 
 ## Access
 
-New / extended subjects in `SUBJECTS`: `Department`, `Assessment`, `Assignment`, `CertificateTemplate` (and keep using `Course` / `Enrollment` / `Certificate` / `Employee`).
+New / extended subjects in `SUBJECTS`: `Department`, `Section`, `Assessment`, `Assignment`, `CertificateTemplate` (and keep using `Course` / `Enrollment` / `Certificate` / `Employee`).
 
 | Role (seed) | Grants |
 |---|---|
 | `admin` | `manage` `all` (unchanged) |
 | `learner` | existing own Employee/Enrollment/Certificate; **create** `Enrollment` with `{ employeeId: ${user.id} }` for self-enroll/request; read published Course; own attempt/submission via Enrollment update |
-| `manager` **(new)** | read `Department` (optional); read `Employee` (coarse); read/update `Enrollment` for approve/reject — **department scope enforced in service** (see Decisions); read Course published |
+| `manager` **(new)** | read `Department` / `Section` (optional); read `Employee` (coarse); read/update `Enrollment` for approve/reject — **org scope enforced in service** (see Decisions); read Course published |
 
 Instructors continue as users with Course update (admin today). No separate instructor role this increment unless already present.
 
-Manager department scope cannot be expressed as a static CASL `${user.id}` condition on `Employee.departmentId` without joining `department.managerId`. Pattern: grant coarse permission, then **related-data check** in the service (`department.managerId === actor.id` and `employee.departmentId === department.id`). Same for listing employees and pending enrollments.
+Manager org scope cannot be expressed as a static CASL `${user.id}` condition on `Employee` without joining `section` / `department.managerId`. Pattern: grant coarse permission, then **related-data check** in the service: actor manages the employee’s section (`section.managerId === actor.id`) **or** the section’s department (`department.managerId === actor.id`). Same for listing employees and pending enrollments.
 
 ## Web
 
-- **Departments** — `/settings/departments` or `/departments` list/detail; assign manager + see members (admin).
-- **Employees** — department field on create/edit; managers get a filtered “My team” list.
+- **Departments** — `/departments` list/detail; Sections tab on department detail; assign department manager.
+- **Sections** — create/edit under a department; assign section manager.
+- **Employees** — section field on create/edit (show department via section); managers get a filtered “My team” list.
 - **Courses** — enrollment mode + prerequisites editor; Assessments and Assignments tabs on course detail (authoring).
 - **Catalog / My Learning** — catalog for open/approval courses; pending badge on requests; player gains Assessment and Assignment panels.
 - **Grading queues** — instructor views: pending attempts, pending submissions (course-scoped).
@@ -292,6 +303,7 @@ Manager department scope cannot be expressed as a static CASL `${user.id}` condi
 | Slice | Touches | Proven at |
 |---|---|---|
 | S1 Departments + manager scope | `department` schema, employees API/UI, seed `manager` role, service scope checks | HTTP integration: manager lists only own dept; cross-dept 403 |
+| S1b Sections under departments | `section` schema; employee→`sectionId`; dept + section manager scope; department detail Sections UI | HTTP: section CRUD; section manager lists only own section; dept manager lists all sections in dept; cross-scope 403/404 |
 | S2 Enrollment modes + prereqs | course fields, prerequisites, enrollment status enum + transitions, learning enroll/approve UI | HTTP: self-enroll / request+approve / prereq 400 / invite-only denied; E2E path fragment |
 | S3 Assessments | assessments module, attempt lifecycle, completion gate hook in `EnrollmentsService` | HTTP: attempt/grade/release; completion blocked until pass; security 403 |
 | S4 Assignments | assignments module, StoragePort upload, completion gate | HTTP: submit/grade/late 400; completion waits on graded required assignment |
@@ -316,7 +328,7 @@ Manager department scope cannot be expressed as a static CASL `${user.id}` condi
 - Default `enrollmentMode = invite_only` preserves current admin-enroll behavior for existing courses.
 - Prerequisite satisfied when the learner has a **completed** enrollment in the prerequisite course (certificate optional).
 - Manager scope = service-side related-data checks after coarse permissions (CASL interpolator unchanged this increment).
-- **OD-1** Seed a `manager` role plus `department.managerId` (explicit permissions; admin assigns the role).
+- **OD-1** Seed a `manager` role plus `department.managerId` / `section.managerId` (explicit permissions; admin assigns the role). Employee belongs to a section; department is inferred.
 - **OD-2** Assessments are course-level with optional `lessonId` for player placement (not lesson-scoped grading).
 - **OD-3** Generate certificate PDFs with `pdf-lib` (no native binary; text/logo into object storage).
 - **OD-4** Email via `MailPort` + SMTP/env (Mailhog/Ethereal in dev; SMTP/Resend in prod); fails soft when unset.

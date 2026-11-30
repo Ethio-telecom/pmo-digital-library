@@ -16,8 +16,9 @@ import { user } from "./auth-schema.js"
  * user.id) so learner-scoped authorization conditions can reference it directly,
  * while keeping training data separate from authentication records.
  *
- * `departmentId` FK to `department` is declared in migrations (circular with
- * `department.managerId`); keep column untyped-ref here for TypeScript.
+ * `sectionId` FK to `section` is declared in migrations (circular with
+ * `section.managerId`); keep column untyped-ref here for TypeScript.
+ * Department is inferred via the section.
  */
 export const employee = pgTable(
   "employee",
@@ -26,7 +27,7 @@ export const employee = pgTable(
       .primaryKey()
       .references(() => user.id, { onDelete: "restrict" }),
     employeeNumber: text("employee_number").notNull(),
-    departmentId: text("department_id"),
+    sectionId: text("section_id"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at")
       .defaultNow()
@@ -35,14 +36,13 @@ export const employee = pgTable(
   },
   (table) => [
     uniqueIndex("employee_employee_number_uidx").on(table.employeeNumber),
-    index("employee_department_idx").on(table.departmentId),
+    index("employee_section_idx").on(table.sectionId),
   ]
 )
 
 /**
  * Organizational department. `managerId` points at an employee who may list and
- * act on learners in this department (service-side scope; see Increment 4).
- * Employee FK is migration-declared alongside employee.departmentId.
+ * act on learners in any section of this department (service-side scope).
  */
 export const department = pgTable(
   "department",
@@ -61,13 +61,57 @@ export const department = pgTable(
   (table) => [uniqueIndex("department_name_uidx").on(table.name)]
 )
 
+/**
+ * Section under a department. Employees belong to a section; department managers
+ * and section managers both scope via service-side checks (Increment 4 S1b).
+ */
+export const section = pgTable(
+  "section",
+  {
+    id: text("id").primaryKey(),
+    departmentId: text("department_id")
+      .notNull()
+      .references(() => department.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    managerId: text("manager_id").references(() => employee.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    updatedAt: timestamp("updated_at")
+      .defaultNow()
+      .$onUpdate(() => /* @__PURE__ */ new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("section_department_name_uidx").on(
+      table.departmentId,
+      table.name
+    ),
+    index("section_department_idx").on(table.departmentId),
+  ]
+)
+
 export const departmentRelations = relations(department, ({ one, many }) => ({
   manager: one(employee, {
     fields: [department.managerId],
     references: [employee.id],
     relationName: "department_manager",
   }),
-  employees: many(employee, { relationName: "employee_department" }),
+  sections: many(section, { relationName: "section_department" }),
+}))
+
+export const sectionRelations = relations(section, ({ one, many }) => ({
+  department: one(department, {
+    fields: [section.departmentId],
+    references: [department.id],
+    relationName: "section_department",
+  }),
+  manager: one(employee, {
+    fields: [section.managerId],
+    references: [employee.id],
+    relationName: "section_manager",
+  }),
+  employees: many(employee, { relationName: "employee_section" }),
 }))
 
 export const employeeRelations = relations(employee, ({ one, many }) => ({
@@ -75,12 +119,13 @@ export const employeeRelations = relations(employee, ({ one, many }) => ({
     fields: [employee.id],
     references: [user.id],
   }),
-  department: one(department, {
-    fields: [employee.departmentId],
-    references: [department.id],
-    relationName: "employee_department",
+  section: one(section, {
+    fields: [employee.sectionId],
+    references: [section.id],
+    relationName: "employee_section",
   }),
   managedDepartments: many(department, { relationName: "department_manager" }),
+  managedSections: many(section, { relationName: "section_manager" }),
   enrollments: many(enrollment),
   certificates: many(certificate),
 }))

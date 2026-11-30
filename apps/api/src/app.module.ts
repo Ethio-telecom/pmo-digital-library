@@ -28,6 +28,7 @@ import { RequestLoggingModule } from "./observability/logging/request-logging.mo
 import { ObservabilityModule } from "./observability/observability.module.js"
 import { PermissionsModule } from "./permissions/permissions.module.js"
 import { RolesModule } from "./roles/roles.module.js"
+import { SectionsModule } from "./sections/sections.module.js"
 import { UsersModule } from "./users/users.module.js"
 
 @Injectable()
@@ -57,6 +58,7 @@ class DatabaseShutdown implements OnApplicationShutdown {
     NotificationsModule,
     DashboardModule,
     DepartmentsModule,
+    SectionsModule,
     EmployeesModule,
     CoursesModule,
     EnrollmentsModule,

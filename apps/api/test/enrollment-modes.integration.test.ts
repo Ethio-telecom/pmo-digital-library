@@ -56,12 +56,12 @@ test("self-enrollment, approval, prerequisites, invite-only", {
     adminCookie: string,
     userId: string,
     employeeNumber: string,
-    departmentId: string | null = null
+    sectionId: string | null = null
   ) {
     const response = await request(
       "/api/v1/employees",
       adminCookie,
-      json("POST", { employeeNumber, userId, departmentId })
+      json("POST", { employeeNumber, userId, sectionId })
     )
     assert.equal(response.status, 201, await response.clone().text())
   }
@@ -139,15 +139,36 @@ test("self-enrollment, approval, prerequisites, invite-only", {
     assert.equal(deptB.status, 201, await deptB.clone().text())
     const deptBId = ((await deptB.json()) as { id: string }).id
 
+    const sectionA = await request(
+      "/api/v1/sections",
+      admin.cookie,
+      json("POST", {
+        departmentId: deptAId,
+        name: "Enroll Mode Alpha Section",
+      })
+    )
+    assert.equal(sectionA.status, 201, await sectionA.clone().text())
+    const sectionAId = ((await sectionA.json()) as { id: string }).id
+    const sectionB = await request(
+      "/api/v1/sections",
+      admin.cookie,
+      json("POST", {
+        departmentId: deptBId,
+        name: "Enroll Mode Beta Section",
+      })
+    )
+    assert.equal(sectionB.status, 201, await sectionB.clone().text())
+    const sectionBId = ((await sectionB.json()) as { id: string }).id
+
     await request(
       `/api/v1/employees/${learnerA.userId}`,
       admin.cookie,
-      json("PATCH", { departmentId: deptAId })
+      json("PATCH", { sectionId: sectionAId })
     )
     await request(
       `/api/v1/employees/${learnerB.userId}`,
       admin.cookie,
-      json("PATCH", { departmentId: deptBId })
+      json("PATCH", { sectionId: sectionBId })
     )
 
     const openCourse = await makePublishedCourse(admin.cookie, "OPEN-101", "open")

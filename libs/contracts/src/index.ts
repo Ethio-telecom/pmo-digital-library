@@ -136,7 +136,7 @@ export const employeeInputSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters."),
   userId: idSchema,
-  departmentId: optionalIdSchema,
+  sectionId: optionalIdSchema,
 })
 export type EmployeeInput = z.output<typeof employeeInputSchema>
 
@@ -147,7 +147,7 @@ export const employeeUpdateInputSchema = z.object({
     .min(1, "Employee number is required.")
     .max(40, "Employee number must be at most 40 characters.")
     .optional(),
-  departmentId: patchOptionalIdSchema,
+  sectionId: patchOptionalIdSchema,
 })
 export type EmployeeUpdateInput = z.output<typeof employeeUpdateInputSchema>
 
@@ -163,6 +163,28 @@ export type DepartmentInput = z.output<typeof departmentInputSchema>
 
 export const departmentUpdateInputSchema = departmentInputSchema.partial()
 export type DepartmentUpdateInput = z.output<typeof departmentUpdateInputSchema>
+
+export const sectionInputSchema = z.object({
+  departmentId: idSchema,
+  name: z
+    .string()
+    .trim()
+    .min(1, "Section name is required.")
+    .max(120, "Section name must be at most 120 characters."),
+  managerId: optionalIdSchema,
+})
+export type SectionInput = z.output<typeof sectionInputSchema>
+
+export const sectionUpdateInputSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "Section name is required.")
+    .max(120, "Section name must be at most 120 characters.")
+    .optional(),
+  managerId: patchOptionalIdSchema,
+})
+export type SectionUpdateInput = z.output<typeof sectionUpdateInputSchema>
 
 export const COURSE_STATUSES = ["draft", "published", "archived"] as const
 export const COURSE_STATUS_LABELS = {
@@ -705,6 +727,7 @@ export const SUBJECTS = [
   "all",
   "Employee",
   "Department",
+  "Section",
   "Course",
   "Enrollment",
   "Assessment",
@@ -752,6 +775,7 @@ export const employeeListQuerySchema = listQuerySchema({
     "employeeNumber",
     "name",
     "email",
+    "sectionName",
     "departmentName",
     "createdAt",
   ],
@@ -767,6 +791,15 @@ export const departmentListQuerySchema = listQuerySchema({
   defaultSort: "name",
 })
 export type DepartmentListQuery = z.output<typeof departmentListQuerySchema>
+export const sectionListQuerySchema = listQuerySchema({
+  filterFields: ["name", "departmentName", "createdAt"],
+  dateFields: ["createdAt"],
+  sortFields: ["name", "createdAt"],
+  defaultSort: "name",
+}).extend({
+  departmentId: z.string().trim().min(1).max(255).optional(),
+})
+export type SectionListQuery = z.output<typeof sectionListQuerySchema>
 export const courseListQuerySchema = listQuerySchema({
   filterFields: ["code", "title", "status", "delivery", "createdAt"],
   dateFields: ["createdAt"],

@@ -45,6 +45,8 @@ export {
   departmentRelations,
   employee,
   employeeRelations,
+  section,
+  sectionRelations,
   enrollment,
   enrollmentMode,
   enrollmentRelations,

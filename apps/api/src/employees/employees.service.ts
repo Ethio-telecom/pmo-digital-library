@@ -9,6 +9,7 @@ import {
   db,
   department,
   employee,
+  section,
   user,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
@@ -40,7 +41,7 @@ import {
   textMatch,
 } from "../common/list-query.js"
 import { apiError } from "../http/api-error.js"
-import { employeeDepartmentScope } from "./employee-department-scope.js"
+import { employeeOrgScope } from "./employee-org-scope.js"
 
 const userColumns = {
   id: true,
@@ -51,18 +52,32 @@ const userColumns = {
 const employeeName = sql`(select ${user.name} from ${user} where ${user.id} = ${employee.id})`
 const employeeEmail = sql`(select ${user.email} from ${user} where ${user.id} = ${employee.id})`
 
+const employeeSectionWith = {
+  columns: { id: true, name: true, departmentId: true },
+  with: {
+    department: { columns: { id: true, name: true } },
+  },
+} as const
+
 function serializeEmployee<
   T extends {
     user: { id: string; name: string; email: string } | null
-    department?: { id: string; name: string } | null
+    section?: {
+      id: string
+      name: string
+      departmentId: string
+      department: { id: string; name: string } | null
+    } | null
   },
 >(row: T) {
-  const { user: linkedUser, department: dept, ...rest } = row
+  const { user: linkedUser, section: sec, ...rest } = row
   return {
     ...rest,
     name: linkedUser?.name ?? "",
     email: linkedUser?.email ?? "",
-    departmentName: dept?.name ?? null,
+    sectionName: sec?.name ?? null,
+    departmentId: sec?.departmentId ?? sec?.department?.id ?? null,
+    departmentName: sec?.department?.name ?? null,
   }
 }
 
@@ -81,19 +96,37 @@ function userTextFilter(
   return negate ? not(match) : match
 }
 
+function sectionNameFilter(rule: ListFilterRule): SQL {
+  if (
+    rule.operator === "equals" &&
+    (rule.value === "" || rule.value === "null")
+  ) {
+    return isNull(employee.sectionId)
+  }
+  const { predicate, negate } = textMatch(section.name, rule)
+  const match = exists(
+    db
+      .select({ id: sql`1` })
+      .from(section)
+      .where(and(eq(section.id, employee.sectionId), predicate))
+  )
+  return negate ? not(match) : match
+}
+
 function departmentNameFilter(rule: ListFilterRule): SQL {
   if (
     rule.operator === "equals" &&
     (rule.value === "" || rule.value === "null")
   ) {
-    return isNull(employee.departmentId)
+    return isNull(employee.sectionId)
   }
   const { predicate, negate } = textMatch(department.name, rule)
   const match = exists(
     db
       .select({ id: sql`1` })
-      .from(department)
-      .where(and(eq(department.id, employee.departmentId), predicate))
+      .from(section)
+      .innerJoin(department, eq(department.id, section.departmentId))
+      .where(and(eq(section.id, employee.sectionId), predicate))
   )
   return negate ? not(match) : match
 }
@@ -104,6 +137,8 @@ function employeeFilter(rule: ListFilterRule): SQL {
       return userTextFilter(user.name, rule)
     case "email":
       return userTextFilter(user.email, rule)
+    case "sectionName":
+      return sectionNameFilter(rule)
     case "departmentName":
       return departmentNameFilter(rule)
     case "createdAt":
@@ -128,11 +163,7 @@ export class EmployeesService {
   ) {}
 
   async page(actorId: string, query: EmployeeListQuery, conditions: SQL) {
-    const scoped = await employeeDepartmentScope(
-      this.authz,
-      actorId,
-      conditions
-    )
+    const scoped = await employeeOrgScope(this.authz, actorId, conditions)
     const filters = [scoped]
     if (query.search) {
       const like = `%${escapeLike(query.search)}%`
@@ -165,7 +196,7 @@ export class EmployeesService {
             where,
             with: {
               user: { columns: userColumns },
-              department: { columns: { id: true, name: true } },
+              section: employeeSectionWith,
             },
             orderBy: [
               order(employeeSortColumns[query.sort.field]),
@@ -179,16 +210,12 @@ export class EmployeesService {
   }
 
   async findOne(actorId: string, id: string, conditions: SQL) {
-    const scoped = await employeeDepartmentScope(
-      this.authz,
-      actorId,
-      conditions
-    )
+    const scoped = await employeeOrgScope(this.authz, actorId, conditions)
     const row = await db.query.employee.findFirst({
       where: and(scoped, eq(employee.id, id)),
       with: {
         user: { columns: userColumns },
-        department: { columns: { id: true, name: true } },
+        section: employeeSectionWith,
       },
     })
 
@@ -199,17 +226,17 @@ export class EmployeesService {
     return serializeEmployee(row)
   }
 
-  private async assertDepartmentExists(
+  private async assertSectionExists(
     tx: DatabaseTransaction,
-    departmentId: string | null | undefined
+    sectionId: string | null | undefined
   ) {
-    if (!departmentId) return
-    const row = await tx.query.department.findFirst({
+    if (!sectionId) return
+    const row = await tx.query.section.findFirst({
       columns: { id: true },
-      where: eq(department.id, departmentId),
+      where: eq(section.id, sectionId),
     })
     if (!row) {
-      apiError(HttpStatus.BAD_REQUEST, "Department not found")
+      apiError(HttpStatus.BAD_REQUEST, "Section not found")
     }
   }
 
@@ -217,7 +244,7 @@ export class EmployeesService {
     const candidate = {
       id: input.userId,
       employeeNumber: input.employeeNumber,
-      departmentId: input.departmentId,
+      sectionId: input.sectionId,
     }
     await this.authz.assert(actorId, "create", an("Employee", candidate), [
       ...Object.keys(input),
@@ -233,7 +260,7 @@ export class EmployeesService {
         apiError(HttpStatus.BAD_REQUEST, "User not found")
       }
 
-      await this.assertDepartmentExists(tx, input.departmentId)
+      await this.assertSectionExists(tx, input.sectionId)
 
       const existing = await tx.query.employee.findFirst({
         columns: { id: true },
@@ -253,7 +280,7 @@ export class EmployeesService {
         .values({
           id: input.userId,
           employeeNumber: input.employeeNumber,
-          departmentId: input.departmentId,
+          sectionId: input.sectionId,
         })
         .returning()
 
@@ -271,23 +298,26 @@ export class EmployeesService {
           newValues: {
             employeeNumber: row.employeeNumber,
             userId: row.id,
-            departmentId: row.departmentId,
+            sectionId: row.sectionId,
           },
         },
         tx
       )
 
-      const dept = row.departmentId
-        ? await tx.query.department.findFirst({
-            columns: { id: true, name: true },
-            where: eq(department.id, row.departmentId),
+      const sec = row.sectionId
+        ? await tx.query.section.findFirst({
+            where: eq(section.id, row.sectionId),
+            columns: { id: true, name: true, departmentId: true },
+            with: {
+              department: { columns: { id: true, name: true } },
+            },
           })
         : null
 
       return serializeEmployee({
         ...row,
         user: linkedUser,
-        department: dept ?? null,
+        section: sec ?? null,
       })
     })
   }
@@ -298,17 +328,13 @@ export class EmployeesService {
     input: EmployeeUpdateInput,
     conditions: SQL
   ) {
-    const scoped = await employeeDepartmentScope(
-      this.authz,
-      actorId,
-      conditions
-    )
+    const scoped = await employeeOrgScope(this.authz, actorId, conditions)
     return await db.transaction(async (tx) => {
       const existing = await tx.query.employee.findFirst({
         where: and(scoped, eq(employee.id, id)),
         with: {
           user: { columns: userColumns },
-          department: { columns: { id: true, name: true } },
+          section: employeeSectionWith,
         },
       })
       if (!existing) {
@@ -322,8 +348,8 @@ export class EmployeesService {
         Object.keys(input)
       )
 
-      if (input.departmentId !== undefined) {
-        await this.assertDepartmentExists(tx, input.departmentId)
+      if (input.sectionId !== undefined) {
+        await this.assertSectionExists(tx, input.sectionId)
       }
 
       if (
@@ -348,8 +374,8 @@ export class EmployeesService {
           ...(input.employeeNumber !== undefined
             ? { employeeNumber: input.employeeNumber }
             : {}),
-          ...(input.departmentId !== undefined
-            ? { departmentId: input.departmentId }
+          ...(input.sectionId !== undefined
+            ? { sectionId: input.sectionId }
             : {}),
         })
         .where(eq(employee.id, id))
@@ -361,11 +387,11 @@ export class EmployeesService {
       const changes = auditChanges(
         {
           employeeNumber: existing.employeeNumber,
-          departmentId: existing.departmentId,
+          sectionId: existing.sectionId,
         },
         {
           employeeNumber: row.employeeNumber,
-          departmentId: row.departmentId,
+          sectionId: row.sectionId,
         }
       )
       if (changes) {
@@ -382,17 +408,20 @@ export class EmployeesService {
         )
       }
 
-      const dept = row.departmentId
-        ? await tx.query.department.findFirst({
-            columns: { id: true, name: true },
-            where: eq(department.id, row.departmentId),
+      const sec = row.sectionId
+        ? await tx.query.section.findFirst({
+            where: eq(section.id, row.sectionId),
+            columns: { id: true, name: true, departmentId: true },
+            with: {
+              department: { columns: { id: true, name: true } },
+            },
           })
         : null
 
       return serializeEmployee({
         ...row,
         user: existing.user,
-        department: dept ?? null,
+        section: sec ?? null,
       })
     })
   }

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router"
 import { createColumnHelper } from "@tanstack/react-table"
 import { createTableSearch } from "@/components/table/create-table-search"
 import type { dataTableFeatures } from "@/components/table/data-table"
@@ -23,7 +24,13 @@ export function createDepartmentsTableColumns() {
       header: "Name",
       enableHiding: false,
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.name}</span>
+        <Link
+          to="/departments/$departmentId"
+          params={{ departmentId: row.original.id }}
+          className="font-medium hover:underline"
+        >
+          {row.original.name}
+        </Link>
       ),
     }),
     columnHelper.accessor("managerName", {
@@ -54,6 +61,12 @@ export function createDepartmentsTableColumns() {
         <RowActions
           subject="Department"
           record={row.original}
+          view={
+            <Link
+              to="/departments/$departmentId"
+              params={{ departmentId: row.original.id }}
+            />
+          }
           edit={(open, onOpenChange) => (
             <DepartmentsForm
               department={row.original}

@@ -51,9 +51,9 @@ import {
 } from "../common/list-query.js"
 import { apiError } from "../http/api-error.js"
 import {
-  actorManagesEmployeeDepartment,
-  enrollmentDepartmentScope,
-} from "./enrollment-department-scope.js"
+  actorManagesEmployee,
+  enrollmentOrgScope,
+} from "./enrollment-org-scope.js"
 
 const OPEN_ENROLLMENT_STATUSES = ["active", "pending_approval"] as const
 const CONTENT_ENROLLMENT_STATUSES = ["active", "completed"] as const
@@ -201,7 +201,7 @@ export class EnrollmentsService {
   ) {}
 
   async page(actorId: string, query: EnrollmentListQuery, conditions: SQL) {
-    const scoped = await enrollmentDepartmentScope(
+    const scoped = await enrollmentOrgScope(
       this.authz,
       actorId,
       conditions
@@ -494,14 +494,14 @@ export class EnrollmentsService {
       const isAdmin =
         ability.can("manage", "all") || ability.can("manage", "Enrollment")
       if (!isAdmin) {
-        const manages = await actorManagesEmployeeDepartment(
+        const manages = await actorManagesEmployee(
           actorId,
           existing.employeeId
         )
         if (!manages) {
           apiError(
             HttpStatus.FORBIDDEN,
-            "You can only decide enrollment requests for learners in your department."
+            "You can only decide enrollment requests for learners in your department or section."
           )
         }
       }

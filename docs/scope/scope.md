@@ -59,7 +59,7 @@ Repository-grounded, reused as-is (always included in the kit, not product requi
 **Goal:** Extend the verified learning loop so organizations can structure learners into departments with manager oversight; learners can self-enroll or request enrollment with approval and prerequisite checks; courses can require assessments and assignments; completion issues a **downloadable PDF certificate**; and users receive **in-app and email notifications** for enrollment decisions, deadlines, results, and completion — proving the “managed enrollment → assessed learning → certified outcome” path end to end.
 
 **In scope:**
-- **Org structure (CAP-03, thin):** create/manage **departments**; assign employees to a department; designate a **department manager**; managers may view and act on learners in their department (nominations/approvals below). Business units, deep multi-level hierarchies, transfers history, and teams/sections beyond department are deferred.
+- **Org structure (CAP-03, thin):** create/manage **departments** and nested **sections** (`Department → Section`); assign employees to a **section** (department inferred); designate **department managers** and **section managers**; managers may view and act on learners in their scope (nominations/approvals below). Business units, deep multi-level hierarchies beyond department→section, transfers history, and teams are deferred.
 - **Enrollment workflows (CAP-08):** course setting for **self-enrollment** where permitted; **enrollment request → approval/rejection** by authorized manager or administrator; **course prerequisite** check before enrollment; keep existing **direct admin enrollment**; enrollment status/history and denial paths (duplicate active, capacity, unpublished, unmet prerequisites). Bulk enrollment, enrollment deadlines, and mandatory enrollment rules are deferred.
 - **Assessments (CAP-11, thin but complete):** instructor creates an assessment on a course/lesson with **multiple-choice and true/false** (auto-grade) plus **short-answer/essay** (manual grade); configure passing score, attempt limit, and availability window; learner starts/submits attempts; objective questions auto-grade; instructor manually grades subjective answers, releases results; attempt history retained; assessment pass can be required for **course completion** alongside mandatory lessons.
 - **Assignments (CAP-12, thin):** instructor creates an assignment with instructions and deadline; learner submits **text and/or file**; instructor grades and provides written feedback; late policy = reject after deadline unless a simple “allow late” flag is set; submission history retained; assignment completion can be required for course completion.
@@ -80,15 +80,15 @@ Repository-grounded, reused as-is (always included in the kit, not product requi
 - MFA/SSO — `CAP-01` Should items.
 - SMS notifications; full notification preference center — `CAP-17` remainder.
 - Certificate revocation UI, expiry reminders — `CAP-15` remainder.
-- Teams/sections, configurable deep hierarchy, org profile branding beyond certificate logo — `CAP-03` / `CAP-21` remainder.
+- Teams, configurable deep hierarchy beyond department→section, org profile branding beyond certificate logo — `CAP-03` / `CAP-21` remainder.
 
-**Done when:** An administrator creates departments and assigns employees and a department manager; a learner self-enrolls in an open course or requests enrollment that a manager approves (prerequisites enforced); the learner completes required lessons, passes a required assessment (auto + manual grading with released results), and submits a graded assignment; the course completes and a **PDF certificate** is downloadable and verifiable; and the learner (and manager where relevant) receive **in-app and email** notifications for enrollment decision, results, completion, and certificate — with unauthorized and unmet-prerequisite paths denied at the backend.
+**Done when:** An administrator creates departments with sections, assigns employees to sections, and designates department and/or section managers; a learner self-enrolls in an open course or requests enrollment that a manager approves (prerequisites enforced); the learner completes required lessons, passes a required assessment (auto + manual grading with released results), and submits a graded assignment; the course completes and a **PDF certificate** is downloadable and verifiable; and the learner (and manager where relevant) receive **in-app and email** notifications for enrollment decision, results, completion, and certificate — with unauthorized and unmet-prerequisite paths denied at the backend.
 
-**End-to-end user journey:** An administrator sets up Department A with Manager M and Learner L. An instructor publishes a course that allows self-enrollment (or requires approval), has a prerequisite course if configured, includes a required assessment and assignment, and uses the org certificate template. L self-enrolls or requests enrollment; M approves if required; L studies lessons, takes the assessment, submits the assignment; the instructor grades subjective work and releases results; when all completion requirements are met a PDF certificate is issued. Notifications fire for enrollment decision, results, completion, and certificate. Denied paths: unmet prerequisites; rejected enrollment; capacity/duplicate; non-enrolled access; results not released; incomplete requirements → no certificate.
+**End-to-end user journey:** An administrator sets up Department A with Section S, Department Manager M and/or Section Manager Sm, and Learner L in S. An instructor publishes a course that allows self-enrollment (or requires approval), has a prerequisite course if configured, includes a required assessment and assignment, and uses the org certificate template. L self-enrolls or requests enrollment; M or Sm approves if required; L studies lessons, takes the assessment, submits the assignment; the instructor grades subjective work and releases results; when all completion requirements are met a PDF certificate is issued. Notifications fire for enrollment decision, results, completion, and certificate. Denied paths: unmet prerequisites; rejected enrollment; capacity/duplicate; non-enrolled access; results not released; incomplete requirements → no certificate.
 
 ```mermaid
 flowchart LR
-  A["Admin creates departments;<br/>assigns learners + manager"] --> B["Instructor publishes course<br/>self-enroll / approval + assessment + assignment"]
+  A["Admin creates departments + sections;<br/>assigns learners + dept/section managers"] --> B["Instructor publishes course<br/>self-enroll / approval + assessment + assignment"]
   B --> C{"Enrollment path"}
   C -- Self-enroll allowed --> D["Learner enrolls"]
   C -- Approval required --> E["Learner requests enrollment"]
@@ -105,7 +105,7 @@ flowchart LR
 ```
 
 **Assumptions being validated:**
-- Department-level manager scope is enough for first approval workflows (no deep hierarchy yet).
+- Department → Section with department- and section-level managers is enough for first approval workflows (no deeper hierarchy yet).
 - Assessment + assignment “required to complete” flags are sufficient without a full weighted gradebook.
 - Existing notification infrastructure + email provider config is enough for Must-channel delivery.
 - One org-level certificate template covers PDF issuance for this increment.
@@ -126,6 +126,23 @@ flowchart LR
 **Depends on:** none
 
 **Demo / proof:** Create two departments; assign learners; as manager of Dept A list only A’s people; attempt to read Dept B’s employee → denied.
+
+#### S1b — Sections under departments · done
+**Issue:** _to be linked_
+
+**Outcome:** Company structure is **Department → Section**. Administrators create sections under a department; employees are assigned to a section (department inferred); both department managers and section managers can list and act on learners in their scope.
+
+**Acceptance:**
+- An administrator creates/updates/lists sections under a department; section name is unique within the department (CAP-03).
+- An employee is assigned to an optional **section** only; department is derived from the section (no direct employee→department assignment).
+- A user designated as **department manager** can list/act on employees in any section of that department (BR-010).
+- A user designated as **section manager** can list/act on employees in that section only; they cannot see employees in other sections (including other sections of the same department) unless they also manage the department.
+- Enrollment approval uses the same combined manager scope (BR-010).
+- A user without section-manage permission is denied create/update (backend 403).
+
+**Depends on:** S1
+
+**Demo / proof:** Create Dept A with sections S1 and S2; assign learners; as section manager of S1 list only S1; as department manager of A list S1+S2; cross-section/cross-dept reads denied.
 
 #### S2 — Self-enrollment, approval, and prerequisites · done
 **Issue:** #9
@@ -211,7 +228,7 @@ flowchart LR
 Deferred capabilities/requirements from `docs/product/prd.md` not selected for Increment 4 (by PRD ID):
 
 - `CAP-01` Should — MFA, SSO; multiple roles per user if not already enabled.
-- `CAP-03` remainder — divisions/branches/teams/sections, deep configurable hierarchy, historical assignments, org profile beyond department.
+- `CAP-03` remainder — divisions/branches/teams, deep configurable hierarchy beyond department→section, historical assignments, org profile beyond department.
 - `CAP-04` Training programs, learning paths, plans, program approval.
 - `CAP-05` Training needs / competency framework.
 - `CAP-06` remainder — categories depth, multiple instructors, review/publish approval, version history, public/private/restricted visibility matrix, availability periods, inactive status polish beyond what’s needed for enrollment modes.
