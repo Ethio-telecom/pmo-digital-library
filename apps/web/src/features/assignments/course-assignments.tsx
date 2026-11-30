@@ -107,13 +107,15 @@ function AssignmentRow({
 }) {
   const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
-  const { data: submissions = [] } = useQuery({
+  const submissionsQuery = useQuery({
     ...assignmentSubmissionsQueryOptions(item.id),
     enabled: expanded,
   })
+  const submissions = submissionsQuery.data ?? []
   const pending = submissions.filter(
     (submission) => submission.status === "submitted"
   )
+  const submissionsPanelId = `assignment-submissions-${item.id}`
 
   return (
     <li className="rounded-md border">
@@ -137,6 +139,7 @@ function AssignmentRow({
             size="sm"
             variant="outline"
             aria-expanded={expanded}
+            aria-controls={submissionsPanelId}
             onClick={() => setExpanded((value) => !value)}
           >
             {expanded ? t("Hide submissions") : t("Show submissions")}
@@ -150,8 +153,25 @@ function AssignmentRow({
         </div>
       </div>
       {expanded ? (
-        <div className="border-t px-3 py-2">
-          {submissions.length === 0 ? (
+        <div id={submissionsPanelId} className="border-t px-3 py-2">
+          {submissionsQuery.isPending ? (
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
+          ) : submissionsQuery.isError ? (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-destructive">
+                {submissionsQuery.error instanceof Error
+                  ? submissionsQuery.error.message
+                  : t("Unable to load submissions")}
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void submissionsQuery.refetch()}
+              >
+                {t("Retry")}
+              </Button>
+            </div>
+          ) : submissions.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               {t("No submissions yet.")}
             </p>
@@ -214,18 +234,12 @@ function EditAssignmentDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const { t } = useI18n()
   const { data, isLoading } = useQuery({
     ...courseAssignmentsQueryOptions(courseId),
     enabled: open,
   })
   const assignment = data?.find((item) => item.id === assignmentId)
-  if (isLoading) {
-    return (
-      <p className="px-4 py-2 text-sm text-muted-foreground">{t("Loading…")}</p>
-    )
-  }
-  if (!assignment) return null
+  if (isLoading || !assignment) return null
   return (
     <AssignmentForm
       courseId={courseId}

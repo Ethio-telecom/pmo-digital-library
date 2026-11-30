@@ -41,4 +41,5 @@ ALTER TABLE "assignment_submission" ADD CONSTRAINT "assignment_submission_enroll
 ALTER TABLE "assignment_submission" ADD CONSTRAINT "assignment_submission_graded_by_user_id_fk" FOREIGN KEY ("graded_by") REFERENCES "public"."user"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "assignment_course_idx" ON "assignment" USING btree ("course_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "assignment_submission_uidx" ON "assignment_submission" USING btree ("assignment_id","enrollment_id");--> statement-breakpoint
-CREATE INDEX "assignment_submission_enrollment_idx" ON "assignment_submission" USING btree ("enrollment_id","assignment_id");
+CREATE INDEX "assignment_submission_enrollment_idx" ON "assignment_submission" USING btree ("enrollment_id","assignment_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "assignment_submission_object_key_uidx" ON "assignment_submission" USING btree ("object_key");

@@ -279,7 +279,15 @@ export class AssignmentsService {
     let sizeBytes: number | null = null
     if (input.objectKey != null) {
       const ownedPrefix = `assignments/${assignmentId}/${actorId}/`
-      if (!input.objectKey.startsWith(ownedPrefix)) {
+      const keyPattern = new RegExp(
+        `^assignments/${assignmentId}/${actorId}/[0-9a-f-]{36}$`,
+        "i"
+      )
+      if (
+        !input.objectKey.startsWith(ownedPrefix) ||
+        input.objectKey.includes("..") ||
+        !keyPattern.test(input.objectKey)
+      ) {
         apiError(HttpStatus.BAD_REQUEST, "Invalid upload object key.")
       }
       const info = await this.storage.headObject(input.objectKey)
@@ -294,7 +302,8 @@ export class AssignmentsService {
       })
     }
 
-    return await db.transaction(async (tx) => {
+    let orphanedObjectKey: string | null = null
+    const result = await db.transaction(async (tx) => {
       const [lockedEnrollment] = await tx
         .select()
         .from(enrollment)
@@ -349,7 +358,12 @@ export class AssignmentsService {
           : await tx
               .select({ sizeBytes: storagePendingUpload.sizeBytes })
               .from(storagePendingUpload)
-              .where(eq(storagePendingUpload.objectKey, input.objectKey))
+              .where(
+                and(
+                  eq(storagePendingUpload.objectKey, input.objectKey),
+                  eq(storagePendingUpload.actorId, actorId)
+                )
+              )
               .limit(1)
       // Pending reservation already counted in usage; only charge the remainder.
       const delta = nextBytes - previousBytes - (pendingForKey?.sizeBytes ?? 0)
@@ -378,7 +392,12 @@ export class AssignmentsService {
         if (input.objectKey != null) {
           await tx
             .delete(storagePendingUpload)
-            .where(eq(storagePendingUpload.objectKey, input.objectKey))
+            .where(
+              and(
+                eq(storagePendingUpload.objectKey, input.objectKey),
+                eq(storagePendingUpload.actorId, actorId)
+              )
+            )
         }
         await this.audit?.record(
           {
@@ -395,13 +414,10 @@ export class AssignmentsService {
           },
           tx
         )
-        const updated = await this.loadSubmission(existing.id, tx)
-        if (
-          previousKey &&
-          previousKey !== input.objectKey
-        ) {
-          await this.storage.deleteObject(previousKey).catch(() => undefined)
+        if (previousKey && previousKey !== input.objectKey) {
+          orphanedObjectKey = previousKey
         }
+        const updated = await this.loadSubmission(existing.id, tx)
         return this.serializeSubmission(updated)
       }
 
@@ -420,7 +436,12 @@ export class AssignmentsService {
       if (input.objectKey != null) {
         await tx
           .delete(storagePendingUpload)
-          .where(eq(storagePendingUpload.objectKey, input.objectKey))
+          .where(
+            and(
+              eq(storagePendingUpload.objectKey, input.objectKey),
+              eq(storagePendingUpload.actorId, actorId)
+            )
+          )
       }
       await this.audit?.record(
         {
@@ -440,6 +461,10 @@ export class AssignmentsService {
       const created = await this.loadSubmission(id, tx)
       return this.serializeSubmission(created)
     })
+    if (orphanedObjectKey) {
+      await this.storage.deleteObject(orphanedObjectKey).catch(() => undefined)
+    }
+    return result
   }
 
   /** Signed download for the learner's own attached file. */

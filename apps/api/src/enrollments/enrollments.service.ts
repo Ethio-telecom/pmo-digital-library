@@ -1542,9 +1542,8 @@ export class EnrollmentsService {
   /**
    * Marks one lesson complete for the actor's own enrollment (BR-004, LRN-003,
    * LRN-005, CNT-005, CNT-007). Enforces sequential prerequisites, timestamps
-   * the completion, and, when every mandatory lesson is done, writes the
-   * completion record and moves the enrollment to `completed` — all in one
-   * transaction so completion is deterministic and idempotent.
+   * the completion, then calls `evaluateCompletion` (mandatory lessons +
+   * required assessment/assignment gates) in the same transaction.
    */
   async completeLesson(actorId: string, lessonId: string, conditions: SQL) {
     const lessonRow = await db.query.lesson.findFirst({
