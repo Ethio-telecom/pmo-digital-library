@@ -371,49 +371,77 @@ export class AssessmentsService {
       an("Enrollment", enrollmentRow)
     )
     this.assertWithinWindow(row)
-    const existing = await db.query.assessmentAttempt.findMany({
+
+    // Expire any open attempt before locking so the count stays accurate.
+    const openBefore = await db.query.assessmentAttempt.findFirst({
+      columns: { id: true },
       where: and(
         eq(assessmentAttempt.assessmentId, assessmentId),
-        eq(assessmentAttempt.enrollmentId, enrollmentRow.id)
+        eq(assessmentAttempt.enrollmentId, enrollmentRow.id),
+        eq(assessmentAttempt.status, "in_progress")
       ),
     })
-    const inProgress = existing.find((item) => item.status === "in_progress")
-    if (inProgress) {
-      await this.autoSubmitIfExpired(inProgress.id)
-      const stillOpen = await db.query.assessmentAttempt.findFirst({
-        where: eq(assessmentAttempt.id, inProgress.id),
-      })
-      if (stillOpen?.status === "in_progress") {
-        return this.loadAttemptDetail(stillOpen.id, {
-          includeKeys: false,
-          revealResults: false,
-        })
-      }
-    }
-    if (row.maxAttempts != null && existing.length >= row.maxAttempts) {
-      apiError(HttpStatus.BAD_REQUEST, "Maximum attempts reached.")
+    if (openBefore) {
+      await this.autoSubmitIfExpired(openBefore.id)
     }
 
-    const attemptId = crypto.randomUUID()
-    const startedAt = new Date()
-    await db.insert(assessmentAttempt).values({
-      id: attemptId,
-      assessmentId,
-      enrollmentId: enrollmentRow.id,
-      status: "in_progress",
-      startedAt,
-    })
-    await this.audit?.record({
-      actorId,
-      actorType: "USER",
-      action: "ASSESSMENT_ATTEMPT_STARTED",
-      resourceType: "assessment_attempt",
-      resourceId: attemptId,
-      newValues: { assessmentId, enrollmentId: enrollmentRow.id },
-    })
-    return this.loadAttemptDetail(attemptId, {
-      includeKeys: false,
-      revealResults: false,
+    return await db.transaction(async (tx) => {
+      // Serialize starts per enrollment so maxAttempts / single in_progress hold.
+      const [lockedEnrollment] = await tx
+        .select()
+        .from(enrollment)
+        .where(eq(enrollment.id, enrollmentRow.id))
+        .for("update")
+      if (!lockedEnrollment || lockedEnrollment.status !== "active") {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "Attempts are only available on an active enrollment."
+        )
+      }
+
+      const existing = await tx.query.assessmentAttempt.findMany({
+        where: and(
+          eq(assessmentAttempt.assessmentId, assessmentId),
+          eq(assessmentAttempt.enrollmentId, enrollmentRow.id)
+        ),
+      })
+      const inProgress = existing.find((item) => item.status === "in_progress")
+      if (inProgress) {
+        return this.loadAttemptDetail(inProgress.id, {
+          includeKeys: false,
+          revealResults: false,
+          tx,
+        })
+      }
+      if (row.maxAttempts != null && existing.length >= row.maxAttempts) {
+        apiError(HttpStatus.BAD_REQUEST, "Maximum attempts reached.")
+      }
+
+      const attemptId = crypto.randomUUID()
+      const startedAt = new Date()
+      await tx.insert(assessmentAttempt).values({
+        id: attemptId,
+        assessmentId,
+        enrollmentId: enrollmentRow.id,
+        status: "in_progress",
+        startedAt,
+      })
+      await this.audit?.record(
+        {
+          actorId,
+          actorType: "USER",
+          action: "ASSESSMENT_ATTEMPT_STARTED",
+          resourceType: "assessment_attempt",
+          resourceId: attemptId,
+          newValues: { assessmentId, enrollmentId: enrollmentRow.id },
+        },
+        tx
+      )
+      return this.loadAttemptDetail(attemptId, {
+        includeKeys: false,
+        revealResults: false,
+        tx,
+      })
     })
   }
 
@@ -430,10 +458,21 @@ export class AssessmentsService {
       conditions
     )
     const questions = await this.loadQuestions(attempt.assessmentId)
-    await this.upsertAnswers(attemptId, questions, input.answers)
-    return this.loadAttemptDetail(attemptId, {
-      includeKeys: false,
-      revealResults: false,
+    return await db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select()
+        .from(assessmentAttempt)
+        .where(eq(assessmentAttempt.id, attemptId))
+        .for("update")
+      if (!locked || locked.status !== "in_progress") {
+        apiError(HttpStatus.BAD_REQUEST, "This attempt is no longer in progress.")
+      }
+      await this.upsertAnswers(tx, attemptId, questions, input.answers)
+      return this.loadAttemptDetail(attemptId, {
+        includeKeys: false,
+        revealResults: false,
+        tx,
+      })
     })
   }
 
@@ -443,19 +482,14 @@ export class AssessmentsService {
     conditions: SQL
   ) {
     await this.autoSubmitIfExpired(attemptId)
-    const attempt = await db.query.assessmentAttempt.findFirst({
-      where: eq(assessmentAttempt.id, attemptId),
-    })
-    if (!attempt) {
-      apiError(HttpStatus.NOT_FOUND, "Attempt not found")
-    }
+    // Ownership first — never return peer attempt payloads on idempotent re-submit.
+    const attempt = await this.requireOwnAttempt(actorId, attemptId, conditions)
     if (attempt.status !== "in_progress") {
       return this.loadAttemptDetail(attemptId, {
         includeKeys: false,
         revealResults: attempt.status === "released",
       })
     }
-    await this.requireOwnInProgressAttempt(actorId, attemptId, conditions)
     return await db.transaction(async (tx) => {
       await this.finalizeSubmit(tx, actorId, attemptId)
       return this.loadAttemptDetail(attemptId, {
@@ -804,6 +838,7 @@ export class AssessmentsService {
   }
 
   private async upsertAnswers(
+    tx: DatabaseTransaction,
     attemptId: string,
     questions: LoadedQuestion[],
     answers: AttemptAnswersInput["answers"]
@@ -821,7 +856,7 @@ export class AssessmentsService {
       ) {
         apiError(HttpStatus.BAD_REQUEST, "Selected option is not valid.")
       }
-      const existing = await db.query.assessmentAnswer.findFirst({
+      const existing = await tx.query.assessmentAnswer.findFirst({
         where: and(
           eq(assessmentAnswer.attemptId, attemptId),
           eq(assessmentAnswer.questionId, answer.questionId)
@@ -841,12 +876,12 @@ export class AssessmentsService {
           : null,
       }
       if (existing) {
-        await db
+        await tx
           .update(assessmentAnswer)
           .set(values)
           .where(eq(assessmentAnswer.id, existing.id))
       } else {
-        await db.insert(assessmentAnswer).values({
+        await tx.insert(assessmentAnswer).values({
           id: crypto.randomUUID(),
           attemptId,
           questionId: answer.questionId,
@@ -1093,7 +1128,8 @@ export class AssessmentsService {
     return enrollmentRow
   }
 
-  private async requireOwnInProgressAttempt(
+  /** Ensures the attempt belongs to an enrollment the actor may update. */
+  private async requireOwnAttempt(
     actorId: string,
     attemptId: string,
     conditions: SQL
@@ -1112,6 +1148,15 @@ export class AssessmentsService {
       apiError(HttpStatus.FORBIDDEN, "You cannot update this attempt.")
     }
     await this.authz.assert(actorId, "update", an("Enrollment", scoped))
+    return attempt
+  }
+
+  private async requireOwnInProgressAttempt(
+    actorId: string,
+    attemptId: string,
+    conditions: SQL
+  ) {
+    const attempt = await this.requireOwnAttempt(actorId, attemptId, conditions)
     if (attempt.status !== "in_progress") {
       apiError(HttpStatus.BAD_REQUEST, "This attempt is no longer in progress.")
     }

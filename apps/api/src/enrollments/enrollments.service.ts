@@ -506,7 +506,7 @@ export class EnrollmentsService {
         }
       }
 
-      // Re-check capacity on approve (pending already counted; still verify).
+      // Re-check publish, capacity, and prerequisites on approve (BR-026).
       if (nextStatus === "active") {
         const courseRow = await tx.query.course.findFirst({
           where: eq(course.id, existing.courseId),
@@ -535,6 +535,11 @@ export class EnrollmentsService {
             )
           }
         }
+        await this.assertPrerequisitesMet(
+          tx,
+          existing.courseId,
+          existing.employeeId
+        )
       }
 
       const decidedAt = new Date()
@@ -826,6 +831,17 @@ export class EnrollmentsService {
       }
     }
 
+    await this.assertPrerequisitesMet(tx, courseId, employeeId)
+
+    return courseRow
+  }
+
+  /** Prerequisite courses must already have a completed enrollment (BR-026). */
+  private async assertPrerequisitesMet(
+    tx: DatabaseTransaction,
+    courseId: string,
+    employeeId: string
+  ) {
     const prereqs = await tx.query.coursePrerequisite.findMany({
       where: eq(coursePrerequisite.courseId, courseId),
       columns: { prerequisiteCourseId: true },
@@ -833,36 +849,31 @@ export class EnrollmentsService {
         prerequisiteCourse: { columns: { code: true, title: true } },
       },
     })
-    if (prereqs.length > 0) {
-      const completed = await tx
-        .select({ courseId: enrollment.courseId })
-        .from(enrollment)
-        .where(
-          and(
-            eq(enrollment.employeeId, employeeId),
-            eq(enrollment.status, "completed"),
-            inArray(
-              enrollment.courseId,
-              prereqs.map((p) => p.prerequisiteCourseId)
-            )
+    if (prereqs.length === 0) return
+    const completed = await tx
+      .select({ courseId: enrollment.courseId })
+      .from(enrollment)
+      .where(
+        and(
+          eq(enrollment.employeeId, employeeId),
+          eq(enrollment.status, "completed"),
+          inArray(
+            enrollment.courseId,
+            prereqs.map((p) => p.prerequisiteCourseId)
           )
         )
-      const completedIds = new Set(completed.map((row) => row.courseId))
-      const unmet = prereqs.filter(
-        (p) => !completedIds.has(p.prerequisiteCourseId)
       )
-      if (unmet.length > 0) {
-        const labels = unmet
-          .map((p) => p.prerequisiteCourse.code)
-          .join(", ")
-        apiError(
-          HttpStatus.BAD_REQUEST,
-          `Complete prerequisite course(s) first: ${labels}.`
-        )
-      }
+    const completedIds = new Set(completed.map((row) => row.courseId))
+    const unmet = prereqs.filter(
+      (p) => !completedIds.has(p.prerequisiteCourseId)
+    )
+    if (unmet.length > 0) {
+      const labels = unmet.map((p) => p.prerequisiteCourse.code).join(", ")
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        `Complete prerequisite course(s) first: ${labels}.`
+      )
     }
-
-    return courseRow
   }
 
   /** Learner home: the actor's own enrollments with course and progress. */

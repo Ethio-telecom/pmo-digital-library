@@ -322,6 +322,32 @@ test("self-enrollment, approval, prerequisites, invite-only", {
     assert.ok(catalogBody.items.some((item) => item.code === "OPEN-101"))
     assert.ok(!catalogBody.items.some((item) => item.code === "INV-101"))
 
+    // Approve re-checks prerequisites added after the request was filed.
+    const lateApprovalCourse = await makePublishedCourse(
+      admin.cookie,
+      "LATE-PREREQ-101",
+      "approval"
+    )
+    const lateRequest = await request(
+      "/api/v1/learning/enrollments",
+      learnerB.cookie,
+      json("POST", { courseId: lateApprovalCourse })
+    )
+    assert.equal(lateRequest.status, 201, await lateRequest.clone().text())
+    const latePending = (await lateRequest.json()) as { id: string }
+    const latePrereq = await request(
+      `/api/v1/courses/${lateApprovalCourse}/prerequisites`,
+      admin.cookie,
+      json("PUT", { prerequisiteCourseIds: [prereqCourse] })
+    )
+    assert.equal(latePrereq.status, 200, await latePrereq.clone().text())
+    const lateApprove = await request(
+      `/api/v1/enrollments/${latePending.id}/approve`,
+      admin.cookie,
+      { method: "POST" }
+    )
+    assert.equal(lateApprove.status, 400, await lateApprove.clone().text())
+
     // Cycle prerequisites rejected.
     const cycle = await request(
       `/api/v1/courses/${prereqCourse}/prerequisites`,

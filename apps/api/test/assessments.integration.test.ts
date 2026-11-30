@@ -229,6 +229,14 @@ test("assessments: author, attempt, auto/manual grade, release, completion gate"
     assert.equal(submitted.status, "pending_manual_grading")
     assert.equal(submitted.scorePercent, null)
 
+    // Peer must not read answers via idempotent re-submit (Bugbot IDOR).
+    const idor = await request(
+      `/api/v1/learning/attempts/${attempt.id}/submit`,
+      outsider.cookie,
+      { method: "POST" }
+    )
+    assert.equal(idor.status, 403)
+
     const completeLessonEarly = await request(
       `/api/v1/learning/lessons/${lesson.id}/complete`,
       learner.cookie,
