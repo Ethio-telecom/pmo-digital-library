@@ -38,8 +38,8 @@ services:
       retries: 10
 
   # Production API — host :13001 → container :4000
+  # No Compose profile: Dokploy runs `docker compose up -d --build` without --profile.
   api:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -75,7 +75,6 @@ services:
   # Proxies /api to the api service so the public origin stays
   # https://digital-library.etdevs.et
   web:
-    profiles: ["app"]
     build:
       context: .
       dockerfile: apps/web/Dockerfile
