@@ -300,10 +300,7 @@ test("HTTP access, related records, and complete dashboard totals", {
       .values({ id: adminEmployeeId, employeeNumber: "EMP-ADMIN" })
     employeeUserIds.push(adminEmployeeId)
 
-    const enrollmentInput = {
-      courseId: "dashboard-course-124",
-      employeeId: member.userId,
-    }
+    // Learners cannot use admin direct-enroll; they enroll via /learning/enrollments.
     const forbiddenEmployee = await request(
       "/api/v1/enrollments",
       member.cookie,
@@ -313,16 +310,31 @@ test("HTTP access, related records, and complete dashboard totals", {
       })
     )
     assert.equal(forbiddenEmployee.status, 403, await forbiddenEmployee.text())
-    const createdEnrollment = await request(
+    const forbiddenSelfDirect = await request(
       "/api/v1/enrollments",
       member.cookie,
-      jsonPost(enrollmentInput)
+      jsonPost({
+        courseId: "dashboard-course-124",
+        employeeId: member.userId,
+      })
     )
     assert.equal(
-      createdEnrollment.status,
-      201,
-      await createdEnrollment.clone().text()
+      forbiddenSelfDirect.status,
+      403,
+      await forbiddenSelfDirect.text()
     )
+
+    // Seed a member enrollment for list/dashboard scoping assertions.
+    const memberEnrollmentId = crypto.randomUUID()
+    await db.insert(enrollment).values({
+      id: memberEnrollmentId,
+      courseId: "dashboard-course-124",
+      employeeId: member.userId,
+      status: "active",
+      enrolledAt: new Date(),
+      createdBy: member.userId,
+    })
+
     const adminEnrollment = await request(
       "/api/v1/enrollments",
       admin.cookie,

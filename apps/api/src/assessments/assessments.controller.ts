@@ -3,10 +3,10 @@ import {
   type AssessmentInput,
   type AssessmentUpdateInput,
   type AttemptAnswersInput,
-  type GradeAttemptInput,
   assessmentInputSchema,
   assessmentUpdateInputSchema,
   attemptAnswersInputSchema,
+  type GradeAttemptInput,
   gradeAttemptInputSchema,
 } from "@et/contracts"
 import {
@@ -32,10 +32,7 @@ export class CourseAssessmentsController {
 
   @Get()
   @UsePermision("update", "Course")
-  list(
-    @Param("courseId") courseId: string,
-    @Conditions() conditions: SQL
-  ) {
+  list(@Param("courseId") courseId: string, @Conditions() conditions: SQL) {
     return this.assessments.listForCourse(courseId, conditions)
   }
 

@@ -24,6 +24,7 @@ const SUBJECT_LABELS: Record<PageSubject, string> = {
   Assessment: "assessments",
   Assignment: "assignments",
   Certificate: "certificates",
+  CertificateTemplate: "certificate templates",
   User: "users",
   Role: "roles",
   Permission: "permissions",

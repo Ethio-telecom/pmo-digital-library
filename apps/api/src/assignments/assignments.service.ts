@@ -1,30 +1,30 @@
 import { AuthzService, an } from "@et/authz"
 import {
   ASSIGNMENT_DEFAULT_ACCEPT_MIME,
-  MEDIA_MAX_BYTES,
   type AssignmentInput,
   type AssignmentSubmissionInput,
   type AssignmentSubmissionUploadUrlInput,
   type AssignmentUpdateInput,
   type GradeAssignmentSubmissionInput,
+  MEDIA_MAX_BYTES,
 } from "@et/contracts"
 import {
   assignment,
   assignmentSubmission,
   course,
+  courseResource,
   type DatabaseTransaction,
   db,
   enrollment,
-  organizationStorage,
-  courseResource,
   lessonVideo,
+  organizationStorage,
   storagePendingUpload,
 } from "@et/db"
-import { HttpStatus, Inject, Injectable, forwardRef } from "@nestjs/common"
+import { forwardRef, HttpStatus, Inject, Injectable } from "@nestjs/common"
 import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
-import { env } from "../env.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
+import { env } from "../env.js"
 import { apiError } from "../http/api-error.js"
 import { STORAGE, type StoragePort } from "../media/storage.js"
 
@@ -220,11 +220,7 @@ export class AssignmentsService {
       row.courseId,
       conditions
     )
-    await this.authz.assert(
-      actorId,
-      "update",
-      an("Enrollment", enrollmentRow)
-    )
+    await this.authz.assert(actorId, "update", an("Enrollment", enrollmentRow))
     this.assertCanSubmit(row)
     this.validateUpload(row, {
       contentType: input.contentType,
@@ -268,11 +264,7 @@ export class AssignmentsService {
       row.courseId,
       conditions
     )
-    await this.authz.assert(
-      actorId,
-      "update",
-      an("Enrollment", enrollmentRow)
-    )
+    await this.authz.assert(actorId, "update", an("Enrollment", enrollmentRow))
     this.assertCanSubmit(row)
 
     let mimeType: string | null = null
@@ -292,7 +284,10 @@ export class AssignmentsService {
       }
       const info = await this.storage.headObject(input.objectKey)
       if (!info) {
-        apiError(HttpStatus.BAD_REQUEST, "The uploaded file could not be found.")
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "The uploaded file could not be found."
+        )
       }
       mimeType = info.contentType ?? ""
       sizeBytes = info.sizeBytes ?? 0
@@ -309,7 +304,7 @@ export class AssignmentsService {
         .from(enrollment)
         .where(eq(enrollment.id, enrollmentRow.id))
         .for("update")
-      if (!lockedEnrollment || lockedEnrollment.status !== "active") {
+      if (lockedEnrollment?.status !== "active") {
         apiError(
           HttpStatus.BAD_REQUEST,
           "Submissions are only available on an active enrollment."
@@ -557,7 +552,8 @@ export class AssignmentsService {
       )
     }
 
-    return await db.transaction(async (tx) => {
+    let issuedCertificateId: string | null = null
+    const gradedRow = await db.transaction(async (tx) => {
       const [locked] = await tx
         .select()
         .from(assignmentSubmission)
@@ -596,14 +592,17 @@ export class AssignmentsService {
         },
         tx
       )
-      await this.enrollments.evaluateCompletion(
+      const completion = await this.enrollments.evaluateCompletion(
         tx,
         actorId,
         locked.enrollmentId
       )
+      issuedCertificateId = completion.issuedCertificateId
       const graded = await this.loadSubmission(submissionId, tx)
       return this.serializeSubmission(graded)
     })
+    await this.enrollments.renderIssuedCertificatePdf(issuedCertificateId)
+    return gradedRow
   }
 
   private serializeAssignment(row: typeof assignment.$inferSelect) {

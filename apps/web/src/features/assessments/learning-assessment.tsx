@@ -96,11 +96,7 @@ export function LearningAssessmentsPanel({
   )
 }
 
-function LearningAssessmentAttempt({
-  assessmentId,
-}: {
-  assessmentId: string
-}) {
+function LearningAssessmentAttempt({ assessmentId }: { assessmentId: string }) {
   const { t } = useI18n()
   const queryClient = useQueryClient()
   const { data, isLoading } = useQuery(
@@ -175,9 +171,7 @@ function LearningAssessmentAttempt({
     return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
   }
 
-  const openAttempt =
-    draft ??
-    null
+  const openAttempt = draft ?? null
   const inProgressId = data.attempts?.find(
     (item) => item.status === "in_progress"
   )?.id
@@ -195,7 +189,11 @@ function LearningAssessmentAttempt({
           </p>
         </div>
         {!inProgressId && !openAttempt ? (
-          <Button size="sm" disabled={start.isPending} onClick={() => start.mutate()}>
+          <Button
+            size="sm"
+            disabled={start.isPending}
+            onClick={() => start.mutate()}
+          >
             {t("Start attempt")}
           </Button>
         ) : null}
@@ -277,7 +275,10 @@ function AttemptAnswerForm({
           (item) => item.questionId === question.id
         )
         return (
-          <div key={question.id} className="flex flex-col gap-2 rounded-md border p-3">
+          <div
+            key={question.id}
+            className="flex flex-col gap-2 rounded-md border p-3"
+          >
             <p className="text-sm font-medium">
               {index + 1}. {question.prompt}
               <span className="text-muted-foreground">
@@ -288,11 +289,12 @@ function AttemptAnswerForm({
             {question.type === "multiple_choice" ? (
               <div className="flex flex-col gap-2">
                 {question.options.map((option) => (
-                  <label
+                  <div
                     key={option.id}
                     className="flex items-center gap-2 text-sm"
                   >
                     <Checkbox
+                      id={`mcq-${question.id}-${option.id}`}
                       checked={answer?.selectedOptionId === option.id}
                       onCheckedChange={(checked) =>
                         updateAnswer(question.id, {
@@ -300,8 +302,10 @@ function AttemptAnswerForm({
                         })
                       }
                     />
-                    {option.label}
-                  </label>
+                    <label htmlFor={`mcq-${question.id}-${option.id}`}>
+                      {option.label}
+                    </label>
+                  </div>
                 ))}
               </div>
             ) : null}

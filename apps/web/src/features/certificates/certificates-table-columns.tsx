@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router"
 import { createColumnHelper } from "@tanstack/react-table"
-import { CheckIcon, CopyIcon } from "lucide-react"
+import { CheckIcon, CopyIcon, DownloadIcon } from "lucide-react"
 import { useState } from "react"
+import { toast } from "sonner"
 import { DataTableColumnHeader } from "@/components/table/column-header"
 import { createTableSearch } from "@/components/table/create-table-search"
 import type { dataTableFeatures } from "@/components/table/data-table"
@@ -9,7 +10,11 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { formatRecordDate } from "@/lib/format"
-import type { Certificate, CertificateStatus } from "./certificates-api"
+import {
+  type Certificate,
+  type CertificateStatus,
+  getCertificatePdfUrl,
+} from "./certificates-api"
 
 /** The Certificates list's URL state; the server searches, filters and sorts. */
 export const certificateTableSearch = createTableSearch({
@@ -43,6 +48,43 @@ function CertificateStatusBadge({ status }: { status: CertificateStatus }) {
  * credential (CRT-006). Surface it here with copy and a prefilled verify link so
  * the "verify by its code" flow is actually reachable from the app.
  */
+function CertificatePdfDownloadButton({
+  certificateId,
+}: {
+  certificateId: string
+}) {
+  const { t } = useI18n()
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="xs"
+      onClick={async () => {
+        const tab = window.open("about:blank", "_blank", "noopener,noreferrer")
+        try {
+          const { url } = await getCertificatePdfUrl(certificateId)
+          if (tab) {
+            tab.location.href = url
+          } else {
+            window.location.assign(url)
+          }
+        } catch (error) {
+          tab?.close()
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : t("Unable to download certificate PDF")
+          )
+        }
+      }}
+    >
+      <DownloadIcon className="size-3" />
+      {t("Download PDF")}
+    </Button>
+  )
+}
+
 function VerificationCodeCell({ code }: { code: string }) {
   const { t } = useI18n()
   const [copied, setCopied] = useState(false)
@@ -150,6 +192,18 @@ export function createCertificatesTableColumns() {
           {formatRecordDate(row.original.issuedAt)}
         </span>
       ),
+    }),
+    columnHelper.display({
+      id: "pdf",
+      header: "PDF",
+      enableSorting: false,
+      enableHiding: false,
+      cell: ({ row }) =>
+        row.original.status === "issued" ? (
+          <CertificatePdfDownloadButton certificateId={row.original.id} />
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        ),
     }),
   ])
 }

@@ -233,7 +233,7 @@ export const courseUpdateInputSchema = z.object({
     .max(120, "Title must be at most 120 characters."),
   description: emptyToNull.pipe(z.string().max(2000).nullable()),
   capacity: courseCapacity,
-  enrollmentMode: z.enum(ENROLLMENT_MODES),
+  enrollmentMode: z.enum(ENROLLMENT_MODES).optional(),
 })
 export type CourseUpdateInput = z.output<typeof courseUpdateInputSchema>
 
@@ -582,7 +582,13 @@ export const assessmentInputSchema = z
     lessonId: optionalIdSchema,
     passingScorePercent: z.number().int().min(0).max(100).default(70),
     maxAttempts: z.number().int().min(1).max(100).nullable().optional(),
-    timeLimitSeconds: z.number().int().min(30).max(86_400).nullable().optional(),
+    timeLimitSeconds: z
+      .number()
+      .int()
+      .min(30)
+      .max(86_400)
+      .nullable()
+      .optional(),
     availableFrom: z.coerce.date().nullable().optional(),
     availableUntil: z.coerce.date().nullable().optional(),
     requiredForCompletion: z.boolean().default(false),
@@ -860,6 +866,7 @@ export const SUBJECTS = [
   "Assessment",
   "Assignment",
   "Certificate",
+  "CertificateTemplate",
   "User",
   "Role",
   "Permission",
@@ -962,4 +969,41 @@ export const certificateListQuerySchema = listQuerySchema({
   defaultSort: "issuedAt",
 })
 export type CertificateListQuery = z.output<typeof certificateListQuerySchema>
+
+/** Max bytes for an optional certificate-template logo upload. */
+export const CERTIFICATE_LOGO_MAX_BYTES = 2 * 1024 * 1024
+export const CERTIFICATE_LOGO_ALLOWED_MIME = [
+  "image/png",
+  "image/jpeg",
+] as const
+
+export const certificateTemplateInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required.")
+    .max(120, "Title must be at most 120 characters."),
+  issuerName: z
+    .string()
+    .trim()
+    .min(1, "Issuer name is required.")
+    .max(120, "Issuer name must be at most 120 characters."),
+  // Optional on PUT: omit keeps the existing logo; null clears it.
+  logoObjectKey: z
+    .union([z.string().trim().min(1).max(512), z.null()])
+    .optional(),
+})
+export type CertificateTemplateInput = z.output<
+  typeof certificateTemplateInputSchema
+>
+
+export const certificateLogoUploadUrlInputSchema = z.object({
+  filename: z.string().trim().min(1).max(255),
+  contentType: z.string().trim().min(1).max(120),
+  sizeBytes: z.number().int().min(1).max(CERTIFICATE_LOGO_MAX_BYTES),
+})
+export type CertificateLogoUploadUrlInput = z.output<
+  typeof certificateLogoUploadUrlInputSchema
+>
+
 export type Page<T> = { items: T[]; total: number }

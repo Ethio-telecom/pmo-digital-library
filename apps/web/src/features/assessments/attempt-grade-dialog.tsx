@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useState } from "react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,7 +16,6 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { useDialogOpen } from "@/hooks/use-dialog-open"
-import { useState } from "react"
 import {
   attemptQueryOptions,
   gradeAttempt,
@@ -129,9 +129,7 @@ export function AttemptGradeDialog({
                         type="number"
                         min={0}
                         max={question.marks}
-                        value={
-                          draft?.marksAwarded ?? answer?.marksAwarded ?? 0
-                        }
+                        value={draft?.marksAwarded ?? answer?.marksAwarded ?? 0}
                         onChange={(event) =>
                           setGrades((current) => ({
                             ...current,

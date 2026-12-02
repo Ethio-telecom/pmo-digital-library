@@ -7,12 +7,12 @@ import type {
 import {
   ATTEMPT_STATUS_LABELS,
   ATTEMPT_STATUSES,
-  QUESTION_TYPE_LABELS,
-  QUESTION_TYPES,
   assessmentInputSchema,
   assessmentUpdateInputSchema,
   attemptAnswersInputSchema,
   gradeAttemptInputSchema,
+  QUESTION_TYPE_LABELS,
+  QUESTION_TYPES,
 } from "@et/contracts"
 import { queryOptions } from "@tanstack/react-query"
 import { api, json } from "@/lib/api"
@@ -20,12 +20,12 @@ import { api, json } from "@/lib/api"
 export {
   ATTEMPT_STATUS_LABELS,
   ATTEMPT_STATUSES,
-  QUESTION_TYPE_LABELS,
-  QUESTION_TYPES,
   assessmentInputSchema,
   assessmentUpdateInputSchema,
   attemptAnswersInputSchema,
   gradeAttemptInputSchema,
+  QUESTION_TYPE_LABELS,
+  QUESTION_TYPES,
 }
 
 export type QuestionType = (typeof QUESTION_TYPES)[number]
@@ -121,9 +121,7 @@ export async function listCourseAssessments(
   return api(`/api/v1/courses/${courseId}/assessments`)
 }
 
-export async function getAssessment(
-  id: string
-): Promise<AssessmentDetail> {
+export async function getAssessment(id: string): Promise<AssessmentDetail> {
   return api(`/api/v1/assessments/${id}`)
 }
 
@@ -179,7 +177,9 @@ export async function getLearnerAssessment(
   return api(`/api/v1/learning/assessments/${id}`)
 }
 
-export async function startAttempt(assessmentId: string): Promise<AttemptDetail> {
+export async function startAttempt(
+  assessmentId: string
+): Promise<AttemptDetail> {
   return api(`/api/v1/learning/assessments/${assessmentId}/attempts`, {
     method: "POST",
   })

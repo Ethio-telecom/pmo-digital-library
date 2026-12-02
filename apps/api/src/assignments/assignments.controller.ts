@@ -4,11 +4,11 @@ import {
   type AssignmentSubmissionInput,
   type AssignmentSubmissionUploadUrlInput,
   type AssignmentUpdateInput,
-  type GradeAssignmentSubmissionInput,
   assignmentInputSchema,
   assignmentSubmissionInputSchema,
   assignmentSubmissionUploadUrlInputSchema,
   assignmentUpdateInputSchema,
+  type GradeAssignmentSubmissionInput,
   gradeAssignmentSubmissionInputSchema,
 } from "@et/contracts"
 import {
@@ -34,10 +34,7 @@ export class CourseAssignmentsController {
 
   @Get()
   @UsePermision("update", "Course")
-  list(
-    @Param("courseId") courseId: string,
-    @Conditions() conditions: SQL
-  ) {
+  list(@Param("courseId") courseId: string, @Conditions() conditions: SQL) {
     return this.assignments.listForCourse(courseId, conditions)
   }
 
@@ -61,10 +58,7 @@ export class AssignmentsController {
 
   @Get(":id/submissions")
   @UsePermision("update", "Course")
-  listSubmissions(
-    @Param("id") id: string,
-    @Conditions() conditions: SQL
-  ) {
+  listSubmissions(@Param("id") id: string, @Conditions() conditions: SQL) {
     return this.assignments.listSubmissions(id, conditions)
   }
 

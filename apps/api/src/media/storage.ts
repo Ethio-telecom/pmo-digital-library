@@ -28,8 +28,9 @@ export type GetObjectOptions = {
 }
 
 /**
- * Object-storage boundary. Bytes never pass through the API for S3: callers get
- * a presigned PUT/GET URL, and the API only records/verifies metadata.
+ * Object-storage boundary. Browser uploads/downloads use presigned PUT/GET
+ * URLs; the API records/verifies metadata. Server-side `putObject` / `getObject`
+ * cover generated artifacts (certificate PDFs) and reading template logos.
  * Adapters: S3-compatible (dev/prod) and in-memory (local/tests).
  */
 export interface StoragePort {
@@ -45,6 +46,10 @@ export interface StoragePort {
    * download so a long video does not expire mid-playback.
    */
   presignStream(key: string, options: { contentType: string }): Promise<string>
+  putObject(key: string, body: Buffer, contentType: string): Promise<void>
+  getObject(
+    key: string
+  ): Promise<{ body: Buffer; contentType: string | null } | null>
   headObject(key: string): Promise<StorageObjectInfo | null>
   deleteObject(key: string): Promise<void>
 }
@@ -109,6 +114,40 @@ export class MemoryStorage implements StoragePort {
     })
   }
 
+  async putObject(
+    key: string,
+    body: Buffer,
+    contentType: string
+  ): Promise<void> {
+    // Server-written artifacts (e.g. certificate PDFs) are not bounded by a
+    // prior presign reservation, so write metadata + body directly.
+    const info: MemoryObject = {
+      contentType,
+      sizeBytes: body.byteLength,
+      body,
+    }
+    this.objects.set(key, info)
+    if (!this.persistDir) return
+    const filePath = this.objectPath(key)
+    fs.mkdirSync(path.dirname(filePath), { recursive: true })
+    fs.writeFileSync(filePath, body)
+    fs.writeFileSync(
+      `${filePath}.json`,
+      JSON.stringify({
+        contentType: info.contentType,
+        sizeBytes: info.sizeBytes,
+      })
+    )
+  }
+
+  async getObject(
+    key: string
+  ): Promise<{ body: Buffer; contentType: string | null } | null> {
+    const row = this.readObject(key)
+    if (!row?.body) return null
+    return { body: row.body, contentType: row.contentType }
+  }
+
   async headObject(key: string): Promise<StorageObjectInfo | null> {
     const row = this.readObject(key)
     if (!row) return null
@@ -135,10 +174,7 @@ export class MemoryStorage implements StoragePort {
   /** Writes bytes from a browser/dev PUT into memory and optional disk. */
   writeObject(key: string, body: Buffer, contentType: string | null) {
     const existing = this.objects.get(key)
-    if (
-      existing?.sizeBytes != null &&
-      body.byteLength > existing.sizeBytes
-    ) {
+    if (existing?.sizeBytes != null && body.byteLength > existing.sizeBytes) {
       throw new Error(
         `Upload exceeds declared size (${body.byteLength} > ${existing.sizeBytes}).`
       )
@@ -305,6 +341,42 @@ export class S3Storage implements StoragePort {
     return getSignedUrl(this.client, command, {
       expiresIn: STREAM_TTL_SECONDS,
     })
+  }
+
+  async putObject(
+    key: string,
+    body: Buffer,
+    contentType: string
+  ): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+        ContentLength: body.byteLength,
+      })
+    )
+  }
+
+  async getObject(
+    key: string
+  ): Promise<{ body: Buffer; contentType: string | null } | null> {
+    try {
+      const result = await this.client.send(
+        new GetObjectCommand({ Bucket: this.bucket, Key: key })
+      )
+      const bytes = await result.Body?.transformToByteArray()
+      if (!bytes) return null
+      return {
+        body: Buffer.from(bytes),
+        contentType: result.ContentType ?? null,
+      }
+    } catch (error) {
+      const name = (error as { name?: string }).name
+      if (name === "NotFound" || name === "NoSuchKey") return null
+      throw error
+    }
   }
 
   async headObject(key: string): Promise<StorageObjectInfo | null> {
