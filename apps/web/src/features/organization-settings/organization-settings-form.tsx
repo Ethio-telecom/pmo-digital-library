@@ -2,6 +2,7 @@ import { useForm } from "@tanstack/react-form"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import * as React from "react"
 import { toast } from "sonner"
+import { z } from "zod"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -19,6 +20,15 @@ import {
   organizationSettingsQueryOptions,
   updateOrganizationSettings,
 } from "./organization-settings-api"
+
+/** Form always submits a number; API PATCH keeps the field optional. */
+const organizationSettingsFormSchema = organizationSettingsInputSchema.extend({
+  assignmentReminderHoursBefore: z
+    .number()
+    .int()
+    .min(1, "Reminder lead time must be at least 1 hour.")
+    .max(168, "Reminder lead time must be at most 168 hours."),
+})
 
 function settingsValues(settings: OrganizationSettings) {
   return {
@@ -46,7 +56,7 @@ export function OrganizationSettingsForm() {
     defaultValues: settings
       ? settingsValues(settings)
       : { assignmentReminderHoursBefore: 24 },
-    validators: { onSubmit: organizationSettingsInputSchema },
+    validators: { onSubmit: organizationSettingsFormSchema },
     onSubmit: async ({ value }) => {
       try {
         await save.mutateAsync({
