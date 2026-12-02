@@ -12,6 +12,8 @@ const app = await NestFactory.create(AppModule, {
   bufferLogs: true,
 })
 app.useLogger(app.get(Logger))
+// Trust Dokploy/Traefik so Secure cookies and client IP use X-Forwarded-*.
+app.getHttpAdapter().getInstance().set("trust proxy", 1)
 configureApp(app)
 configureOpenApi(app) // feature:apiDocs
 app.enableShutdownHooks()

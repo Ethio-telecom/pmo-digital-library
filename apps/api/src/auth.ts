@@ -9,6 +9,7 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   baseURL: env.BETTER_AUTH_URL,
   basePath: "/api/v1/auth",
+  // Must match the browser origin exactly (https://digital-library.etdevs.et).
   trustedOrigins: [env.WEB_ORIGIN],
   rateLimit: {
     // Integration suites sign up many users in one process; keep prod/dev limited.
@@ -25,6 +26,11 @@ export const auth = betterAuth({
   }),
   emailAndPassword: {
     enabled: true,
+  },
+  advanced: {
+    // Dokploy/Traefik terminates TLS; honor X-Forwarded-Proto/Host from the proxy.
+    trustedProxyHeaders: true,
+    useSecureCookies: env.BETTER_AUTH_URL.startsWith("https://"),
   },
   plugins: [bearer()],
 })

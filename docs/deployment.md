@@ -25,6 +25,21 @@ For local Postgres only (no API/web images): `docker compose up -d postgres`. Po
 
 Harbor / registry login warnings from Dokploy are separate from this Compose file — fix registry credentials in Dokploy if you push/pull private images. This app builds from the Git context, so a Harbor auth failure often does not block the compose build.
 
+### Login returns Unauthorized after seed
+
+1. Inside the **api** container, confirm public origin env (no trailing slash):
+
+```bash
+echo "$WEB_ORIGIN"
+echo "$BETTER_AUTH_URL"
+```
+
+Both must be exactly `https://digital-library.etdevs.et`. If not, fix Dokploy env and recreate the api service.
+
+2. Demo credentials: `demo@example.com` / `demo-password`. If seed printed `Seed user already exists`, the password was not reset — delete that user row or use the password from the first successful create.
+
+3. Dokploy domain must route to the **web** service (port 80), not the api port alone.
+
 ### Object storage
 
 Default production Compose uses `STORAGE_DRIVER=memory` so the stack starts when Docker cannot pull `minio/minio`. For durable media uploads either:
