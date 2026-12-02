@@ -183,8 +183,7 @@ function LearningAssignmentWork({ assignmentId }: { assignmentId: string }) {
         </p>
       ) : null}
 
-      {data.requiredForCompletion &&
-      data.submission?.status === "submitted" ? (
+      {data.requiredForCompletion && data.submission?.status === "submitted" ? (
         <p className="rounded-md border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
           {t(
             "Awaiting instructor grade before this required assignment counts toward course completion."

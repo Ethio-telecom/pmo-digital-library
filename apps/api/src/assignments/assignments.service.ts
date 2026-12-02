@@ -304,7 +304,7 @@ export class AssignmentsService {
         .from(enrollment)
         .where(eq(enrollment.id, enrollmentRow.id))
         .for("update")
-      if (!lockedEnrollment || lockedEnrollment.status !== "active") {
+      if (lockedEnrollment?.status !== "active") {
         apiError(
           HttpStatus.BAD_REQUEST,
           "Submissions are only available on an active enrollment."

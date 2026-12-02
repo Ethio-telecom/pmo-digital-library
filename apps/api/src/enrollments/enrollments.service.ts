@@ -519,7 +519,7 @@ export class EnrollmentsService {
           .from(course)
           .where(eq(course.id, existing.courseId))
           .for("update")
-        if (!courseRow || courseRow.status !== "published") {
+        if (courseRow?.status !== "published") {
           apiError(
             HttpStatus.BAD_REQUEST,
             "Only a published course can be enrolled into."

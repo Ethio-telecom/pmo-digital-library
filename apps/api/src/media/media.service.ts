@@ -122,12 +122,6 @@ export class MediaService {
       })
   }
 
-  private async clearPendingUpload(objectKey: string) {
-    await db
-      .delete(storagePendingUpload)
-      .where(eq(storagePendingUpload.objectKey, objectKey))
-  }
-
   private async quotaBytes(): Promise<number> {
     const row = await db.query.organizationStorage.findFirst({
       columns: { quotaBytes: true },

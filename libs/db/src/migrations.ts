@@ -33,17 +33,13 @@ export async function migrateDatabase(pool: Pool) {
       const last = Number(applied.rows.at(-1)?.created_at ?? 0)
       for (const migration of migrations) {
         if (migration.folderMillis <= last) continue
-        try {
-          for (const statement of migration.sql) {
-            await client.query(statement)
-          }
-          await client.query(
-            "INSERT INTO drizzle.__drizzle_migrations(hash, created_at) VALUES ($1, $2)",
-            [migration.hash, migration.folderMillis]
-          )
-        } catch (error) {
-          throw error
+        for (const statement of migration.sql) {
+          await client.query(statement)
         }
+        await client.query(
+          "INSERT INTO drizzle.__drizzle_migrations(hash, created_at) VALUES ($1, $2)",
+          [migration.hash, migration.folderMillis]
+        )
       }
     } finally {
       await client.query("SELECT pg_advisory_unlock(730215)")

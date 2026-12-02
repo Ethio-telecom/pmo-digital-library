@@ -383,7 +383,7 @@ export class AssessmentsService {
         .from(enrollment)
         .where(eq(enrollment.id, enrollmentRow.id))
         .for("update")
-      if (!lockedEnrollment || lockedEnrollment.status !== "active") {
+      if (lockedEnrollment?.status !== "active") {
         apiError(
           HttpStatus.BAD_REQUEST,
           "Attempts are only available on an active enrollment."
@@ -457,7 +457,7 @@ export class AssessmentsService {
         .from(assessmentAttempt)
         .where(eq(assessmentAttempt.id, attemptId))
         .for("update")
-      if (!locked || locked.status !== "in_progress") {
+      if (locked?.status !== "in_progress") {
         apiError(
           HttpStatus.BAD_REQUEST,
           "This attempt is no longer in progress."
@@ -686,7 +686,7 @@ export class AssessmentsService {
       where: eq(assessmentAttempt.id, attemptId),
       with: { assessment: true },
     })
-    if (!attempt || attempt.status !== "in_progress") {
+    if (attempt?.status !== "in_progress") {
       return
     }
     const questions = await this.loadQuestions(attempt.assessmentId, tx)
@@ -789,7 +789,7 @@ export class AssessmentsService {
       where: eq(assessmentAttempt.id, attemptId),
       with: { assessment: true },
     })
-    if (!attempt || attempt.status !== "in_progress") return
+    if (attempt?.status !== "in_progress") return
     const now = Date.now()
     const timedOut =
       attempt.assessment.timeLimitSeconds != null &&
