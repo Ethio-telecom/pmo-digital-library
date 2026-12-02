@@ -185,6 +185,9 @@ catalogs:
     '@types/node':
       specifier: ^22
       version: 22.20.1
+    '@types/nodemailer':
+      specifier: ^6.4.0
+      version: 6.4.24
     '@types/pg':
       specifier: ^8.23.1
       version: 8.23.1
@@ -230,6 +233,9 @@ catalogs:
     nestjs-pino:
       specifier: ^5.2.0
       version: 5.2.0
+    nodemailer:
+      specifier: ^7.0.0
+      version: 7.0.13
     pdf-lib:
       specifier: ^1.17.1
       version: 1.17.1
@@ -364,6 +370,9 @@ importers:
       nestjs-pino:
         specifier: 'catalog:'
         version: 5.2.0(@nestjs/common@12.0.4(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@12.0.4)(pino-http@11.0.0)(pino@10.3.1)(rxjs@7.8.2)
+      nodemailer:
+        specifier: 'catalog:'
+        version: 7.0.13
       pdf-lib:
         specifier: 'catalog:'
         version: 1.17.1
@@ -386,6 +395,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 22.20.1
+      '@types/nodemailer':
+        specifier: 'catalog:'
+        version: 6.4.24
       tsx:
         specifier: 'catalog:'
         version: 4.23.13
@@ -2444,6 +2456,9 @@ packages:
   '@types/node@22.20.1':
     resolution: {integrity: sha512-EANqOCF9QFyra+4pfxUcX9STKJpCLjMbObVzljIJomAWSnuSIEAvyzEU53GaajbXJEgdh0iEcPL+DGvpUd4k1Q==}
 
+  '@types/nodemailer@6.4.24':
+    resolution: {integrity: sha512-Ww4u0rT9wQNXh4JiQaIwx3QWdcOFXzOjQA2zc+jtFYNmQiT4mIUqcDin51bDFdkzKubFnQCZNK7FIHlPKQ/q9w==}
+
   '@types/pg@8.23.1':
     resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
 
@@ -3867,6 +3882,10 @@ packages:
   node-releases@2.0.54:
     resolution: {integrity: sha512-YHs7BmmcsdAI5Ozuf8JZo6PT0mv2GIWC9vMfvUC3dp65M8hn7Ux8CPL+2oBI7juNuj9d0ndhTcznq2ODBps9cQ==}
     engines: {node: '>=18'}
+
+  nodemailer@7.0.13:
+    resolution: {integrity: sha512-PNDFSJdP+KFgdsG3ZzMXCgquO7I6McjY2vlqILjtJd0hy8wEvtugS9xKRF2NWlPNGxvLCXlTNIae4serI7dinw==}
+    engines: {node: '>=6.0.0'}
 
   npm-run-path@4.0.1:
     resolution: {integrity: sha512-S48WzZW777zhNIrn7gxOlISNAqi9ZC/uQFnRdbeIHhZhCA6UqpkOT8T1G7BvfdgP4Er8gF4sUbaS0i7QvIfCWw==}
@@ -6635,6 +6654,10 @@ snapshots:
     dependencies:
       undici-types: 6.21.0
 
+  '@types/nodemailer@6.4.24':
+    dependencies:
+      '@types/node': 22.20.1
+
   '@types/pg@8.23.1':
     dependencies:
       '@types/node': 22.20.1
@@ -7860,6 +7883,8 @@ snapshots:
       rxjs: 7.8.2
 
   node-releases@2.0.54: {}
+
+  nodemailer@7.0.13: {}
 
   npm-run-path@4.0.1:
     dependencies:

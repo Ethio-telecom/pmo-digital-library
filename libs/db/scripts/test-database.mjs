@@ -43,6 +43,7 @@ const INTEGRATION_FILES = [
   "test/departments.integration.test.ts",
   "test/audit.integration.test.ts",
   "test/notifications.integration.test.ts",
+  "test/product-notifications.integration.test.ts",
 ]
 
 function databaseEnv(databaseUrl) {
@@ -51,6 +52,7 @@ function databaseEnv(databaseUrl) {
     DATABASE_URL: databaseUrl,
     // Keep integration tests hermetic: never require MinIO/S3.
     STORAGE_DRIVER: "memory",
+    MAIL_DRIVER: "memory",
     PERMISSION_INTEGRATION_TEST: "1",
     AUDIT_INTEGRATION_TEST: "1",
     NOTIFICATION_INTEGRATION_TEST: "1",

@@ -30,6 +30,7 @@ import { Route as MainNotificationsIndexRouteImport } from './routes/_main/notif
 import { Route as MainProfileIndexRouteImport } from './routes/_main/profile/index'
 import { Route as MainSettingsRolesRouteRouteImport } from './routes/_main/settings/roles/route'
 import { Route as MainSettingsCertificateTemplateIndexRouteImport } from './routes/_main/settings/certificate-template/index'
+import { Route as MainSettingsOrganizationIndexRouteImport } from './routes/_main/settings/organization/index'
 import { Route as MainSettingsRolesIndexRouteImport } from './routes/_main/settings/roles/index'
 import { Route as MainSettingsRolesPermissionsRouteImport } from './routes/_main/settings/roles/permissions'
 import { Route as MainSettingsUsersIndexRouteImport } from './routes/_main/settings/users/index'
@@ -140,6 +141,12 @@ const MainSettingsCertificateTemplateIndexRoute =
     path: '/settings/certificate-template/',
     getParentRoute: () => MainRouteRoute,
   } as any)
+const MainSettingsOrganizationIndexRoute =
+  MainSettingsOrganizationIndexRouteImport.update({
+    id: '/settings/organization/',
+    path: '/settings/organization/',
+    getParentRoute: () => MainRouteRoute,
+  } as any)
 const MainSettingsRolesIndexRoute = MainSettingsRolesIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -179,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/profile/': typeof MainProfileIndexRoute
   '/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
   '/settings/certificate-template/': typeof MainSettingsCertificateTemplateIndexRoute
+  '/settings/organization/': typeof MainSettingsOrganizationIndexRoute
   '/settings/roles/': typeof MainSettingsRolesIndexRoute
   '/settings/users/': typeof MainSettingsUsersIndexRoute
 }
@@ -203,6 +211,7 @@ export interface FileRoutesByTo {
   '/profile': typeof MainProfileIndexRoute
   '/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
   '/settings/certificate-template': typeof MainSettingsCertificateTemplateIndexRoute
+  '/settings/organization': typeof MainSettingsOrganizationIndexRoute
   '/settings/roles': typeof MainSettingsRolesIndexRoute
   '/settings/users': typeof MainSettingsUsersIndexRoute
 }
@@ -230,6 +239,7 @@ export interface FileRoutesById {
   '/_main/profile/': typeof MainProfileIndexRoute
   '/_main/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
   '/_main/settings/certificate-template/': typeof MainSettingsCertificateTemplateIndexRoute
+  '/_main/settings/organization/': typeof MainSettingsOrganizationIndexRoute
   '/_main/settings/roles/': typeof MainSettingsRolesIndexRoute
   '/_main/settings/users/': typeof MainSettingsUsersIndexRoute
 }
@@ -257,6 +267,7 @@ export interface FileRouteTypes {
     | '/profile/'
     | '/settings/roles/permissions'
     | '/settings/certificate-template/'
+    | '/settings/organization/'
     | '/settings/roles/'
     | '/settings/users/'
   fileRoutesByTo: FileRoutesByTo
@@ -281,6 +292,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/settings/roles/permissions'
     | '/settings/certificate-template'
+    | '/settings/organization'
     | '/settings/roles'
     | '/settings/users'
   id:
@@ -307,6 +319,7 @@ export interface FileRouteTypes {
     | '/_main/profile/'
     | '/_main/settings/roles/permissions'
     | '/_main/settings/certificate-template/'
+    | '/_main/settings/organization/'
     | '/_main/settings/roles/'
     | '/_main/settings/users/'
   fileRoutesById: FileRoutesById
@@ -468,6 +481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainSettingsCertificateTemplateIndexRouteImport
       parentRoute: typeof MainRouteRoute
     }
+    '/_main/settings/organization/': {
+      id: '/_main/settings/organization/'
+      path: '/settings/organization'
+      fullPath: '/settings/organization/'
+      preLoaderRoute: typeof MainSettingsOrganizationIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
     '/_main/settings/roles/': {
       id: '/_main/settings/roles/'
       path: '/'
@@ -525,6 +545,7 @@ interface MainRouteRouteChildren {
   MainNotificationsIndexRoute: typeof MainNotificationsIndexRoute
   MainProfileIndexRoute: typeof MainProfileIndexRoute
   MainSettingsCertificateTemplateIndexRoute: typeof MainSettingsCertificateTemplateIndexRoute
+  MainSettingsOrganizationIndexRoute: typeof MainSettingsOrganizationIndexRoute
   MainSettingsUsersIndexRoute: typeof MainSettingsUsersIndexRoute
 }
 
@@ -546,6 +567,7 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainProfileIndexRoute: MainProfileIndexRoute,
   MainSettingsCertificateTemplateIndexRoute:
     MainSettingsCertificateTemplateIndexRoute,
+  MainSettingsOrganizationIndexRoute: MainSettingsOrganizationIndexRoute,
   MainSettingsUsersIndexRoute: MainSettingsUsersIndexRoute,
 }
 

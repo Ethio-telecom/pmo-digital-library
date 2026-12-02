@@ -22,7 +22,7 @@ Repository-grounded, reused as-is (always included in the kit, not product requi
 - **Identity & sessions** — Better Auth `user`, `session`, `account`, `verification` (`libs/db/src/schemas/auth-schema.ts`); login/logout/session via `apps/api/src/auth.ts`.
 - **RBAC** — `role`, `permission`, `role_permission`, `user_role` (+ CASL `AppAbility`), seeded `admin` (manage all) and `user` roles (`apps/api/src/authz/permissions.ts`); `SUBJECTS` catalog in `libs/contracts/src/index.ts`; `@UsePermision` / `@Conditions()` enforcement in `apps/api/src/authz`.
 - **Audit logging** — `audit` schema and `@InjectAudit()` / `this.audit?.record(...)` (`apps/api/src/audit`).
-- **Notifications** — in-app notification store and module (`apps/api/src/notifications`, `notification-schema.ts`). Infrastructure retained; product event notifications land in Increment 4 S6.
+- **Notifications** — in-app + email via `NotificationDispatcher` / `MailPort`, `notification_delivery` attempts, org reminder settings, and product hooks (enrollment, results, completion, certificate) from Increment 4 S6.
 - **Administration & shell** — users, roles, permissions modules; dashboard shell; web routes for settings/users, settings/roles, audit-logs, notifications, dashboard.
 - **Demo domains** — Project/Task/Tag removed in Increment 1 S6.
 
@@ -208,7 +208,7 @@ flowchart LR
 
 **Demo / proof:** Complete a course that required lessons + assessment + assignment → download PDF certificate → verify code on the public verification view.
 
-#### S6 — Product notifications for enrollment, results, completion · planned
+#### S6 — Product notifications for enrollment, results, completion · done
 **Issue:** #13
 
 **Outcome:** Learners and managers receive in-app and email notifications for enrollment decisions, assessment results published, assignment deadline reminders, course completion, and certificate issuance, with delivery attempts recorded.

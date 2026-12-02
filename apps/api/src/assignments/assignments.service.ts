@@ -601,7 +601,7 @@ export class AssignmentsService {
       const graded = await this.loadSubmission(submissionId, tx)
       return this.serializeSubmission(graded)
     })
-    await this.enrollments.renderIssuedCertificatePdf(issuedCertificateId)
+    await this.enrollments.afterCertificateIssued(issuedCertificateId)
     return gradedRow
   }
 

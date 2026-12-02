@@ -17,6 +17,7 @@ type NavSecondaryItem = {
     | "/settings/users"
     | "/settings/roles"
     | "/settings/certificate-template"
+    | "/settings/organization"
     | "/audit-logs"
   icon?: React.ReactNode
   action?: Action
