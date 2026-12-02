@@ -298,13 +298,15 @@ export class EnrollmentsService {
     // Learners may create only their own enrollment via POST /learning/enrollments.
     // Direct enroll requires create for an arbitrary employee (admin / manage).
     const ability = await this.authz.abilityForUser(actorId)
-    const canDirectEnroll = ability.can(
-      "create",
-      an("Enrollment", {
-        ...candidate,
-        employeeId: "__other_employee__",
-      })
-    )
+    const canDirectEnroll =
+      ability.can("manage", "all") ||
+      ability.can(
+        "create",
+        an("Enrollment", {
+          ...candidate,
+          employeeId: "__other_employee__",
+        })
+      )
     if (!canDirectEnroll) {
       apiError(
         HttpStatus.FORBIDDEN,
