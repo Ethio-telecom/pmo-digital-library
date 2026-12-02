@@ -10,7 +10,7 @@ import { RecordDetails } from "@/components/record-details"
 import { Button } from "@/components/ui/button"
 import { CourseAssessments } from "@/features/assessments/course-assessments"
 import { CourseAssignments } from "@/features/assignments/course-assignments"
-import { Can } from "@/features/authz"
+import { Can, useAppAbility } from "@/features/authz"
 import { useI18n } from "@/features/i18n/i18n-provider"
 import { formatRecordDate } from "@/lib/format"
 import { CourseCurriculum } from "./course-curriculum"
@@ -32,8 +32,12 @@ export function CourseDetails({ courseId }: { courseId: string }) {
 
 function CourseDetailsView({ course }: { course: CourseDetail }) {
   const { t } = useI18n()
+  const ability = useAppAbility()
   const queryClient = useQueryClient()
   const [editOpen, setEditOpen] = useState(false)
+  // Instructor authoring APIs require update Course; hide those tabs otherwise
+  // so a read-only viewer does not trip a 403 suspense error on the page.
+  const canManageCourse = ability.can("update", "Course")
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["courses"] })
 
@@ -135,16 +139,20 @@ function CourseDetailsView({ course }: { course: CourseDetail }) {
             label: t("Curriculum"),
             content: <CourseCurriculum course={course} />,
           },
-          {
-            value: "assessments",
-            label: t("Assessments"),
-            content: <CourseAssessments courseId={course.id} />,
-          },
-          {
-            value: "assignments",
-            label: t("Assignments"),
-            content: <CourseAssignments courseId={course.id} />,
-          },
+          ...(canManageCourse
+            ? [
+                {
+                  value: "assessments",
+                  label: t("Assessments"),
+                  content: <CourseAssessments courseId={course.id} />,
+                },
+                {
+                  value: "assignments",
+                  label: t("Assignments"),
+                  content: <CourseAssignments courseId={course.id} />,
+                },
+              ]
+            : []),
           {
             value: "prerequisites",
             label: t("Prerequisites"),

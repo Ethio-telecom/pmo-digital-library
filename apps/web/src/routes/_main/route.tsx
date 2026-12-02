@@ -1,4 +1,9 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useMatchRoute,
+} from "@tanstack/react-router"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SiteHeader } from "@/components/layout/site-header"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -22,9 +27,35 @@ export const Route = createFileRoute("/_main")({
   component: MainLayout,
 })
 
-function MainLayout() {
+function AccessPending() {
   const { t } = useI18n()
+  return (
+    <section className="mx-auto max-w-xl p-8">
+      <h1 className="text-2xl font-semibold">{t("Access pending")}</h1>
+      <p className="mt-2 text-muted-foreground">
+        {t(
+          "Your account has no role yet. Ask an administrator to assign one."
+        )}
+      </p>
+    </section>
+  )
+}
+
+function MainLayout() {
   const { session, rules } = Route.useRouteContext()
+  const matchRoute = useMatchRoute()
+  // Learner course player owns the viewport: no app sidebar or site header.
+  const isCoursePlayer = Boolean(matchRoute({ to: "/learning/$courseId" }))
+
+  if (isCoursePlayer) {
+    return (
+      <AppAbilityProvider rules={rules} userId={session.user.id}>
+        <div className="flex min-h-svh w-full flex-col bg-background">
+          {rules.length === 0 ? <AccessPending /> : <Outlet />}
+        </div>
+      </AppAbilityProvider>
+    )
+  }
 
   return (
     <AppAbilityProvider rules={rules} userId={session.user.id}>
@@ -41,20 +72,7 @@ function MainLayout() {
           <SiteHeader />
           <div className="flex flex-1 flex-col">
             <div className="@container/main flex flex-1 flex-col gap-2">
-              {rules.length === 0 ? (
-                <section className="mx-auto max-w-xl p-8">
-                  <h1 className="text-2xl font-semibold">
-                    {t("Access pending")}
-                  </h1>
-                  <p className="mt-2 text-muted-foreground">
-                    {t(
-                      "Your account has no role yet. Ask an administrator to assign one."
-                    )}
-                  </p>
-                </section>
-              ) : (
-                <Outlet />
-              )}
+              {rules.length === 0 ? <AccessPending /> : <Outlet />}
             </div>
           </div>
         </SidebarInset>

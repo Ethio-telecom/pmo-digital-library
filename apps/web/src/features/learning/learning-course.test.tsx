@@ -89,9 +89,12 @@ const COURSE: LearnerCourse = {
   },
 }
 
+/** Mutable fixture so individual tests can swap in a video lesson. */
+const courseState = { current: COURSE }
+
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useSuspenseQuery: () => ({ data: COURSE }),
+  useSuspenseQuery: () => ({ data: courseState.current }),
   useQuery: () => ({
     data: { video: null, resources: [] },
     isLoading: false,
@@ -108,18 +111,23 @@ vi.mock("@tanstack/react-router", () => ({
   ),
 }))
 
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }))
+
 afterEach(cleanup)
 
 beforeEach(() => {
-  // nothing — the mock returns a fresh COURSE on every render
+  courseState.current = COURSE
 })
 
 const outline = () => screen.getByRole("complementary") as HTMLElement
 
 describe("LearningCourse player structure", () => {
-  it("shows per-module progress in the outline", () => {
+  it("opens a Contents rail with per-module progress", () => {
     render(<LearningCourse courseId="c-1" />)
 
+    expect(
+      within(outline()).getByRole("heading", { name: "Contents" })
+    ).toBeTruthy()
     const progress = screen.getByTitle("Module progress")
     expect(progress.textContent).toContain("1/3")
     expect(progress.textContent).toContain("lessons")
@@ -191,9 +199,48 @@ describe("LearningCourse player structure", () => {
     expect(screen.queryByRole("button", { name: /Mark complete/ })).toBeNull()
   })
 
-  it("shows a Mark complete action on an unlocked incomplete lesson", () => {
+  it("shows a Mark complete action on an unlocked incomplete text lesson", () => {
     render(<LearningCourse courseId="c-1" />)
 
     expect(screen.getByRole("button", { name: /Mark complete/ })).toBeTruthy()
+  })
+
+  it("hides Mark complete for video lessons and prompts to watch", () => {
+    const videoLessons: LearnerLesson[] = [
+      makeLesson({
+        id: "l-1",
+        title: "Our Mission and Values",
+        position: 1,
+        completed: true,
+        locked: false,
+        isMandatory: true,
+      }),
+      makeLesson({
+        id: "l-2",
+        title: "Your First-Week Checklist",
+        position: 2,
+        completed: false,
+        locked: false,
+        isMandatory: true,
+        hasVideo: true,
+      }),
+      makeLesson({
+        id: "l-3",
+        title: "Optional Extra",
+        position: 3,
+        completed: false,
+        locked: true,
+        isMandatory: false,
+      }),
+    ]
+    courseState.current = {
+      ...COURSE,
+      modules: [{ ...COURSE.modules[0]!, lessons: videoLessons }],
+    }
+
+    render(<LearningCourse courseId="c-1" />)
+
+    expect(screen.queryByRole("button", { name: /Mark complete/ })).toBeNull()
+    expect(screen.getByText("Watch the video to complete")).toBeTruthy()
   })
 })
