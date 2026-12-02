@@ -78,4 +78,8 @@ export {
   videoProgress,
   videoProgressRelations,
 } from "./schemas/media-schema.js"
-export { notification } from "./schemas/notification-schema.js"
+export {
+  notification,
+  notificationDelivery,
+  organizationSettings,
+} from "./schemas/notification-schema.js"

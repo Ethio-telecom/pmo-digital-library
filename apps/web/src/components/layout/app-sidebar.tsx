@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router"
 import {
   AwardIcon,
+  BellIcon,
   BookOpenIcon,
   Building2Icon,
   ClipboardListIcon,
@@ -113,6 +114,13 @@ const data = {
       icon: <AwardIcon />,
       action: "read",
       subject: "CertificateTemplate",
+    },
+    {
+      title: "Organization",
+      url: "/settings/organization",
+      icon: <BellIcon />,
+      action: "read",
+      subject: "OrganizationSettings",
     },
     {
       title: "Audit Logs",

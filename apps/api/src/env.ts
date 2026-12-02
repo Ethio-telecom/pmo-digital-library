@@ -30,6 +30,18 @@ const schema = z.object({
     .int()
     .positive()
     .default(50 * 1024 * 1024 * 1024),
+  // Email. `none` / unset SMTP fails soft (in-app still works). `memory` records
+  // sends for hermetic tests. `smtp` uses nodemailer against SMTP_HOST.
+  MAIL_DRIVER: z.enum(["none", "memory", "smtp"]).default("none"),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(1025),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASS: z.string().optional(),
+  SMTP_FROM: z.string().email().default("noreply@localhost.invalid"),
+  SMTP_SECURE: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
 })
 
 export const env = schema.parse(process.env)

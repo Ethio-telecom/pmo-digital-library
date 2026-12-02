@@ -7,6 +7,7 @@ import {
   employee,
   enrollment,
   lesson,
+  organizationSettings,
   organizationStorage,
 } from "@et/db"
 import { sql } from "drizzle-orm"
@@ -238,6 +239,15 @@ async function seed() {
     })
     .onConflictDoNothing({ target: certificateTemplate.id })
   console.log("Seeded default certificate template")
+
+  await db
+    .insert(organizationSettings)
+    .values({
+      id: "default",
+      assignmentReminderHoursBefore: 24,
+    })
+    .onConflictDoNothing({ target: organizationSettings.id })
+  console.log("Seeded default organization settings")
 
   const adminId = await ensureUser(seedAdmin)
   const learnerId = await ensureUser(seedLearner)

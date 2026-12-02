@@ -867,6 +867,7 @@ export const SUBJECTS = [
   "Assignment",
   "Certificate",
   "CertificateTemplate",
+  "OrganizationSettings",
   "User",
   "Role",
   "Permission",
@@ -1005,5 +1006,28 @@ export const certificateLogoUploadUrlInputSchema = z.object({
 export type CertificateLogoUploadUrlInput = z.output<
   typeof certificateLogoUploadUrlInputSchema
 >
+
+export const organizationSettingsInputSchema = z.object({
+  assignmentReminderHoursBefore: z
+    .number()
+    .int()
+    .min(1, "Reminder lead time must be at least 1 hour.")
+    .max(168, "Reminder lead time must be at most 168 hours.")
+    .optional(),
+})
+export type OrganizationSettingsInput = z.output<
+  typeof organizationSettingsInputSchema
+>
+
+/** Stable product notification type keys (CAP-17). */
+export const NOTIFICATION_TYPES = {
+  enrollmentRequested: "enrollment.requested",
+  enrollmentApproved: "enrollment.approved",
+  enrollmentRejected: "enrollment.rejected",
+  assessmentResultsReleased: "assessment.results_released",
+  assignmentDeadlineReminder: "assignment.deadline_reminder",
+  courseCompleted: "course.completed",
+  certificateIssued: "certificate.issued",
+} as const
 
 export type Page<T> = { items: T[]; total: number }

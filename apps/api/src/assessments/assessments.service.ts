@@ -19,11 +19,18 @@ import {
   lesson,
   user,
 } from "@et/db"
-import { forwardRef, HttpStatus, Inject, Injectable } from "@nestjs/common"
+import {
+  forwardRef,
+  HttpStatus,
+  Inject,
+  Injectable,
+  Logger,
+} from "@nestjs/common"
 import { and, asc, count, eq, type SQL, sql } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
 import { apiError } from "../http/api-error.js"
+import { NotificationDispatcher } from "../notifications/notification-dispatcher.service.js"
 
 const SUBJECTIVE_TYPES = new Set(["short_answer", "essay"])
 
@@ -73,10 +80,14 @@ function serializeQuestion(
 
 @Injectable()
 export class AssessmentsService {
+  private readonly logger = new Logger(AssessmentsService.name)
+
   constructor(
     @Inject(AuthzService) private readonly authz: AuthzService,
     @Inject(forwardRef(() => EnrollmentsService))
     private readonly enrollments: EnrollmentsService,
+    @Inject(NotificationDispatcher)
+    private readonly notifications: NotificationDispatcher,
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
@@ -658,7 +669,28 @@ export class AssessmentsService {
         tx,
       })
     })
-    await this.enrollments.renderIssuedCertificatePdf(issuedCertificateId)
+    try {
+      const enrolled = await db.query.enrollment.findFirst({
+        columns: { employeeId: true, courseId: true },
+        where: eq(enrollment.id, attempt.enrollmentId),
+      })
+      if (enrolled) {
+        await this.notifications.notifyAssessmentResultsReleased({
+          employeeId: enrolled.employeeId,
+          assessmentId: attempt.assessmentId,
+          enrollmentId: attempt.enrollmentId,
+          courseId: enrolled.courseId,
+          assessmentTitle: attempt.assessment.title,
+        })
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Assessment results notification failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
+    await this.enrollments.afterCertificateIssued(issuedCertificateId)
     return detail
   }
 

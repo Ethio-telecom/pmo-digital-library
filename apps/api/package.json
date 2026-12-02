@@ -25,6 +25,7 @@
     "@nestjs/platform-express": "catalog:",
     "@nestjs/swagger": "catalog:",
     "@nestjs/throttler": "catalog:",
+    "nodemailer": "catalog:",
     "@prometheus-io/client": "catalog:",
     "@scalar/nestjs-api-reference": "catalog:",
     "@thallesp/nestjs-better-auth": "catalog:",
@@ -41,6 +42,7 @@
   "devDependencies": {
     "@types/express": "catalog:",
     "@types/node": "catalog:",
+    "@types/nodemailer": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:"
   }

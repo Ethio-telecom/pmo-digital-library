@@ -26,7 +26,7 @@ import {
   user,
   videoProgress,
 } from "@et/db"
-import { HttpStatus, Inject, Injectable } from "@nestjs/common"
+import { HttpStatus, Inject, Injectable, Logger } from "@nestjs/common"
 import {
   and,
   asc,
@@ -53,6 +53,7 @@ import {
   textMatch,
 } from "../common/list-query.js"
 import { apiError } from "../http/api-error.js"
+import { NotificationDispatcher } from "../notifications/notification-dispatcher.service.js"
 import {
   actorManagesEmployee,
   enrollmentOrgScope,
@@ -197,15 +198,54 @@ function orderLessonsByCourse(
 
 @Injectable()
 export class EnrollmentsService {
+  private readonly logger = new Logger(EnrollmentsService.name)
+
   constructor(
     @Inject(AuthzService) private readonly authz: AuthzService,
     @Inject(CertificatesService)
     private readonly certificates: CertificatesService,
+    @Inject(NotificationDispatcher)
+    private readonly notifications: NotificationDispatcher,
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
   renderIssuedCertificatePdf(certificateId: string | null | undefined) {
     return this.certificates.renderIssuedCertificatePdf(certificateId)
+  }
+
+  /**
+   * After-commit side effects for a newly issued certificate: PDF render plus
+   * course-completed and certificate-issued notifications (soft-fail).
+   */
+  async afterCertificateIssued(certificateId: string | null | undefined) {
+    await this.renderIssuedCertificatePdf(certificateId)
+    if (!certificateId) return
+    try {
+      const issued = await db.query.certificate.findFirst({
+        where: eq(certificate.id, certificateId),
+        with: { course: { columns: { id: true, title: true } } },
+      })
+      if (!issued) return
+      await this.notifications.notifyCourseCompleted({
+        employeeId: issued.employeeId,
+        enrollmentId: issued.enrollmentId,
+        courseId: issued.courseId,
+        courseTitle: issued.course?.title ?? "your course",
+      })
+      await this.notifications.notifyCertificateIssued({
+        employeeId: issued.employeeId,
+        certificateId: issued.id,
+        courseId: issued.courseId,
+        courseTitle: issued.course?.title ?? "your course",
+        certificateNumber: issued.certificateNumber,
+      })
+    } catch (error) {
+      this.logger.warn(
+        `Completion notifications failed for certificate ${certificateId}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
   }
 
   async page(actorId: string, query: EnrollmentListQuery, conditions: SQL) {
@@ -372,6 +412,7 @@ export class EnrollmentsService {
     const employeeRow = await db.query.employee.findFirst({
       columns: { id: true },
       where: eq(employee.id, employeeId),
+      with: { user: { columns: { name: true } } },
     })
     if (!employeeRow) {
       apiError(
@@ -380,7 +421,7 @@ export class EnrollmentsService {
       )
     }
 
-    return await db.transaction(async (tx) => {
+    const row = await db.transaction(async (tx) => {
       const courseRow = await this.assertEnrollmentGuards(
         tx,
         input.courseId,
@@ -455,6 +496,26 @@ export class EnrollmentsService {
         courseTitle: courseRow.title,
       }
     })
+
+    if (row.status === "pending_approval") {
+      try {
+        await this.notifications.notifyEnrollmentRequested({
+          enrollmentId: row.id,
+          employeeId: row.employeeId,
+          courseId: row.courseId,
+          courseTitle: row.courseTitle,
+          learnerName: employeeRow.user?.name ?? "A learner",
+        })
+      } catch (error) {
+        this.logger.warn(
+          `Enrollment-request notifications failed for ${row.id}: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        )
+      }
+    }
+
+    return row
   }
 
   async approve(actorId: string, enrollmentId: string) {
@@ -470,7 +531,7 @@ export class EnrollmentsService {
     enrollmentId: string,
     nextStatus: "active" | "rejected"
   ) {
-    return await db.transaction(async (tx) => {
+    const decided = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
         .from(enrollment)
@@ -602,6 +663,24 @@ export class EnrollmentsService {
         courseTitle: courseRow?.title ?? "",
       }
     })
+
+    try {
+      await this.notifications.notifyEnrollmentDecision({
+        employeeId: decided.employeeId,
+        enrollmentId: decided.id,
+        courseId: decided.courseId,
+        courseTitle: decided.courseTitle,
+        approved: nextStatus === "active",
+      })
+    } catch (error) {
+      this.logger.warn(
+        `Enrollment-decision notification failed for ${decided.id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+    }
+
+    return decided
   }
 
   /**
@@ -1607,7 +1686,7 @@ export class EnrollmentsService {
         completed,
       }
     })
-    await this.renderIssuedCertificatePdf(issuedCertificateId)
+    await this.afterCertificateIssued(issuedCertificateId)
     return body
   }
 
@@ -1750,7 +1829,7 @@ export class EnrollmentsService {
         completed,
       }
     })
-    await this.renderIssuedCertificatePdf(issuedCertificateId)
+    await this.afterCertificateIssued(issuedCertificateId)
     return body
   }
 }
