@@ -432,8 +432,7 @@ function CourseOutline({
                           <span
                             className={cn(
                               "block truncate",
-                              lesson.completed &&
-                                "text-muted-foreground line-through"
+                              lesson.completed && "text-muted-foreground"
                             )}
                           >
                             {lesson.title}
