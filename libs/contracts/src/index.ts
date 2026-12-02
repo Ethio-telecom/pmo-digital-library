@@ -988,14 +988,7 @@ export const certificateTemplateInputSchema = z.object({
     .trim()
     .min(1, "Issuer name is required.")
     .max(120, "Issuer name must be at most 120 characters."),
-  logoObjectKey: z
-    .string()
-    .trim()
-    .min(1)
-    .max(512)
-    .nullable()
-    .optional()
-    .transform((value) => (value == null || value === "" ? null : value)),
+  logoObjectKey: z.union([z.string().trim().min(1).max(512), z.null()]),
 })
 export type CertificateTemplateInput = z.output<
   typeof certificateTemplateInputSchema

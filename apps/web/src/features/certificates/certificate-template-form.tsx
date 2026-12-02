@@ -57,14 +57,14 @@ export function CertificateTemplateForm() {
     validators: { onSubmit: certificateTemplateInputSchema },
     onSubmit: async ({ value }) => {
       try {
-        const payload = {
+        await save.mutateAsync({
           title: value.title,
           issuerName: value.issuerName,
-          ...(pendingLogoObjectKey !== undefined
-            ? { logoObjectKey: pendingLogoObjectKey }
-            : {}),
-        }
-        await save.mutateAsync(payload)
+          logoObjectKey:
+            pendingLogoObjectKey !== undefined
+              ? pendingLogoObjectKey
+              : value.logoObjectKey,
+        })
         setPendingLogoObjectKey(undefined)
         toast.success(t("Certificate template saved"))
       } catch (error) {
