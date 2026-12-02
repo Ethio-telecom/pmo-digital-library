@@ -233,7 +233,7 @@ export const courseUpdateInputSchema = z.object({
     .max(120, "Title must be at most 120 characters."),
   description: emptyToNull.pipe(z.string().max(2000).nullable()),
   capacity: courseCapacity,
-  enrollmentMode: z.enum(ENROLLMENT_MODES),
+  enrollmentMode: z.enum(ENROLLMENT_MODES).optional(),
 })
 export type CourseUpdateInput = z.output<typeof courseUpdateInputSchema>
 
@@ -988,7 +988,10 @@ export const certificateTemplateInputSchema = z.object({
     .trim()
     .min(1, "Issuer name is required.")
     .max(120, "Issuer name must be at most 120 characters."),
-  logoObjectKey: z.union([z.string().trim().min(1).max(512), z.null()]),
+  // Optional on PUT: omit keeps the existing logo; null clears it.
+  logoObjectKey: z
+    .union([z.string().trim().min(1).max(512), z.null()])
+    .optional(),
 })
 export type CertificateTemplateInput = z.output<
   typeof certificateTemplateInputSchema

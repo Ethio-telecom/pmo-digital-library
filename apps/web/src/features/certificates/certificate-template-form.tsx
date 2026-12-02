@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { ImageIcon, XIcon } from "lucide-react"
 import * as React from "react"
 import { toast } from "sonner"
+import { z } from "zod"
 import { Button } from "@/components/ui/button"
 import {
   Field,
@@ -21,6 +22,11 @@ import {
   updateCertificateTemplate,
   uploadCertificateLogo,
 } from "./certificate-template-api"
+
+/** Form values always include logoObjectKey; API schema keeps it optional for omit-on-PUT. */
+const certificateTemplateFormSchema = certificateTemplateInputSchema.extend({
+  logoObjectKey: z.union([z.string().trim().min(1).max(512), z.null()]),
+})
 
 function templateValues(template: CertificateTemplate) {
   return {
@@ -54,7 +60,7 @@ export function CertificateTemplateForm() {
     defaultValues: template
       ? templateValues(template)
       : { title: "", issuerName: "", logoObjectKey: null as string | null },
-    validators: { onSubmit: certificateTemplateInputSchema },
+    validators: { onSubmit: certificateTemplateFormSchema },
     onSubmit: async ({ value }) => {
       try {
         await save.mutateAsync({
