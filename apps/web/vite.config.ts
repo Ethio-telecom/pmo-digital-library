@@ -21,7 +21,7 @@ const config = defineConfig(({ mode }) => {
     envDir: repoRoot,
     resolve: { tsconfigPaths: true },
     server: {
-      port: 3000,
+      port: Number(env.WEB_PORT) || 3000,
       proxy: {
         "/api": {
           target: env.API_URL || "http://localhost:4000",

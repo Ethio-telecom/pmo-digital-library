@@ -5,9 +5,9 @@ services:
     ports:
       - "${POSTGRES_PORT:-38202}:5432"
     environment:
-      POSTGRES_USER: ${POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
-      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:-learning-management-system}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-learning-management-system}
+      POSTGRES_DB: ${POSTGRES_DB:-learning-management-system}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,8 +16,10 @@ services:
       timeout: 5s
       retries: 10
 
-  # S3-compatible object storage for uploaded media (dev/local; production uses S3).
+  # Optional S3-compatible storage. Enable with: docker compose --profile minio up -d
+  # Skip when Docker Hub cannot pull minio/minio, or when using real S3 / memory driver.
   minio:
+    profiles: ["minio"]
     image: minio/minio:latest
     restart: unless-stopped
     command: server /data --console-address ":9001"
@@ -30,10 +32,58 @@ services:
     volumes:
       - minio_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # Production API — host :13001 → container :4000
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${API_HOST_PORT:-13001}:4000"
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      # Always reach Postgres by Compose service name (ignore localhost from local .env).
+      DATABASE_URL: postgres://${POSTGRES_USER:-learning-management-system}:${POSTGRES_PASSWORD:-learning-management-system}@postgres:5432/${POSTGRES_DB:-learning-management-system}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://digital-library.etdevs.et}
+      WEB_ORIGIN: ${WEB_ORIGIN:-https://digital-library.etdevs.et}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-memory}
+      S3_ENDPOINT: ${S3_ENDPOINT:-http://minio:9000}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_BUCKET: ${S3_BUCKET:-lms-media}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-minioadmin}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      STORAGE_QUOTA_BYTES: ${STORAGE_QUOTA_BYTES:-53687091200}
+      MAIL_DRIVER: ${MAIL_DRIVER:-none}
+      # Omit blank SMTP_* — empty strings fail Zod optional().min(1) validation.
+      SMTP_FROM: ${SMTP_FROM:-noreply@digital-library.etdevs.et}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Production web (nginx SPA) — host :13000 → container :80
+  # Proxies /api to the api service so the public origin stays
+  # https://digital-library.etdevs.et
+  web:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${WEB_HOST_PORT:-13000}:80"
+    depends_on:
+      - api
 
 volumes:
   postgres_data:

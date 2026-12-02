@@ -1,0 +1,17 @@
+**/node_modules
+**/dist
+**/.turbo
+**/.vite
+**/coverage
+.git
+.evidence
+.worktrees
+**/*.md
+apps/web/e2e
+apps/api/test
+**/.env
+**/.env.*
+!**/.env.example
+Dockerfile*
+compose*.yaml
+.dockerignore
