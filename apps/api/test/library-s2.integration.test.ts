@@ -231,6 +231,23 @@ test("digital library S2: discovery and document access policy", {
     )
     assert.equal(mimeFilter.status, 200)
 
+    const categoryExcludes = await request(
+      "/api/v1/library/documents?filter=category:notContains:Other",
+      learnerA.cookie
+    )
+    assert.equal(categoryExcludes.status, 200)
+    const categoryExcludesPage = (await categoryExcludes.json()) as {
+      items: Array<{ title: string }>
+      total: number
+    }
+    assert.equal(categoryExcludesPage.total, 2)
+
+    const mimeExcludes = await request(
+      "/api/v1/library/documents?filter=mimeType:notContains:text/plain",
+      learnerA.cookie
+    )
+    assert.equal(mimeExcludes.status, 200)
+
     const unauthorizedCategory = await request(
       "/api/v1/library/documents?search=Restricted",
       learnerB.cookie

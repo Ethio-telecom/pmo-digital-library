@@ -169,7 +169,9 @@ export class LibraryService {
               ? sql`category.name ilike ${`${escaped}%`}`
               : sql`category.name ilike ${`%${escaped}%`}`
         filters.push(
-          sql`exists (select 1 from ${libraryCategory} category where category.id = ${column} and ${namePredicate})`
+          rule.operator === "notContains"
+            ? sql`not exists (select 1 from ${libraryCategory} category where category.id = ${column} and category.name ilike ${`%${escaped}%`})`
+            : sql`exists (select 1 from ${libraryCategory} category where category.id = ${column} and ${namePredicate})`
         )
         continue
       }
@@ -184,7 +186,9 @@ export class LibraryService {
               ? sql`dept.name ilike ${`${escaped}%`}`
               : sql`dept.name ilike ${`%${escaped}%`}`
         filters.push(
-          sql`exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and ${namePredicate})`
+          rule.operator === "notContains"
+            ? sql`not exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and dept.name ilike ${`%${escaped}%`})`
+            : sql`exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and ${namePredicate})`
         )
       } else if (rule.field === "title") {
         filters.push(textFilter(libraryDocument.title, rule))
@@ -197,7 +201,9 @@ export class LibraryService {
               ? sql`version.mime_type ilike ${`${escaped}%`}`
               : sql`version.mime_type ilike ${`%${escaped}%`}`
         filters.push(
-          sql`exists (select 1 from ${libraryDocumentVersion} version where version.id = ${libraryDocument.currentVersionId} and ${mimePredicate})`
+          rule.operator === "notContains"
+            ? sql`not exists (select 1 from ${libraryDocumentVersion} version where version.id = ${libraryDocument.currentVersionId} and version.mime_type ilike ${`%${escaped}%`})`
+            : sql`exists (select 1 from ${libraryDocumentVersion} version where version.id = ${libraryDocument.currentVersionId} and ${mimePredicate})`
         )
       }
     }
