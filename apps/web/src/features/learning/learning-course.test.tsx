@@ -92,11 +92,16 @@ const COURSE: LearnerCourse = {
 /** Mutable fixture so individual tests can swap in a video lesson. */
 const courseState = { current: COURSE }
 
+/** Mutable lesson-media fixture so tests can exercise the video player. */
+const mediaState: { current: { video: unknown; resources: unknown[] } } = {
+  current: { video: null, resources: [] },
+}
+
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSuspenseQuery: () => ({ data: courseState.current }),
   useQuery: () => ({
-    data: { video: null, resources: [] },
+    data: mediaState.current,
     isLoading: false,
   }),
   useMutation: () => ({ mutate: vi.fn(), isPending: false }),
@@ -117,6 +122,7 @@ afterEach(cleanup)
 
 beforeEach(() => {
   courseState.current = COURSE
+  mediaState.current = { video: null, resources: [] }
 })
 
 const outline = () => screen.getByRole("complementary") as HTMLElement
@@ -242,5 +248,75 @@ describe("LearningCourse player structure", () => {
 
     expect(screen.queryByRole("button", { name: /Mark complete/ })).toBeNull()
     expect(screen.getByText("Watch the video to complete")).toBeTruthy()
+  })
+})
+
+describe("LessonVideoPlayer controls", () => {
+  function withVideo() {
+    courseState.current = {
+      ...COURSE,
+      modules: [
+        {
+          ...COURSE.modules[0]!,
+          lessons: [
+            makeLesson({
+              id: "l-1",
+              title: "Our Mission and Values",
+              position: 1,
+              completed: false,
+              locked: false,
+              isMandatory: true,
+              hasVideo: true,
+            }),
+          ],
+        },
+      ],
+    }
+    mediaState.current = {
+      video: {
+        streamUrl: "/api/v1/media/stream",
+        mimeType: "video/mp4",
+        durationSeconds: 120,
+        completionThresholdPercent: 90,
+        lastPositionSeconds: 0,
+        percent: 0,
+        captions: [{ language: "en", label: "English", url: "/captions.vtt" }],
+        renditions: [],
+      },
+      resources: [],
+    }
+  }
+
+  it("renders the custom course-player controls", () => {
+    withVideo()
+    render(<LearningCourse courseId="c-1" />)
+
+    // Center + bar play controls, skip, volume, speed, captions, fullscreen.
+    expect(
+      screen.getAllByRole("button", { name: "Play" }).length
+    ).toBeGreaterThan(0)
+    expect(
+      screen.getByRole("button", { name: "Rewind 10 seconds" })
+    ).toBeTruthy()
+    expect(
+      screen.getByRole("button", { name: "Forward 10 seconds" })
+    ).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Playback speed" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Captions" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Fullscreen" })).toBeTruthy()
+  })
+
+  it("changes playback speed when a preset is chosen", () => {
+    withVideo()
+    render(<LearningCourse courseId="c-1" />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Playback speed" }))
+    const fast = screen.getByRole("menuitemradio", { name: /1\.5×/ })
+    fireEvent.click(fast)
+
+    // The trigger now reflects the selected rate.
+    expect(
+      screen.getByRole("button", { name: "Playback speed" }).textContent
+    ).toContain("1.5×")
   })
 })

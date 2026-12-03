@@ -15,20 +15,39 @@ import {
   CopyIcon,
   DownloadIcon,
   ExternalLinkIcon,
+  FastForwardIcon,
   FileTextIcon,
   ImageIcon,
   ListIcon,
   LockIcon,
+  MaximizeIcon,
+  MinimizeIcon,
   MusicIcon,
   PaperclipIcon,
+  PauseIcon,
   PlayCircleIcon,
+  PlayIcon,
+  RewindIcon,
   RotateCcwIcon,
+  SubtitlesIcon,
+  Volume1Icon,
+  Volume2Icon,
+  VolumeXIcon,
   XIcon,
 } from "lucide-react"
 import { useEffect, useRef, useState } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -496,10 +515,7 @@ function LessonBody({
   enrollmentCompleted: boolean
   completing: boolean
   onComplete: () => void
-  onLessonCompleted: (result: {
-    lessonId: string
-    completed: boolean
-  }) => void
+  onLessonCompleted: (result: { lessonId: string; completed: boolean }) => void
   resuming: boolean
   prevLesson?: LearnerLesson
   nextLesson?: LearnerLesson
@@ -641,11 +657,28 @@ function formatDuration(totalSeconds: number) {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
+
+/** Player speed presets, with the common "slow it down" quick picks surfaced first. */
+function formatRate(rate: number) {
+  return `${rate}×`
+}
+
+function volumeIconFor(volume: number, muted: boolean) {
+  if (muted || volume === 0) return VolumeXIcon
+  if (volume < 0.5) return Volume1Icon
+  return Volume2Icon
+}
+
 /**
  * The lesson's video (if any): an inline player streaming from a signed,
  * range-capable URL, with subtitle tracks and a resolution selector when the
  * source provides them (no transcoding; only instructor-uploaded tracks appear).
  * A view-only video exposes no download affordance (BR-021).
+ *
+ * Controls mirror a course player (à la LinkedIn Learning): center play/pause,
+ * skip ±10s, a scrubber, speed presets, volume, captions and fullscreen, plus
+ * keyboard shortcuts (space/k, ←/→, ↑/↓, m, f, 0–9) while the player is focused.
  *
  * Playback is remembered: the last watched position is restored on open, the
  * position/watched progress is posted (throttled) while playing and on pause /
@@ -657,20 +690,32 @@ function LessonVideoPlayer({
   onLessonCompleted,
 }: Readonly<{
   lesson: LearnerLesson
-  onLessonCompleted: (result: {
-    lessonId: string
-    completed: boolean
-  }) => void
+  onLessonCompleted: (result: { lessonId: string; completed: boolean }) => void
 }>) {
   const { t } = useI18n()
   const { data } = useQuery(lessonMediaQueryOptions(lesson.id))
   const video = data?.video ?? null
   const [renditionLabel, setRenditionLabel] = useState<string>("")
+  const containerRef = useRef<HTMLDivElement | null>(null)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const lastSentRef = useRef(0)
   const onLessonCompletedRef = useRef(onLessonCompleted)
   onLessonCompletedRef.current = onLessonCompleted
   const initialPercent = video?.percent ?? 0
+
+  const [playing, setPlaying] = useState(false)
+  const [hasStarted, setHasStarted] = useState(false)
+  const [currentTime, setCurrentTime] = useState(0)
+  const [duration, setDuration] = useState(0)
+  const [volume, setVolume] = useState(1)
+  const [muted, setMuted] = useState(false)
+  const [rate, setRate] = useState(1)
+  const [captionsOn, setCaptionsOn] = useState(
+    (video?.captions.length ?? 0) > 0
+  )
+  const [fullscreen, setFullscreen] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const hideTimer = useRef<number | null>(null)
 
   // Post the current position (rounded). Ordinary ticks skip duplicates; force
   // (video ended) always posts using duration so threshold completion cannot be
@@ -682,9 +727,7 @@ function LessonVideoPlayer({
     const durationKnown =
       Number.isFinite(element.duration) && element.duration > 0
     const positionSeconds = opts?.force
-      ? Math.floor(
-          durationKnown ? element.duration : element.currentTime
-        )
+      ? Math.floor(durationKnown ? element.duration : element.currentTime)
       : Math.floor(element.currentTime)
     if (!opts?.force && positionSeconds === lastSentRef.current) return
     lastSentRef.current = positionSeconds
@@ -719,10 +762,15 @@ function LessonVideoPlayer({
     }
     document.addEventListener("visibilitychange", onVisibility)
     window.addEventListener("pagehide", flush)
+    const onFullscreenChange = () =>
+      setFullscreen(document.fullscreenElement === containerRef.current)
+    document.addEventListener("fullscreenchange", onFullscreenChange)
     return () => {
       window.clearInterval(timer)
       document.removeEventListener("visibilitychange", onVisibility)
       window.removeEventListener("pagehide", flush)
+      document.removeEventListener("fullscreenchange", onFullscreenChange)
+      if (hideTimer.current) window.clearTimeout(hideTimer.current)
     }
   }, [])
 
@@ -735,52 +783,387 @@ function LessonVideoPlayer({
   const resumeAt = video.lastPositionSeconds
   const startsMidway = resumeAt > 1
 
+  function togglePlay() {
+    const element = videoRef.current
+    if (!element) return
+    if (element.paused) void element.play()
+    else element.pause()
+  }
+
+  function seekBy(deltaSeconds: number) {
+    const element = videoRef.current
+    if (!element) return
+    const upper = Number.isFinite(element.duration)
+      ? element.duration
+      : element.currentTime + Math.abs(deltaSeconds)
+    element.currentTime = Math.max(
+      0,
+      Math.min(element.currentTime + deltaSeconds, upper)
+    )
+  }
+
+  function seekTo(seconds: number) {
+    const element = videoRef.current
+    if (!element) return
+    element.currentTime = Math.max(
+      0,
+      Math.min(seconds, element.duration || seconds)
+    )
+  }
+
+  function changeRate(next: number) {
+    const element = videoRef.current
+    if (!element) return
+    element.playbackRate = next
+    setRate(next)
+  }
+
+  function changeVolume(next: number) {
+    const element = videoRef.current
+    if (!element) return
+    const clamped = Math.max(0, Math.min(1, next))
+    element.volume = clamped
+    element.muted = clamped === 0
+    setVolume(clamped)
+    setMuted(clamped === 0)
+  }
+
+  function toggleMute() {
+    const element = videoRef.current
+    if (!element) return
+    const next = !element.muted
+    element.muted = next
+    setMuted(next)
+  }
+
+  function toggleCaptions() {
+    const element = videoRef.current
+    if (!element) return
+    const tracks = element.textTracks
+    const next = !captionsOn
+    for (let index = 0; index < tracks.length; index += 1) {
+      const track = tracks[index]
+      if (track) track.mode = next ? "showing" : "hidden"
+    }
+    setCaptionsOn(next)
+  }
+
+  async function toggleFullscreen() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen()
+      else await containerRef.current?.requestFullscreen()
+    } catch {
+      // Fullscreen can be blocked by the browser; ignore and keep inline.
+    }
+  }
+
+  function revealControls() {
+    setHovered(true)
+    if (hideTimer.current) window.clearTimeout(hideTimer.current)
+    hideTimer.current = window.setTimeout(() => setHovered(false), 2600)
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLVideoElement>) {
+    // Ignore when a control (button/select) already handles the key.
+    if ((event.target as HTMLElement).tagName === "SELECT") return
+    switch (event.key) {
+      case " ":
+      case "k":
+        event.preventDefault()
+        togglePlay()
+        break
+      case "ArrowLeft":
+        event.preventDefault()
+        seekBy(-10)
+        break
+      case "ArrowRight":
+        event.preventDefault()
+        seekBy(10)
+        break
+      case "ArrowUp":
+        event.preventDefault()
+        changeVolume(volume + 0.1)
+        break
+      case "ArrowDown":
+        event.preventDefault()
+        changeVolume(volume - 0.1)
+        break
+      case "m":
+        toggleMute()
+        break
+      case "f":
+        void toggleFullscreen()
+        break
+      case "c":
+        if (video?.captions.length) toggleCaptions()
+        break
+      default:
+        if (
+          /^[0-9]$/.test(event.key) &&
+          Number.isFinite(duration) &&
+          duration > 0
+        ) {
+          seekTo((duration * Number(event.key)) / 10)
+        }
+    }
+  }
+
+  const progressPercent =
+    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
+  const VolumeIcon = volumeIconFor(volume, muted)
+
   return (
     <div className="flex flex-col">
-      {startsMidway ? (
+      {startsMidway && !hasStarted ? (
         <p className="flex items-center gap-1.5 bg-background px-4 py-2 text-xs text-muted-foreground sm:px-6">
           <RotateCcwIcon className="size-3.5" />
           {t("Resuming where you left off")} · {formatDuration(resumeAt)}
           {initialPercent > 0 ? ` (${initialPercent}%)` : ""}
         </p>
       ) : null}
-      {/* biome-ignore lint/a11y/useMediaCaption: captions are optional; tracks render below when provided */}
-      <video
-        key={source}
-        ref={videoRef}
-        controls
-        controlsList="nodownload noplaybackrate"
-        disablePictureInPicture
-        preload="metadata"
-        className="aspect-video w-full bg-black"
-        onLoadedMetadata={() => {
-          // Restore the saved position once metadata (and duration) is known.
-          const element = videoRef.current
-          if (element && startsMidway) {
-            const max = Number.isFinite(element.duration)
-              ? element.duration - 1
-              : resumeAt
-            element.currentTime = Math.max(0, Math.min(resumeAt, max))
-            lastSentRef.current = Math.floor(element.currentTime)
-          }
-        }}
-        onPause={() => sendProgress.current()}
-        onSeeked={() => sendProgress.current()}
-        onEnded={() => sendProgress.current({ force: true })}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: hover region reveals overlaid controls; the interactive elements are the buttons inside */}
+      <div
+        ref={containerRef}
+        onMouseMove={revealControls}
+        onMouseLeave={() => setHovered(false)}
+        className={cn(
+          "group/player relative w-full bg-black outline-none",
+          "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary"
+        )}
       >
-        <source src={source} type={video.mimeType} />
-        {video.captions.map((caption) => (
-          <track
-            key={caption.language}
-            kind="subtitles"
-            src={caption.url}
-            srcLang={caption.language}
-            label={caption.label}
-            default={caption.language === video.captions[0]?.language}
+        {/* biome-ignore lint/a11y/useMediaCaption: captions are optional; tracks render when provided */}
+        <video
+          key={source}
+          ref={videoRef}
+          controls={false}
+          controlsList="nodownload noplaybackrate"
+          disablePictureInPicture
+          playsInline
+          preload="metadata"
+          aria-label={t("Video player")}
+          className="aspect-video w-full bg-black outline-none"
+          onClick={togglePlay}
+          onDoubleClick={() => void toggleFullscreen()}
+          onKeyDown={onKeyDown}
+          onPlay={() => {
+            setPlaying(true)
+            setHasStarted(true)
+          }}
+          onPlaying={() => {
+            setPlaying(true)
+            setHasStarted(true)
+          }}
+          onPause={() => {
+            setPlaying(false)
+            sendProgress.current()
+          }}
+          onTimeUpdate={(event) =>
+            setCurrentTime(event.currentTarget.currentTime)
+          }
+          onLoadedMetadata={(event) => {
+            const element = event.currentTarget
+            element.volume = volume
+            element.playbackRate = rate
+            setDuration(
+              Number.isFinite(element.duration) ? element.duration : 0
+            )
+            // Restore the saved position once metadata (and duration) is known.
+            if (startsMidway) {
+              const max = Number.isFinite(element.duration)
+                ? element.duration - 1
+                : resumeAt
+              element.currentTime = Math.max(0, Math.min(resumeAt, max))
+              lastSentRef.current = Math.floor(element.currentTime)
+              setCurrentTime(element.currentTime)
+            }
+          }}
+          onVolumeChange={(event) => {
+            setVolume(event.currentTarget.volume)
+            setMuted(event.currentTarget.muted)
+          }}
+          onRateChange={(event) => setRate(event.currentTarget.playbackRate)}
+          onSeeked={() => sendProgress.current()}
+          onEnded={() => {
+            setPlaying(false)
+            sendProgress.current({ force: true })
+          }}
+        >
+          <source src={source} type={video.mimeType} />
+          {video.captions.map((caption) => (
+            <track
+              key={caption.language}
+              kind="subtitles"
+              src={caption.url}
+              srcLang={caption.language}
+              label={caption.label}
+              default={caption.language === video.captions[0]?.language}
+            />
+          ))}
+          {t("Your browser does not support video playback.")}
+        </video>
+
+        {/* Center play/pause (hidden while playing unless hovered/paused). */}
+        <button
+          type="button"
+          onClick={togglePlay}
+          aria-label={playing ? t("Pause") : t("Play")}
+          className={cn(
+            "absolute inset-0 m-auto flex size-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity hover:bg-black/70",
+            playing && !hovered
+              ? "pointer-events-none opacity-0"
+              : "opacity-100"
+          )}
+        >
+          {playing ? (
+            <PauseIcon className="size-7" />
+          ) : (
+            <PlayIcon className="ml-0.5 size-7" />
+          )}
+        </button>
+
+        {/* Bottom control bar. */}
+        <div
+          className={cn(
+            "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-2 pt-8 pb-2 transition-opacity",
+            hovered || !playing ? "opacity-100" : "opacity-0"
+          )}
+        >
+          <input
+            type="range"
+            min={0}
+            max={Number.isFinite(duration) && duration > 0 ? duration : 0}
+            step={0.1}
+            value={currentTime}
+            onChange={(event) => seekTo(Number(event.target.value))}
+            aria-label={t("Seek")}
+            className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-white/30 accent-white"
+            style={{
+              background: `linear-gradient(to right, var(--primary) ${progressPercent}%, rgba(255,255,255,0.3) ${progressPercent}%)`,
+            }}
           />
-        ))}
-        {t("Your browser does not support video playback.")}
-      </video>
+          <div className="mt-1 flex items-center gap-1 text-white">
+            <button
+              type="button"
+              onClick={togglePlay}
+              aria-label={playing ? t("Pause") : t("Play")}
+              className="flex size-8 items-center justify-center rounded hover:bg-white/15"
+            >
+              {playing ? (
+                <PauseIcon className="size-5" />
+              ) : (
+                <PlayIcon className="size-5" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => seekBy(-10)}
+              aria-label={t("Rewind 10 seconds")}
+              className="flex size-8 items-center justify-center rounded hover:bg-white/15"
+            >
+              <RewindIcon className="size-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => seekBy(10)}
+              aria-label={t("Forward 10 seconds")}
+              className="flex size-8 items-center justify-center rounded hover:bg-white/15"
+            >
+              <FastForwardIcon className="size-5" />
+            </button>
+
+            <div className="group/volume flex items-center">
+              <button
+                type="button"
+                onClick={toggleMute}
+                aria-label={muted ? t("Unmute") : t("Mute")}
+                className="flex size-8 items-center justify-center rounded hover:bg-white/15"
+              >
+                <VolumeIcon className="size-5" />
+              </button>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={muted ? 0 : volume}
+                onChange={(event) => changeVolume(Number(event.target.value))}
+                aria-label={t("Volume")}
+                className="h-1 w-0 cursor-pointer appearance-none rounded-full bg-white/30 opacity-0 transition-all duration-150 accent-white group-hover/volume:ml-1 group-hover/volume:w-16 group-hover/volume:opacity-100 focus-visible:ml-1 focus-visible:w-16 focus-visible:opacity-100"
+              />
+            </div>
+
+            <span className="ml-1 text-xs tabular-nums">
+              {formatDuration(currentTime)} / {formatDuration(duration)}
+            </span>
+
+            <div className="ml-auto flex items-center gap-1">
+              {video.captions.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={toggleCaptions}
+                  aria-label={t("Captions")}
+                  aria-pressed={captionsOn}
+                  className={cn(
+                    "flex size-8 items-center justify-center rounded hover:bg-white/15",
+                    captionsOn && "text-primary"
+                  )}
+                >
+                  <SubtitlesIcon className="size-5" />
+                </button>
+              ) : null}
+
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={t("Playback speed")}
+                      className="flex h-8 items-center justify-center rounded px-1.5 text-xs font-medium tabular-nums hover:bg-white/15"
+                    />
+                  }
+                >
+                  {formatRate(rate)}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-40">
+                  <DropdownMenuRadioGroup
+                    value={String(rate)}
+                    onValueChange={(value) => changeRate(Number(value))}
+                  >
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>
+                        {t("Playback speed")}
+                      </DropdownMenuLabel>
+                      {PLAYBACK_RATES.map((option) => (
+                        <DropdownMenuRadioItem
+                          key={option}
+                          value={String(option)}
+                          className="text-foreground"
+                        >
+                          {formatRate(option)}
+                          {option === 1 ? ` (${t("Normal")})` : ""}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuGroup>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <button
+                type="button"
+                onClick={() => void toggleFullscreen()}
+                aria-label={fullscreen ? t("Exit fullscreen") : t("Fullscreen")}
+                className="flex size-8 items-center justify-center rounded hover:bg-white/15"
+              >
+                {fullscreen ? (
+                  <MinimizeIcon className="size-5" />
+                ) : (
+                  <MaximizeIcon className="size-5" />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
       {video.renditions.length > 1 ? (
         <div className="flex items-center gap-2 bg-background px-4 py-2 text-xs text-muted-foreground sm:px-6">
           <span>{t("Resolution")}</span>
