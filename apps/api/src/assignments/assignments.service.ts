@@ -12,27 +12,18 @@ import {
   assignment,
   assignmentSubmission,
   course,
-  courseResource,
   type DatabaseTransaction,
   db,
   enrollment,
-  lessonVideo,
-  organizationStorage,
   storagePendingUpload,
 } from "@et/db"
 import { forwardRef, HttpStatus, Inject, Injectable } from "@nestjs/common"
-import { and, asc, eq, ne, type SQL, sql } from "drizzle-orm"
+import { and, asc, eq, ne, type SQL } from "drizzle-orm"
 import { type AuditRecorder, InjectAudit } from "../common/audit.port.js"
 import { EnrollmentsService } from "../enrollments/enrollments.service.js"
-import { env } from "../env.js"
 import { apiError } from "../http/api-error.js"
+import { assertOrganizationQuota } from "../media/media.service.js"
 import { STORAGE, type StoragePort } from "../media/storage.js"
-import {
-  assertOrganizationQuota,
-  organizationUsageBytes,
-} from "../media/media.service.js"
-
-const DEFAULT_ORG_ID = "default"
 
 @Injectable()
 export class AssignmentsService {
@@ -778,10 +769,6 @@ export class AssignmentsService {
         "This file exceeds the maximum allowed size."
       )
     }
-  }
-
-  private async usageBytes(): Promise<number> {
-    return organizationUsageBytes(db)
   }
 
   private async assertQuota(additionalBytes: number) {

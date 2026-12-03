@@ -20,9 +20,9 @@ import {
   course,
   courseModule,
   courseResource,
-  db,
   type Database,
   type DatabaseTransaction,
+  db,
   enrollment,
   lesson,
   lessonVideo,
@@ -114,7 +114,9 @@ export async function assertOrganizationQuota(
   await database.execute(sql`select pg_advisory_xact_lock(730216)`)
   await database
     .delete(storagePendingUpload)
-    .where(sql`${storagePendingUpload.createdAt} < now() - interval '15 minutes'`)
+    .where(
+      sql`${storagePendingUpload.createdAt} < now() - interval '15 minutes'`
+    )
   const [usage, [org]] = await Promise.all([
     organizationUsageBytes(database),
     database
@@ -139,11 +141,6 @@ export class MediaService {
     @Inject(STORAGE) private readonly storage: StoragePort,
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
-
-  /** Total stored bytes across resources, lesson videos, and assignment files. */
-  private async usageBytes(): Promise<number> {
-    return organizationUsageBytes(db)
-  }
 
   private async reserveUpload(
     actorId: string,

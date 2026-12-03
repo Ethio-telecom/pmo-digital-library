@@ -1,16 +1,16 @@
 import { relations, sql } from "drizzle-orm"
 import {
   bigint,
+  boolean,
   index,
   pgEnum,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
-  boolean,
 } from "drizzle-orm/pg-core"
-import { department } from "./learning-schema.js"
 import { user } from "./auth-schema.js"
+import { department } from "./learning-schema.js"
 
 export const libraryCategoryStatus = pgEnum("library_category_status", [
   "active",
@@ -39,7 +39,10 @@ export const libraryCategory = pgTable(
   },
   (table) => [
     index("library_category_parent_idx").on(table.parentId),
-    uniqueIndex("library_category_parent_name_uidx").on(table.parentId, table.name),
+    uniqueIndex("library_category_parent_name_uidx").on(
+      table.parentId,
+      table.name
+    ),
     uniqueIndex("library_category_root_name_uidx")
       .on(table.name)
       .where(sql`${table.parentId} is null`),

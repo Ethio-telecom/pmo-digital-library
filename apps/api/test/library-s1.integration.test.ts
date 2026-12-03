@@ -1,10 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import {
-  auditLog,
-  db,
-  organizationStorage,
-} from "@et/db"
+import { auditLog, db, organizationStorage } from "@et/db"
 import { eq } from "drizzle-orm"
 import { AppModule } from "../src/app.module.js"
 import {
@@ -13,8 +9,8 @@ import {
   ROLE_LEARNER,
   seedRolesAndPermissions,
 } from "../src/authz/permissions.js"
+import { type MemoryStorage, STORAGE } from "../src/media/storage.js"
 import { startApp } from "./start-app.js"
-import { MemoryStorage, STORAGE } from "../src/media/storage.js"
 
 test("digital library S1: category and document authoring lifecycle", {
   skip: process.env.PERMISSION_INTEGRATION_TEST !== "1",
@@ -74,14 +70,22 @@ test("digital library S1: category and document authoring lifecycle", {
       learner.cookie,
       jsonPost({ name: "Denied category" })
     )
-    assert.equal(deniedCategory.status, 403, await deniedCategory.clone().text())
+    assert.equal(
+      deniedCategory.status,
+      403,
+      await deniedCategory.clone().text()
+    )
 
     const parentResponse = await request(
       "/api/v1/library/categories",
       admin.cookie,
       jsonPost({ name: "Policies", description: "Organization policies" })
     )
-    assert.equal(parentResponse.status, 201, await parentResponse.clone().text())
+    assert.equal(
+      parentResponse.status,
+      201,
+      await parentResponse.clone().text()
+    )
     const parent = (await parentResponse.json()) as {
       id: string
       name: string
@@ -112,7 +116,11 @@ test("digital library S1: category and document authoring lifecycle", {
       admin.cookie,
       jsonPost({ name: "HR Policies", parentId: parent.id })
     )
-    assert.equal(duplicateResponse.status, 400, await duplicateResponse.clone().text())
+    assert.equal(
+      duplicateResponse.status,
+      400,
+      await duplicateResponse.clone().text()
+    )
 
     const cycleResponse = await request(
       `/api/v1/library/categories/${parent.id}`,
@@ -142,7 +150,11 @@ test("digital library S1: category and document authoring lifecycle", {
         sizeBytes: 5,
       })
     )
-    assert.equal(uploadResponse.status, 201, await uploadResponse.clone().text())
+    assert.equal(
+      uploadResponse.status,
+      201,
+      await uploadResponse.clone().text()
+    )
     const upload = (await uploadResponse.json()) as {
       uploadUrl: string
       objectKey: string
@@ -170,7 +182,11 @@ test("digital library S1: category and document authoring lifecycle", {
         status: "draft",
       })
     )
-    assert.equal(createdResponse.status, 201, await createdResponse.clone().text())
+    assert.equal(
+      createdResponse.status,
+      201,
+      await createdResponse.clone().text()
+    )
     const document = (await createdResponse.json()) as {
       id: string
       status: string
@@ -187,7 +203,11 @@ test("digital library S1: category and document authoring lifecycle", {
       admin.cookie,
       jsonPatch({ categoryId: otherCategory.id })
     )
-    assert.equal(mismatchResponse.status, 400, await mismatchResponse.clone().text())
+    assert.equal(
+      mismatchResponse.status,
+      400,
+      await mismatchResponse.clone().text()
+    )
 
     const learnerUpdate = await request(
       `/api/v1/library/documents/${document.id}`,
@@ -208,7 +228,11 @@ test("digital library S1: category and document authoring lifecycle", {
         status: "draft",
       })
     )
-    assert.equal(reusedKeyResponse.status, 400, await reusedKeyResponse.clone().text())
+    assert.equal(
+      reusedKeyResponse.status,
+      400,
+      await reusedKeyResponse.clone().text()
+    )
 
     const unreservedKeyResponse = await request(
       "/api/v1/library/documents",
@@ -237,7 +261,11 @@ test("digital library S1: category and document authoring lifecycle", {
         sizeBytes: 5,
       })
     )
-    assert.equal(unsupportedResponse.status, 400, await unsupportedResponse.clone().text())
+    assert.equal(
+      unsupportedResponse.status,
+      400,
+      await unsupportedResponse.clone().text()
+    )
 
     const oversizedResponse = await request(
       "/api/v1/library/documents/upload-url",
@@ -248,7 +276,11 @@ test("digital library S1: category and document authoring lifecycle", {
         sizeBytes: 101 * 1024 * 1024,
       })
     )
-    assert.equal(oversizedResponse.status, 400, await oversizedResponse.clone().text())
+    assert.equal(
+      oversizedResponse.status,
+      400,
+      await oversizedResponse.clone().text()
+    )
 
     await db
       .insert(organizationStorage)
@@ -280,21 +312,33 @@ test("digital library S1: category and document authoring lifecycle", {
       admin.cookie,
       { method: "POST" }
     )
-    assert.equal(expiredPublish.status, 400, await expiredPublish.clone().text())
+    assert.equal(
+      expiredPublish.status,
+      400,
+      await expiredPublish.clone().text()
+    )
 
     const clearExpiration = await request(
       `/api/v1/library/documents/${document.id}`,
       admin.cookie,
       jsonPatch({ expirationDate: null })
     )
-    assert.equal(clearExpiration.status, 200, await clearExpiration.clone().text())
+    assert.equal(
+      clearExpiration.status,
+      200,
+      await clearExpiration.clone().text()
+    )
 
     const publishResponse = await request(
       `/api/v1/library/documents/${document.id}/publish`,
       admin.cookie,
       { method: "POST" }
     )
-    assert.equal(publishResponse.status, 201, await publishResponse.clone().text())
+    assert.equal(
+      publishResponse.status,
+      201,
+      await publishResponse.clone().text()
+    )
     assert.equal(
       ((await publishResponse.json()) as { status: string }).status,
       "published"
@@ -305,21 +349,33 @@ test("digital library S1: category and document authoring lifecycle", {
       learner.cookie,
       { method: "POST" }
     )
-    assert.equal(learnerPublish.status, 403, await learnerPublish.clone().text())
+    assert.equal(
+      learnerPublish.status,
+      403,
+      await learnerPublish.clone().text()
+    )
 
     const learnerArchive = await request(
       `/api/v1/library/documents/${document.id}/archive`,
       learner.cookie,
       { method: "POST" }
     )
-    assert.equal(learnerArchive.status, 403, await learnerArchive.clone().text())
+    assert.equal(
+      learnerArchive.status,
+      403,
+      await learnerArchive.clone().text()
+    )
 
     const unpublishResponse = await request(
       `/api/v1/library/documents/${document.id}/unpublish`,
       admin.cookie,
       { method: "POST" }
     )
-    assert.equal(unpublishResponse.status, 201, await unpublishResponse.clone().text())
+    assert.equal(
+      unpublishResponse.status,
+      201,
+      await unpublishResponse.clone().text()
+    )
     assert.equal(
       ((await unpublishResponse.json()) as { status: string }).status,
       "unpublished"
@@ -330,7 +386,11 @@ test("digital library S1: category and document authoring lifecycle", {
       admin.cookie,
       { method: "POST" }
     )
-    assert.equal(archiveResponse.status, 201, await archiveResponse.clone().text())
+    assert.equal(
+      archiveResponse.status,
+      201,
+      await archiveResponse.clone().text()
+    )
     assert.equal(
       ((await archiveResponse.json()) as { status: string }).status,
       "archived"
@@ -341,7 +401,11 @@ test("digital library S1: category and document authoring lifecycle", {
       admin.cookie,
       { method: "POST" }
     )
-    assert.equal(restoreResponse.status, 201, await restoreResponse.clone().text())
+    assert.equal(
+      restoreResponse.status,
+      201,
+      await restoreResponse.clone().text()
+    )
     assert.equal(
       ((await restoreResponse.json()) as { status: string }).status,
       "unpublished"
@@ -352,7 +416,11 @@ test("digital library S1: category and document authoring lifecycle", {
       learner.cookie,
       { method: "POST" }
     )
-    assert.equal(learnerRestore.status, 403, await learnerRestore.clone().text())
+    assert.equal(
+      learnerRestore.status,
+      403,
+      await learnerRestore.clone().text()
+    )
 
     const patched = await request(
       `/api/v1/library/documents/${document.id}`,

@@ -20,23 +20,33 @@ import {
   storagePendingUpload,
 } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
-import { and, asc, count, desc, eq, ilike, ne, sql, type SQL } from "drizzle-orm"
 import {
-  auditChanges,
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  ne,
+  type SQL,
+  sql,
+} from "drizzle-orm"
+import {
   type AuditRecorder,
+  auditChanges,
   InjectAudit,
 } from "../common/audit.port.js"
 import {
   dateFilter,
   escapeLike,
+  type ListFilterRule,
   paginate,
   textFilter,
-  type ListFilterRule,
 } from "../common/list-query.js"
 import { env } from "../env.js"
 import { apiError } from "../http/api-error.js"
-import { STORAGE, type StoragePort } from "../media/storage.js"
 import { assertOrganizationQuota } from "../media/media.service.js"
+import { STORAGE, type StoragePort } from "../media/storage.js"
 
 const DEFAULT_ORG_ID = "default"
 
@@ -74,9 +84,7 @@ export class LibraryService {
   async categoryPage(query: LibraryCategoryListQuery, conditions: SQL) {
     const filters: SQL[] = [conditions]
     if (query.search) {
-      filters.push(
-        ilike(libraryCategory.name, `%${escapeLike(query.search)}%`)
-      )
+      filters.push(ilike(libraryCategory.name, `%${escapeLike(query.search)}%`))
     }
     filters.push(...query.filter.map(categoryFilter))
     const where = and(...filters)
@@ -93,11 +101,7 @@ export class LibraryService {
           ],
           ...window,
         }),
-      () =>
-        db
-          .select({ value: count() })
-          .from(libraryCategory)
-          .where(where)
+      () => db.select({ value: count() }).from(libraryCategory).where(where)
     )
   }
 
@@ -129,7 +133,8 @@ export class LibraryService {
         const parent = await tx.query.libraryCategory.findFirst({
           where: eq(libraryCategory.id, candidate.parentId),
         })
-        if (!parent) apiError(HttpStatus.BAD_REQUEST, "Parent category not found")
+        if (!parent)
+          apiError(HttpStatus.BAD_REQUEST, "Parent category not found")
       }
       const duplicate = await tx.query.libraryCategory.findFirst({
         where: and(
@@ -159,7 +164,11 @@ export class LibraryService {
           action: "LIBRARY_CATEGORY_CREATED",
           resourceType: "library_category",
           resourceId: row.id,
-          newValues: { name: row.name, parentId: row.parentId, status: row.status },
+          newValues: {
+            name: row.name,
+            parentId: row.parentId,
+            status: row.status,
+          },
         },
         tx
       )
@@ -180,7 +189,8 @@ export class LibraryService {
         .where(and(conditions, eq(libraryCategory.id, id)))
         .limit(1)
         .for("update")
-      if (!existing) apiError(HttpStatus.NOT_FOUND, "Library category not found")
+      if (!existing)
+        apiError(HttpStatus.NOT_FOUND, "Library category not found")
       await this.authz.assert(
         actorId,
         "update",
@@ -200,7 +210,8 @@ export class LibraryService {
           .where(eq(libraryCategory.id, parentId))
           .limit(1)
           .for("update")
-        if (!parent) apiError(HttpStatus.BAD_REQUEST, "Parent category not found")
+        if (!parent)
+          apiError(HttpStatus.BAD_REQUEST, "Parent category not found")
         let ancestorId: string | null = parentId
         const visited = new Set<string>()
         while (ancestorId) {
@@ -211,7 +222,10 @@ export class LibraryService {
             )
           }
           if (visited.has(ancestorId)) {
-            apiError(HttpStatus.BAD_REQUEST, "The category hierarchy contains a cycle.")
+            apiError(
+              HttpStatus.BAD_REQUEST,
+              "The category hierarchy contains a cycle."
+            )
           }
           visited.add(ancestorId)
           const [ancestor] = await tx
@@ -266,9 +280,7 @@ export class LibraryService {
           ...(input.description !== undefined
             ? { description: input.description }
             : {}),
-          ...(input.parentId !== undefined
-            ? { parentId: input.parentId }
-            : {}),
+          ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
           ...(input.status !== undefined ? { status: input.status } : {}),
         })
         .where(eq(libraryCategory.id, id))
@@ -310,17 +322,23 @@ export class LibraryService {
     actorId: string,
     input: LibraryDocumentUploadUrlInput
   ) {
-    await this.authz.assert(
-      actorId,
-      "create",
-      an("LibraryDocument", {}),
-      ["objectKey", "fileName", "contentType", "sizeBytes"]
-    )
+    await this.authz.assert(actorId, "create", an("LibraryDocument", {}), [
+      "objectKey",
+      "fileName",
+      "contentType",
+      "sizeBytes",
+    ])
     if (!LIBRARY_ALLOWED_MIME.includes(input.contentType)) {
-      apiError(HttpStatus.BAD_REQUEST, "This document file type is not allowed.")
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "This document file type is not allowed."
+      )
     }
     if (input.sizeBytes > LIBRARY_DOCUMENT_MAX_BYTES) {
-      apiError(HttpStatus.BAD_REQUEST, "This document exceeds the maximum allowed size.")
+      apiError(
+        HttpStatus.BAD_REQUEST,
+        "This document exceeds the maximum allowed size."
+      )
     }
     const objectKey = `library-documents/${actorId}/${crypto.randomUUID()}`
     let uploadUrl = ""
@@ -347,14 +365,6 @@ export class LibraryService {
     tags: string[]
   ) {
     return { ...document, tags, versions }
-  }
-
-  private async loadDocument(id: string) {
-    const row = await db.query.libraryDocument.findFirst({
-      where: eq(libraryDocument.id, id),
-    })
-    if (!row) apiError(HttpStatus.NOT_FOUND, "Library document not found")
-    return row
   }
 
   async createDocument(actorId: string, input: LibraryDocumentInput) {
@@ -425,14 +435,28 @@ export class LibraryService {
       }
       const info = await this.storage.headObject(input.objectKey)
       if (!info) {
-        apiError(HttpStatus.BAD_REQUEST, "The uploaded file could not be found.")
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "The uploaded file could not be found."
+        )
       }
-      if (!info.contentType || !LIBRARY_ALLOWED_MIME.includes(info.contentType as (typeof LIBRARY_ALLOWED_MIME)[number])) {
-        apiError(HttpStatus.BAD_REQUEST, "This document file type is not allowed.")
+      if (
+        !info.contentType ||
+        !LIBRARY_ALLOWED_MIME.includes(
+          info.contentType as (typeof LIBRARY_ALLOWED_MIME)[number]
+        )
+      ) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "This document file type is not allowed."
+        )
       }
       const size = info.sizeBytes ?? 0
       if (size < 1 || size > LIBRARY_DOCUMENT_MAX_BYTES) {
-        apiError(HttpStatus.BAD_REQUEST, "The uploaded document size is invalid.")
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "The uploaded document size is invalid."
+        )
       }
       if (reservation.sizeBytes !== size) {
         apiError(
@@ -488,9 +512,14 @@ export class LibraryService {
         })
         .returning()
       if (!version) {
-        apiError(HttpStatus.INTERNAL_SERVER_ERROR, "Unable to create document version")
+        apiError(
+          HttpStatus.INTERNAL_SERVER_ERROR,
+          "Unable to create document version"
+        )
       }
-      for (const tag of [...new Set(input.tags.map((value) => value.toLowerCase()))]) {
+      for (const tag of [
+        ...new Set(input.tags.map((value) => value.toLowerCase())),
+      ]) {
         await tx.insert(libraryDocumentTag).values({
           id: crypto.randomUUID(),
           documentId,
@@ -531,24 +560,6 @@ export class LibraryService {
     })
   }
 
-  private async documentForUpdate(
-    actorId: string,
-    id: string,
-    conditions: SQL
-  ) {
-    const row = await db.query.libraryDocument.findFirst({
-      where: and(conditions, eq(libraryDocument.id, id)),
-    })
-    if (!row) apiError(HttpStatus.NOT_FOUND, "Library document not found")
-    await this.authz.assert(
-      actorId,
-      "update",
-      an("LibraryDocument", row),
-      ["id"]
-    )
-    return row
-  }
-
   async updateDocument(
     actorId: string,
     id: string,
@@ -559,7 +570,8 @@ export class LibraryService {
       const existing = await tx.query.libraryDocument.findFirst({
         where: and(conditions, eq(libraryDocument.id, id)),
       })
-      if (!existing) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+      if (!existing)
+        apiError(HttpStatus.NOT_FOUND, "Library document not found")
       await this.authz.assert(
         actorId,
         "update",
@@ -685,9 +697,7 @@ export class LibraryService {
           isFeatured: existing.isFeatured,
           isImportant: existing.isImportant,
           expirationDate: existing.expirationDate,
-          tags: existingTags
-            .map((tag) => tag.tag)
-            .sort(),
+          tags: existingTags.map((tag) => tag.tag).sort(),
           status: existing.status,
         },
         {
@@ -703,7 +713,9 @@ export class LibraryService {
           isImportant: row.isImportant,
           expirationDate: row.expirationDate,
           tags: input.tags
-            ? [...new Set(input.tags.map((value) => value.toLowerCase()))].sort()
+            ? [
+                ...new Set(input.tags.map((value) => value.toLowerCase())),
+              ].sort()
             : existingTags.map((tag) => tag.tag).sort(),
           status: row.status,
         }
@@ -750,7 +762,8 @@ export class LibraryService {
         .where(and(conditions, eq(libraryDocument.id, id)))
         .limit(1)
         .for("update")
-      if (!existing) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+      if (!existing)
+        apiError(HttpStatus.NOT_FOUND, "Library document not found")
       await this.authz.assert(
         actorId,
         "update",
@@ -779,7 +792,8 @@ export class LibraryService {
             eq(libraryCategory.status, "active")
           ),
         })
-        if (!category) apiError(HttpStatus.BAD_REQUEST, "Category not found or archived")
+        if (!category)
+          apiError(HttpStatus.BAD_REQUEST, "Category not found or archived")
         if (existing.subcategoryId) {
           const subcategory = await tx.query.libraryCategory.findFirst({
             where: and(
@@ -817,7 +831,10 @@ export class LibraryService {
         )
         .returning()
       if (!row) {
-        apiError(HttpStatus.CONFLICT, "Document state changed during this request.")
+        apiError(
+          HttpStatus.CONFLICT,
+          "Document state changed during this request."
+        )
       }
       await this.audit?.record(
         {
