@@ -152,6 +152,15 @@ test("digital library S2: discovery and document access policy", {
       employeeIds: [],
     }, deptA)
 
+    const hiddenDocument = await createDocument("Hidden HR", {
+      scope: "department",
+      canView: false,
+      canDownload: false,
+      departmentIds: [deptA],
+      sectionIds: [],
+      employeeIds: [],
+    }, deptA)
+
     const listA = await request("/api/v1/library/documents", learnerA.cookie)
     assert.equal(listA.status, 200)
     const pageA = (await listA.json()) as {
@@ -160,6 +169,7 @@ test("digital library S2: discovery and document access policy", {
     }
     assert.equal(pageA.items.some((row) => row.id === globalDocument.id), true)
     assert.equal(pageA.items.some((row) => row.id === restrictedDocument.id), true)
+    assert.equal(pageA.items.some((row) => row.id === hiddenDocument.id), false)
 
     const listB = await request("/api/v1/library/documents", learnerB.cookie)
     assert.equal(listB.status, 200)
@@ -178,9 +188,21 @@ test("digital library S2: discovery and document access policy", {
     const detailBody = (await detailA.json()) as {
       allowedActions: { view: boolean; download: boolean }
       versions: unknown[]
+      coverObjectKey?: string
     }
     assert.deepEqual(detailBody.allowedActions, { view: true, download: false })
     assert.equal(detailBody.versions.length, 1)
+    assert.equal("coverObjectKey" in detailBody, false)
+    assert.equal(
+      "objectKey" in (detailBody.versions[0] as object),
+      false
+    )
+
+    const hiddenDetail = await request(
+      `/api/v1/library/documents/${hiddenDocument.id}`,
+      learnerA.cookie
+    )
+    assert.equal(hiddenDetail.status, 404)
 
     const deniedDetail = await request(
       `/api/v1/library/documents/${restrictedDocument.id}`,

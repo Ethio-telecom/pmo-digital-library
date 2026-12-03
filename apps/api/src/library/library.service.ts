@@ -228,20 +228,30 @@ export class LibraryService {
             ...window,
           })
         ).map((row) =>
-          this.serializeDocument(
-            row,
-            row.versions,
-            row.tags.map((tag) => tag.tag)
-          )
+          ability.can("manage", "all") ||
+          ability.can("manage", "LibraryDocument")
+            ? this.serializeDocument(
+                row,
+                row.versions,
+                row.tags.map((tag) => tag.tag)
+              )
+            : this.serializeEmployeeDocument(
+                row,
+                row.versions,
+                row.tags.map((tag) => tag.tag)
+              )
         ),
       () => db.select({ value: count() }).from(libraryDocument).where(where)
     )
   }
 
   async documentOne(actorId: string, id: string, conditions: SQL) {
+    const ability = await this.authz.abilityForUser(actorId)
+    const isAdministrator =
+      ability.can("manage", "all") ||
+      ability.can("manage", "LibraryDocument")
     const accessWhere =
-      (await this.authz.abilityForUser(actorId)).can("manage", "all") ||
-      (await this.authz.abilityForUser(actorId)).can("manage", "LibraryDocument")
+      isAdministrator
         ? sql`true`
         : await this.employeeAccessWhere(actorId)
     const row = await db.query.libraryDocument.findFirst({
@@ -266,7 +276,13 @@ export class LibraryService {
     })
     const { versions, tags, ...document } = row
     return {
-      ...this.serializeDocument(document, versions, tags.map((tag) => tag.tag)),
+      ...(isAdministrator
+        ? this.serializeDocument(document, versions, tags.map((tag) => tag.tag))
+        : this.serializeEmployeeDocument(
+            document,
+            versions,
+            tags.map((tag) => tag.tag)
+          )),
       allowedActions: {
         view: policy?.canView ?? true,
         download: policy?.canDownload ?? true,
@@ -528,6 +544,36 @@ export class LibraryService {
     return { ...document, tags, versions }
   }
 
+  private serializeEmployeeDocument(
+    document: typeof libraryDocument.$inferSelect,
+    versions: Array<typeof libraryDocumentVersion.$inferSelect>,
+    tags: string[]
+  ) {
+    const { coverObjectKey: _coverObjectKey, ...publicDocument } = document
+    const currentVersion =
+      versions.find(
+        (version) => version.id === document.currentVersionId
+      ) ?? versions[0]
+    return {
+      ...publicDocument,
+      tags,
+      versions: currentVersion
+        ? [
+            {
+              id: currentVersion.id,
+              documentId: currentVersion.documentId,
+              versionNumber: currentVersion.versionNumber,
+              fileName: currentVersion.fileName,
+              mimeType: currentVersion.mimeType,
+              sizeBytes: currentVersion.sizeBytes,
+              uploadedAt: currentVersion.uploadedAt,
+              changeDescription: currentVersion.changeDescription,
+            },
+          ]
+        : [],
+    }
+  }
+
   private async employeeAccessWhere(actorId: string): Promise<SQL> {
     const ability = await this.authz.abilityForUser(actorId)
     if (ability.can("manage", "all")) return sql`true`
@@ -546,6 +592,7 @@ export class LibraryService {
       exists (
         select 1 from ${libraryDocumentAccess} policy
         where policy.document_id = ${libraryDocument.id}
+          and (policy.can_view = true or policy.can_download = true)
           and (
             policy.scope = 'all'
             or (policy.scope = 'employee' and exists (
