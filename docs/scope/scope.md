@@ -13,6 +13,7 @@ Active delivery area: **Increment 4 — Assessed learning with managed enrollmen
 | 2 | E-learning content and video delivery | Released | done |
 | 3 | Learner experience and catalog UI refresh | Released | done |
 | 4 | Assessed learning with managed enrollment | Current | in-progress |
+| 5 | Digital Library | Next | planned |
 
 ## Existing / Released
 
@@ -223,6 +224,133 @@ flowchart LR
 
 **Demo / proof:** Request enrollment → manager notified → approve → learner notified; publish results → learner notified; approach assignment deadline → reminder; complete course → completion + certificate emails/in-app appear.
 
+## Next Increment
+
+### 5. Digital Library · planned
+
+**Issue:** #8
+
+**Goal:** Add a permission-enforced organizational document repository so library administrators can publish categorized documents, employees can discover and securely read or download only authorized documents, replacements preserve versions, and usage is observable to administrators.
+
+**In scope:**
+- **Library categories (CAP-24, thin):** configurable top-level categories and subcategories; administrators can create, update, list, and archive categories.
+- **Document administration (CAP-24):** upload PDF and configured office/document formats; required title plus description, category, subcategory, tags, author or issuing department, publication date, language, optional cover/thumbnail, access policy, and status; draft/published/unpublished/archived lifecycle; feature/important flags; scheduled publication and expiration remain deferred unless needed to complete the thin lifecycle.
+- **Version replacement (CAP-24):** replacing a file creates a new version with uploader, timestamp, change description, and preserved historical versions for authorized administrators.
+- **Discovery (CAP-25):** employee homepage, category and subcategory browsing, title/metadata/tag search, publication-date/type/department filtering, and document detail metadata; only published, unexpired, authorized documents appear.
+- **Access modes (CAP-26):** all employees, selected departments or sections, and specific employees; independent view and download permissions for view-only, download-only, view-and-download, and restricted access.
+- **PDF reading (CAP-26):** integrated PDF reader with page navigation, zoom, fit controls, fullscreen, page search, text copy limitations clearly not represented as absolute protection, and remembered last page where practical.
+- **Secure delivery (CAP-26):** every reader/download request verifies authentication, publication, authorization, and expiration; private files are not exposed through public URLs; range/stream delivery for PDFs and original-format downloads when permitted.
+- **Activity and reports (CAP-27, thin):** record views and downloads by document and version; show library totals, view/download totals, most viewed/downloaded documents, category/department usage, and employee access history within report permissions; export is deferred to Increment 6 unless a thin PDF/Excel export fits the first implementation without delaying the core journey.
+- **Audit/RBAC:** add library subject/permissions and role grants for System/LMS and Library Administrator roles; verify employees are denied restricted records and direct file URLs; record consequential publication, access-policy, replacement, archive, restore, and deletion actions.
+
+**Out of scope (this increment):**
+- Full-text indexing/OCR and search inside document text — `CAP-25` Should/future.
+- Document approval workflows; bookmark/favorites; ratings/feedback; comments/discussions; recommendation ranking; external repositories; acknowledgments; advanced analytics; watermarking — later enhancements.
+- Scheduled publication and automatic expiration/reminders if not needed to deliver the core lifecycle — `CAP-24`/`CAP-27` remainder.
+- SMS notifications, notification preferences, and a separate library notification UI; existing notification infrastructure may be reused only for narrowly justified publication/update alerts.
+- Malware scanning and advanced retention automation unless the deployment already has a compatible integration; file validation and policy enforcement remain in scope.
+- Multi-organization/shared-library behavior beyond existing single-organization isolation — `CAP-22`.
+- Adaptive transcoding and CDN work — `CAP-23` remainder.
+- Report scheduling, advanced BI export, and broad historical analytics — `CAP-18`/`CAP-27` remainder.
+- Public document sharing and anonymous access.
+
+**Done when:** An authorized administrator can create categories and publish a PDF or permitted document with metadata, tags, and department/employee access rules; an authorized employee can find it by category or search, open a PDF in the LMS reader or download it according to policy, and have the view/download recorded; an unauthorized employee cannot see or open restricted content or a direct file URL; replacing the file creates a new version while preserving history; and an authorized administrator can view basic document usage and activity reports.
+
+**End-to-end user journey:** A Library Administrator creates a category/subcategory and uploads a PDF with metadata and access policy. The LMS validates the file and stores it privately. An employee searches or browses and discovers only documents they are authorized to access. The LMS rechecks policy before presenting PDF reading controls or the original download. The employee reads or downloads according to policy, and the system records document and version activity. The administrator replaces or archives the document as needed, preserving versions and audit history; restricted and expired/archived records remain unavailable to normal employee discovery.
+
+```mermaid
+flowchart LR
+  A["Library admin creates category"] --> B["Uploads document + metadata + access policy"]
+  B --> C{"File valid and publish allowed?"}
+  C -- No --> X["Reject with deliberate validation error"]
+  C -- Yes --> D["Employee searches or browses library"]
+  D --> E{"Published, unexpired, and authorized?"}
+  E -- No --> Y["Hide document or deny access"]
+  E -- Yes --> F{"View / download policy"}
+  F -- View --> G["Authorized PDF reader"]
+  F -- Download --> H["Authorized original-file download"]
+  F -- Both --> I["Reader or download"]
+  G --> J["Record view + version"]
+  H --> K["Record download + version"]
+  I --> J
+  I --> K
+  B --> L["Admin replaces or archives document"]
+  L --> M["New version retained / archived from normal discovery"]
+```
+
+**Assumptions being validated:**
+- The existing LMS account, department/section, media-storage, notification, audit, and RBAC infrastructure is sufficient for a thin single-organization library.
+- PDF is the primary in-browser format; other configured formats may be downloaded in this increment, with conversion/preview support deferred.
+- File-size, format allowlist, malware-scanning integration, retention period, and export format requirements need deployment decisions under `/design`, while `/scope` fixes the core authorization and lifecycle outcome.
+- Catalog popularity/recommendations and full-text search are not acceptance gates.
+
+### Vertical slices
+
+#### S1 — Categories and document authoring lifecycle · done
+**Issue:** #9
+
+**Outcome:** An authorized library administrator can create and manage categories, upload a document, enter metadata, save drafts, publish/unpublish, and archive/restore it.
+
+**Acceptance:**
+- Administrators can create/update/archive hierarchical categories and subcategories (CAP-24).
+- Upload validates title, category, configured file allowlist/size, and supported metadata; unsupported/oversized files receive deliberate 4xx (CAP-24).
+- A document can be saved as Draft or Published and moved to Unpublished or Archived; normal employee discovery excludes Unpublished/Archived/expired records (CAP-24).
+- Unauthorized users cannot create, edit, publish, archive, or restore documents (BR-030).
+- Publication, archive, restore, metadata, and access-policy changes are auditable (CAP-20, CAP-27).
+
+**Depends on:** Increment 4, or only shared infrastructure if Increment 4 is complete
+
+**Demo / proof:** Create a category/subcategory, upload a PDF, save as draft, publish it, unpublish/archive/restore it, and verify an unauthorized administrator is denied management actions.
+
+#### S2 — Discovery and document access policy · done
+**Issue:** #10
+
+**Outcome:** Employees see only published, authorized documents and can search/filter by library metadata.
+
+**Acceptance:**
+- Employee homepage/category browsing/search returns only published, unexpired, authorized documents (CAP-25).
+- Search matches title and metadata including description/tags/keywords/author/department/category; category/subcategory/date/type/department filters are enforced server-side (CAP-25).
+- Access can be granted to all employees or selected departments/sections or specific employees; restricted metadata/content is hidden from unauthorized employees (CAP-27).
+- Document detail displays metadata, current version, file information, and allowed view/download actions (CAP-25).
+- Every employee record list and document query enforces existing employee and department scope (BR-034).
+
+**Depends on:** S1
+
+**Demo / proof:** Publish one global and one restricted PDF; as an authorized employee see and open the restricted document; as another employee see neither its metadata nor content; search/filter and category browse return only authorized results.
+
+#### S3 — Secure PDF reading and download · planned
+**Issue:** #11
+
+**Outcome:** Authorized employees read permitted PDFs in-browser or download permitted originals, while direct URLs and unauthorized actions are denied.
+
+**Acceptance:**
+- PDF viewer supports navigation, zoom, fit controls, fullscreen, text search, and remembered page where practical (CAP-26).
+- View-only, download-only, view-and-download, and restricted access modes are enforced independently on every request (BR-031).
+- View/download returns only authorized document versions through gated delivery or private, time-limited URLs; direct storage URLs are inaccessible (BR-034).
+- Download preserves original format and is recorded by document, employee, date/time, and version (BR-035).
+- View activity and last page/session information are recorded; remembered progress is not represented as proof of comprehension (CAP-27).
+- PDF range/stream delivery supports large documents and mobile/desktop/tablet layouts (CAP-26).
+
+**Depends on:** S2
+
+**Demo / proof:** Open a view-and-download PDF, navigate and zoom, download the original, and verify activity; switch to view-only and confirm LMS download controls/source are unavailable; attempt direct/unauthorized access and receive denial.
+
+#### S4 — Version history and library usage reporting · planned
+**Issue:** #12
+
+**Outcome:** Administrators replace documents without losing history and review basic library usage.
+
+**Acceptance:**
+- Replacement creates a new version while preserving the existing document reference, metadata, version number, uploader, timestamp, and optional change description (CAP-24).
+- Previous versions remain available only to authorized administrators (BR-032).
+- View/download statistics show totals, most-viewed/downloaded documents, category/department usage, recent access, and employee document history within permissions (CAP-27).
+- Employee list/detail views use the current published version unless authorized administrators inspect history (CAP-24).
+- Archive/restore and replacement actions remain audited (CAP-20, CAP-27).
+
+**Depends on:** S1, S3
+
+**Demo / proof:** Replace a published PDF, confirm the new version is served and old versions remain in administrator history, then view basic usage totals and identify the document/version in activity reports.
+
 ## Deferred
 
 Deferred capabilities/requirements from `docs/product/prd.md` not selected for Increment 4 (by PRD ID):
@@ -247,6 +375,7 @@ Deferred capabilities/requirements from `docs/product/prd.md` not selected for I
 - `CAP-21` System branding/settings beyond certificate template and notification lead time.
 - `CAP-22` Multi-organization and shared course library.
 - `CAP-23` remainder — adaptive transcoding, CDN beyond storage origin.
+- `CAP-24`–`CAP-27` Digital Library administration, discovery, viewer/downloading, access/activity/reporting (planned for Increment 5).
 
 ## Product Learnings
 

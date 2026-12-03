@@ -8,6 +8,7 @@ import {
   GraduationCapIcon,
   IdCardIcon,
   LayoutDashboardIcon,
+  LibraryIcon,
   ShieldKeyholeIcon,
   UserRoundIcon,
   UsersIcon,
@@ -77,6 +78,13 @@ const data = {
       icon: <BookOpenIcon />,
       action: "read",
       subject: "Course",
+    },
+    {
+      title: "Digital Library",
+      url: "/library",
+      icon: <LibraryIcon />,
+      action: "read",
+      subject: "LibraryDocument",
     },
     {
       title: "Certificates",

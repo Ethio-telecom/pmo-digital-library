@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "library_category_root_name_uidx" ON "library_category" USING btree ("name") WHERE "library_category"."parent_id" is null;

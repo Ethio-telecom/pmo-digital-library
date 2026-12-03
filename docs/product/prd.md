@@ -4,7 +4,7 @@
 
 Give organizations a centralized platform to create, organize, deliver, manage, and evaluate learning and training — for corporate employers, educational institutions, government bodies, training centers, professional-development providers, NGOs, and independent trainers. Deployable for a single organization or for multiple organizations with isolated data (see CAP-22).
 
-The product connects training administration, learning delivery, and evaluation/compliance through shared learner (employee/student), course, enrollment, and training records. It covers self-paced online learning (including in-browser video streaming and downloadable/view-only document materials), instructor-led classroom and virtual training, and blended programs. It replaces fragmented, manual learning administration with a consistent, auditable, permission-aware system that tracks progress, assessments, attendance, mandatory/compliance training where used, and certification.
+The product connects training administration, learning delivery, evaluation/compliance, and organizational knowledge through shared learner (employee/student), course, enrollment, training, and digital-library records. It covers self-paced online learning (including in-browser video streaming and downloadable/view-only document materials), instructor-led classroom and virtual training, blended programs, and a centralized digital document library. It replaces fragmented, manual learning and document administration with a consistent, auditable, permission-aware system that tracks progress, assessments, attendance, mandatory/compliance training where used, certification, document access, and document usage.
 
 Complete e-learning delivery — video lessons, document/audio materials, assessments, and certificates — is first-class. Core business processes are connected lifecycles:
 
@@ -26,6 +26,7 @@ SRS roles map onto finer product roles below (corporate specializations retained
 - **Department Manager** *(SRS: Supervisor / Manager)* — Oversight of assigned learners/employees, training needs, nominations, approvals, outstanding training, and departmental reports.
 - **Employee / Learner** *(SRS: Learner / Student)* — Course access, enrollment, learning activities, assessments, assignments, feedback, progress, and certificates.
 - **Auditor / Management Viewer** *(SRS: Auditor / Read-Only User)* — Read-only access to authorized learning, compliance, certificate, and audit reports.
+- **Library Administrator / Document Manager** — Uploads and maintains library documents, categories, publication, versions, access, notifications, and library reports.
 
 A user may hold multiple roles where authorized. Authorization is enforced by backend services, not by navigation visibility; UI visibility is never an access control.
 
@@ -40,6 +41,7 @@ A user may hold multiple roles where authorized. Authorization is enforced by ba
 5. **Classroom / instructor-led training** — Training manager creates a program/activity; coordinator schedules sessions and assigns instructor and venue (or virtual session); participants are selected/enrolled and notified; instructor conducts training; attendance is recorded; assessments/evaluations are completed; the system determines completion and certificate eligibility.
 6. **Blended learning** — Learner enrolled in a blended course completes required online modules and assessments; after online prerequisites are satisfied attends required classroom/virtual sessions; attendance and practical assessments are recorded; the system checks all online, classroom, assessment, and assignment requirements; the course is completed and a certificate issued if eligible.
 7. **Mandatory training** — Administrator defines a mandatory training rule and target group; the rule specifies the course, deadline, recurrence, and completion conditions; the system creates compliance assignments for eligible learners; learners and managers receive notifications; the system tracks progress and marks incomplete assignments overdue after the deadline; managers/HR monitor compliance reports and record authorized exemptions with reasons.
+8. **Digital Library document publication** — Authorized library administrators upload a document, enter metadata, assign a category and tags, configure access and download rules, and save a draft or publish it; authorized employees discover and open it in the library, read it online or download it when permitted, and the system records activity and preserves replacement versions.
 
 ```mermaid
 flowchart TD
@@ -92,6 +94,13 @@ flowchart TD
 - **BR-026** — Enrollment shall be prevented when prerequisites are not satisfied.
 - **BR-027** — Important changes to grades, certificates, and user permissions shall be auditable.
 - **BR-028** — Business rules (approvals, completion, grading, notifications) shall be configurable rather than hard-coded to one institution type.
+- **BR-029** — Every Digital Library document shall belong to exactly one category and shall have an auditable publication lifecycle.
+- **BR-030** — Only authorized administrators may upload, replace, publish, archive, restore, or delete library documents; all published documents must be authorized for the requesting employee.
+- **BR-031** — Library view and download permissions are independent: view-only access shall not expose or enable the original file through the LMS download controls.
+- **BR-032** — Replacing a library document shall create a new version while preserving the document's reference and previous versions for authorized historical access.
+- **BR-033** — Archived documents shall not appear in normal employee browsing or search and shall remain subject to retention and audit policy.
+- **BR-034** — Restricted library access shall be checked whenever a document is opened or downloaded; direct file storage URLs shall not be publicly accessible.
+- **BR-035** — Every employee document view and download shall be recorded with the document and version accessed, subject to authorized retention policy.
 
 ## Lifecycles
 
@@ -143,6 +152,24 @@ stateDiagram-v2
   AutoGraded --> Graded : Passing score evaluated
   Graded --> Released : Instructor releases controlled result
   Released --> [*]
+```
+
+### Library Document
+
+```mermaid
+stateDiagram-v2
+  [*] --> Draft
+  Draft --> Published : Library administrator publishes
+  Draft --> Archived : Library administrator archives
+  Published --> Unpublished : Library administrator withdraws or unpublishes
+  Unpublished --> Published : Library administrator republishes
+  Unpublished --> Archived : Library administrator archives
+  Published --> Archived : Library administrator archives
+  Published --> Published : Library administrator replaces file (new version)
+  Archived --> Unpublished : Library administrator restores
+  Unpublished --> [*]
+  Published --> [*] : Retention policy deletes
+  Archived --> [*] : Authorized retention-policy deletion
 ```
 
 ### Certificate
@@ -227,6 +254,26 @@ flowchart LR
   L --> M{"Certificate eligible?"}
   M -- Yes --> N["Verifiable certificate issued"]
   M -- No --> O["Completion recorded without certificate"]
+```
+
+A separate Digital Library journey begins when an authorized library administrator prepares an organizational document. The administrator enters metadata, chooses a category and tags, defines employee/department access and view/download rights, and publishes or schedules it. An employee signs in and discovers the document through the homepage, category browsing, or search. The LMS verifies authentication, publication state, expiration, and document authorization before opening or downloading; the employee reads supported PDF content in the integrated viewer or downloads an allowed original file, and the library records the document version and activity. An administrator may replace the file to create a new version or archive/withdraw the document while retaining its historical record.
+
+```mermaid
+flowchart LR
+  A["Library administrator selects a document"] --> B["Enters metadata, category, tags, access, and download rules"]
+  B --> C{"Publish now or save draft?"}
+  C -- Draft --> D["Document remains unavailable"]
+  C -- Publish --> E["Authorized employees discover document"]
+  E --> F{"Employee authorized and document published?"}
+  F -- No --> G["Access denied; no file URL exposed"]
+  F -- Yes --> H{"View, download, or both permitted?"}
+  H -- View --> I["Open authorized online viewer"]
+  H -- Download --> J["Download authorized original file"]
+  H -- Both --> K["View or download document"]
+  I --> L["Record view and reading activity"]
+  J --> M["Record download"]
+  K --> L
+  K --> M
 ```
 
 ## Capabilities
@@ -782,6 +829,109 @@ flowchart LR
 - Is transcoding to multiple resolutions required in the initial release, or only pass-through streaming of pre-encoded sources?
 - Which object-storage provider and CDN are used per deployment, and what is the media backup/restore RPO/RTO?
 
+### CAP-24 — Digital Library Document Administration
+
+**Goal:** Let authorized administrators upload, describe, organize, publish, replace, archive, and retain organizational documents.
+
+**Actors:** System Administrator and Library Administrator / Document Manager (manage); Employees / Learners (consume published documents).
+
+**Requirements:**
+- Allow authorized administrators to upload PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, and TXT documents.
+- Let administrators configure the organization-wide allowed document formats.
+- Require document title and allow description, category and subcategory, tags and keywords, author or issuing department, publication date, language, optional cover image, access policy, and publication status.
+- Support draft, published, unpublished, and archived document statuses.
+- Allow scheduled publication and optional expiration dates. `(Should)`
+- Allow administrators to search, filter, edit, feature, mark important, publish, unpublish, archive, restore, and delete documents according to retention policy.
+- Replace a document file without creating a separate library entry.
+- Create a new document version on replacement and preserve the document reference, version number, uploader, upload date, and optional change description.
+- Keep previous versions available to authorized administrators.
+- Allow optional employee notifications when a document is published or materially updated.
+- Prevent deletion of documents where it would conflict with configured organizational retention or audit requirements.
+- Validate uploaded files for type and size and reject unsupported or oversized files with a deliberate error.
+- Where operationally available, scan uploaded files for malware before publication. `(Should)`
+
+**Dependencies:** CAP-01, CAP-02, CAP-03, CAP-17, CAP-20, CAP-23
+
+**Open Questions:**
+- What are the maximum file size, default allowed-format allowlist, and upload interruption/recovery behavior?
+- Does deletion require a configurable retention period and dual authorization, or can authorized administrators delete after retention has elapsed?
+
+### CAP-25 — Digital Library Organization and Discovery
+
+**Goal:** Help employees find the published documents they are authorized to access through categories, metadata, and search.
+
+**Actors:** Library Administrator / Document Manager (organize); Employees / Learners (browse and search).
+
+**Requirements:**
+- Provide an employee Digital Library homepage with search, categories, recently added, featured, popular, most downloaded, recommended documents where enabled, and recently viewed documents where enabled.
+- Support configurable hierarchical categories and subcategories.
+- Allow employees to browse by category, subcategory, publication date, document type, issuing department, and tags or keywords.
+- Return only published, unexpired, and authorized documents in employee browsing and search results.
+- Search by document title, description, tags, keywords, author or issuing department, and category.
+- Support full-text search within indexed PDF documents where the organization enables indexing. `(Should)`
+- Exclude archived documents from normal employee library results.
+- Display document details including title, description, category, author or issuing department, publication date, file type and size, current version, availability, online reading, and download options.
+
+**Dependencies:** CAP-24
+
+**Open Questions:**
+- Are recommendations and popularity rankings required in the initial release or deferred to later analytics?
+- When full-text indexing is enabled, what is the acceptable search result latency and re-indexing behavior after replacement?
+
+### CAP-26 — Digital Library Viewing and Downloading
+
+**Goal:** Give authorized employees a secure in-browser reading experience and enforce independent online-view and download permissions.
+
+**Actors:** Employees / Learners (view/download); Library Administrator / Document Manager (configure).
+
+**Requirements:**
+- Provide an integrated PDF reader within the LMS for supported PDF documents.
+- Support PDF page navigation, zoom, text search, fit-to-page, fit-to-width, fullscreen, and standard reading controls.
+- Use a responsive reader experience on desktop, tablet, and mobile browsers.
+- Remember the employee's last PDF page where practical, without asserting that remembered reading activity proves understanding.
+- Validate authentication, publication status, authorization, and expiration on every viewer or download request.
+- Serve document files only through access-controlled delivery; do not expose private files through public or direct storage URLs.
+- Support view online only, download only, view and download, and restricted access for selected departments, teams, groups, or employees.
+- Allow PDF reading without requiring a download when viewing is permitted.
+- Provide the original file in its original format when downloading is permitted and record the download and document version.
+- Hide or disable unauthorized download controls, and do not expose the original download source for view-only documents.
+- Treat online-only access as LMS download prevention, not absolute protection against device-level screenshots or copying.
+- Support printing when the document policy permits it. `(Should)`
+- Support HTTP range requests or equivalent streaming for large PDF files where appropriate.
+
+**Dependencies:** CAP-24, CAP-25
+
+**Open Questions:**
+- For DOC, DOCX, PPT, XLS, and TXT files, is online viewing supported through conversion/previews or is download the only employee action?
+- What print, screenshot, and browser capability restrictions are configurable versus merely recommendations?
+
+### CAP-27 — Digital Library Access, Activity, and Reporting
+
+**Goal:** Restrict confidential documents and provide administrators with trustworthy usage and operational reports.
+
+**Actors:** System Administrator, Library Administrator / Document Manager (manage/report); Employees / Learners (generate activity); Department Managers and Auditors (read authorized reports).
+
+**Requirements:**
+- Grant document access to all employees or selected departments, divisions, teams, groups, or specific employees.
+- Keep restricted document metadata and content hidden from unauthorized employees.
+- Record confidential or restricted access attempts where policy requires it.
+- Record document views and downloads with document, employee, date/time, activity type, and document version.
+- Optionally record reading progress or last-viewed page and identify reading activity as an indicator rather than proof of completion.
+- Provide administrators totals for published and archived documents, views, downloads, category counts, issuing departments, and recently accessed documents.
+- Provide most-viewed and most-downloaded reports, date-range usage reports, department usage, and employee document access history subject to report permissions.
+- Support filtering document and usage reports by category, issuing department, publication date, employee, department, and date range.
+- Export authorized library reports to PDF and Excel.
+- Record administrative document, access-policy, replacement, publication, archive, restore, and deletion actions for audit.
+- Notify eligible employees when a new document is published or an important document is updated; support department and employee targeting. `(Should)`
+- Send expiration reminders where a document has an expiration date. `(Should)`
+- Allow notification events and channels to be configured to prevent unnecessary messages.
+
+**Dependencies:** CAP-24, CAP-25, CAP-26, CAP-17, CAP-18, CAP-20
+
+**Open Questions:**
+- How long must document activity records and access-attempt records be retained?
+- Which report dimensions and export volumes require scheduled report generation in the first release?
+
 ## Cross-Cutting Requirements
 
 ### Authorization model
@@ -789,6 +939,7 @@ flowchart LR
 - Role-Based Access Control (RBAC); a user may hold multiple roles where authorized. Authorization is enforced by backend services; navigation visibility is not a control.
 - Instructor permissions apply only to assigned courses and sessions. Resource-ownership and organizational-scope restrictions are enforced everywhere.
 - Managers are limited to learners within their authorized reporting scope; learners are limited to their own records and courses for which they are authorized or enrolled.
+- Library Administrators may manage authorized document areas, while employees may view or download only documents and versions granted by the document access policy.
 
 **Module × role permission summary** (CRUD = create/read/update/delete; RU/R = read/update or read only; `Own` = own records; `Request` = request/approve actions):
 
@@ -816,6 +967,8 @@ flowchart LR
 - Dashboard load under 3 seconds; typical search under 2 seconds; typical report generation under 30 seconds.
 - Efficient searching, filtering, and reporting for expected data volumes.
 - Initial capacity target of 1,000 concurrent users; these are acceptance targets, not guaranteed infrastructure benchmarks, and load testing establishes actual capacity.
+- Library searches, category filters, and the library homepage shall meet the standard page/search response targets.
+- Large PDF documents shall support controlled streaming or HTTP range requests and shall remain usable for multiple simultaneous readers.
 
 ### Security
 
@@ -824,6 +977,7 @@ flowchart LR
 - Sensitive data encrypted at rest where applicable; backup files protected.
 - Backend authorization using least privilege; protection against common OWASP vulnerabilities (injection, XSS, CSRF, broken access control).
 - Uploaded files validated with size/type restrictions, enforced per-organization storage quotas, and restricted access; view-only materials are served without a downloadable source (see CAP-23).
+- Digital Library uploads shall be validated by type and size, scanned for malware where enabled before publication, stored outside public URLs, and delivered only after authorization of the employee and document version.
 - Rate-limited authentication; protected session and refresh-token handling.
 - MFA supported for privileged accounts. Secrets kept outside source code; restricted database credentials.
 - Role-based access enforced on every protected resource; organizational data isolation enforced for multi-organization deployments.
@@ -885,6 +1039,8 @@ flowchart LR
 
 The product is functionally acceptable when administrators can manage users, roles, and permissions; organizations can manage their own learning environments; instructors can create, publish, and manage courses with modules, lessons, and materials; learners can enroll and complete learning activities; instructors can create assessments and assignments with recorded results; progress and completion are determined correctly; certificates can be generated and verified; reports and analytics are available; notifications can be delivered through configured channels; and security plus organizational access restrictions are enforced — meeting agreed performance, availability, and usability targets.
 
+The Digital Library is acceptable when an authorized administrator can upload and publish a PDF with metadata and access controls; an authorized employee can discover, filter, search, and open or download it according to policy; unauthorized employees cannot access restricted document content or direct file URLs; replacement preserves version history; and views, downloads, and consequential administrative actions are recorded.
+
 ## Optional / Deferred Requirements
 
 - **Explicitly out of scope for the initial product design:** payroll, salary processing, recruitment, leave management, and full HRIS functionality; external commercial course marketplace and public learner subscriptions / payment processing; advanced AI tutoring and personalized recommendations as product features.
@@ -892,6 +1048,7 @@ The product is functionally acceptable when administrators can manage users, rol
 - **Future enhancements (architecture should allow later):** native mobile learning applications; offline learning and synchronization; AI learning assistants; personalized learning recommendations; AI-assisted assessment creation; automated content generation; advanced learning analytics; gamification and learning achievements; digital badges; competency and skills management beyond CAP-05 baselines; learning experience interoperability standards (SCORM/xAPI); external course marketplace; subscription and payment management; multi-language support.
 - **Marked later by prior MVP planning:** advanced competency analytics (`TNA` competency depth), AI recommendations, SCORM/xAPI, and advanced HR integration.
 - **Priority-later capabilities to sequence with `/scope`:** multi-factor authentication and SSO (`Should`), SMS notifications (`Should`), multiple instructors per course (`Should`), course review/publishing approval and version history (`Should`), content version history (`Should`), adaptive transcoding to multiple resolutions where not present in the source (`Should`), course discussions and material comments (`Should`), virtual meeting links (`Should`), QR-code attendance (`Could`), anonymous feedback (`Should`), course effectiveness reports (`Should`), certificate expiry notifications (`Should`), assessment randomization (`Should`), assignment resubmission (`Should`), ERP / calendar / BI / external content integrations (`Could`).
+- **Digital Library enhancements:** full-text PDF indexing and OCR for scanned documents (`Should`/future), document approval workflows, bookmarks and favorites, ratings and feedback, comments and discussions, advanced recommendations, external document repositories, mandatory-reading acknowledgments, automatic expiration and review reminders, selected-document watermarking, and advanced document analytics.
 
 > Video playback, resume, progress tracking, and subtitle/resolution support remain **core** requirements for e-learning (CAP-09, CAP-23), not deferred items. Mandatory/compliance training (CAP-16), training needs (CAP-05), and finer corporate roles remain **core**.
 
@@ -904,4 +1061,7 @@ The product is functionally acceptable when administrators can manage users, rol
 - What are the organization-wide defaults for completion rules, attendance thresholds, certificate validity, retake policy, and notification events, versus per-course overrides?
 - Is multi-organization (CAP-22) required in the initial release or a later increment, and when a shared-library course is adopted is it copied or referenced live?
 - What are the default per-file size limits, allowed format allowlist, per-organization storage quotas, and media backup RPO/RTO (CAP-23)?
+- What file-size limits, allowed Digital Library formats, upload recovery behavior, malware-scanning integration, and document retention periods apply initially (CAP-24)?
+- Is full-text indexing and which in-browser formats beyond PDF are required for the initial release (CAP-25, CAP-26)?
+- What notification, report, and activity-retention defaults apply to the Digital Library (CAP-27)?
 - Which organizations' retention, privacy, and branding/localization policies must the initial release encode as defaults?

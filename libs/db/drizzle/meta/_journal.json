@@ -134,6 +134,34 @@
       "when": 1796045000000,
       "tag": "0018_notification_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796286722259,
+      "tag": "0019_sloppy_talon",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796289514287,
+      "tag": "0020_flowery_clint_barton",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796290401766,
+      "tag": "0021_sharp_inhumans",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796297274589,
+      "tag": "0022_lively_vision",
+      "breakpoints": true
     }
   ]
 }

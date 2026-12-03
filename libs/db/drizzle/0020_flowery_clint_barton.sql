@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "library_document_version_object_key_uidx" ON "library_document_version" USING btree ("object_key");
