@@ -21,8 +21,16 @@ export const Route = createFileRoute("/_main/library/")({
 
 function LibraryPage() {
   const [search, setSearch] = useState("")
+  const [category, setCategory] = useState("")
+  const [subcategory, setSubcategory] = useState("")
+  const filters = [
+    ...(category ? [{ field: "category", operator: "equals", value: category }] : []),
+    ...(subcategory
+      ? [{ field: "subcategory", operator: "equals", value: subcategory }]
+      : []),
+  ]
   const { data } = useSuspenseQuery(
-    libraryDocumentsQueryOptions({ page: 1, perPage: 50, search })
+    libraryDocumentsQueryOptions({ page: 1, perPage: 50, search, filters })
   )
   return (
     <CanView a="LibraryDocument">
@@ -31,13 +39,27 @@ function LibraryPage() {
           title="Digital Library"
           subtitle="Browse documents available to you."
         />
-        <div className="relative max-w-md">
-          <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="relative min-w-64 max-w-md flex-1">
+            <SearchIcon className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              className="pl-9"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search documents"
+            />
+          </div>
           <Input
-            className="pl-9"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search documents"
+            className="w-44"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            placeholder="Category"
+          />
+          <Input
+            className="w-44"
+            value={subcategory}
+            onChange={(event) => setSubcategory(event.target.value)}
+            placeholder="Subcategory"
           />
         </div>
         {data.items.length === 0 ? (

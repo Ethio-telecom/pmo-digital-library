@@ -35,9 +35,7 @@ export type LibraryDocumentDetail = LibraryDocumentSummary & {
 export async function listLibraryDocuments(
   query: ListQuery & { search?: string }
 ): Promise<{ items: LibraryDocumentSummary[]; total: number }> {
-  return api(
-    `/api/v1/library/documents?${listQueryString(query)}${query.search ? `&search=${encodeURIComponent(query.search)}` : ""}`
-  )
+  return api(`/api/v1/library/documents?${listQueryString(query)}`)
 }
 
 export const libraryDocumentsQueryOptions = (

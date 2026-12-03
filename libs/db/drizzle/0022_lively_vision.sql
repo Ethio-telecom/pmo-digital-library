@@ -40,3 +40,12 @@ CREATE UNIQUE INDEX "library_document_employee_uidx" ON "library_document_employ
 CREATE INDEX "library_document_employee_employee_idx" ON "library_document_employee" USING btree ("employee_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "library_document_section_uidx" ON "library_document_section" USING btree ("document_id","section_id");--> statement-breakpoint
 CREATE INDEX "library_document_section_section_idx" ON "library_document_section" USING btree ("section_id");
+--> statement-breakpoint
+INSERT INTO "library_document_access" ("id", "document_id", "scope", "can_view", "can_download")
+SELECT gen_random_uuid()::text, "id", 'all', true, true
+FROM "library_document"
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM "library_document_access"
+  WHERE "library_document_access"."document_id" = "library_document"."id"
+);

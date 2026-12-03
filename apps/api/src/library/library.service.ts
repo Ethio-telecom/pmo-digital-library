@@ -150,7 +150,8 @@ export class LibraryService {
           ilike(libraryDocument.author, like),
           sql`exists (select 1 from ${libraryDocumentTag} tag where tag.document_id = ${libraryDocument.id} and tag.tag ilike ${like})`,
           sql`exists (select 1 from ${libraryCategory} category where category.id = ${libraryDocument.categoryId} and category.name ilike ${like})`,
-          sql`exists (select 1 from ${libraryCategory} subcategory where subcategory.id = ${libraryDocument.subcategoryId} and subcategory.name ilike ${like})`
+          sql`exists (select 1 from ${libraryCategory} subcategory where subcategory.id = ${libraryDocument.subcategoryId} and subcategory.name ilike ${like})`,
+          sql`exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and dept.name ilike ${like})`
         )!
       )
     }
@@ -175,14 +176,28 @@ export class LibraryService {
       if (rule.field === "publicationDate") {
         filters.push(dateFilter(libraryDocument.publicationDate, rule))
       } else if (rule.field === "issuingDepartment") {
+        const escaped = escapeLike(rule.value)
+        const namePredicate =
+          rule.operator === "equals"
+            ? sql`lower(dept.name) = ${rule.value.toLowerCase()}`
+            : rule.operator === "startsWith"
+              ? sql`dept.name ilike ${`${escaped}%`}`
+              : sql`dept.name ilike ${`%${escaped}%`}`
         filters.push(
-          sql`exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and ${textFilter(department.name, rule)})`
+          sql`exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and ${namePredicate})`
         )
       } else if (rule.field === "title") {
         filters.push(textFilter(libraryDocument.title, rule))
       } else if (rule.field === "mimeType") {
+        const escaped = escapeLike(rule.value)
+        const mimePredicate =
+          rule.operator === "equals"
+            ? sql`lower(version.mime_type) = ${rule.value.toLowerCase()}`
+            : rule.operator === "startsWith"
+              ? sql`version.mime_type ilike ${`${escaped}%`}`
+              : sql`version.mime_type ilike ${`%${escaped}%`}`
         filters.push(
-          sql`exists (select 1 from ${libraryDocumentVersion} version where version.id = ${libraryDocument.currentVersionId} and ${textFilter(libraryDocumentVersion.mimeType, rule)})`
+          sql`exists (select 1 from ${libraryDocumentVersion} version where version.id = ${libraryDocument.currentVersionId} and ${mimePredicate})`
         )
       }
     }

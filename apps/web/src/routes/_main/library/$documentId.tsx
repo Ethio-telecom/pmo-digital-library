@@ -5,6 +5,7 @@ import { RouteError } from "@/components/route-error"
 import { RecordDetails } from "@/components/record-details"
 import { libraryDocumentQueryOptions } from "@/features/library"
 import { requirePageAbility } from "@/features/authz"
+import { Button } from "@/components/ui/button"
 
 export const Route = createFileRoute("/_main/library/$documentId")({
   beforeLoad: ({ context }) =>
@@ -30,6 +31,20 @@ function LibraryDocumentPage() {
       <PageHeader title="Document" subtitle="Library document details." />
       <RecordDetails
         title={document.title}
+        actions={
+          <>
+            {document.allowedActions.view ? (
+              <Button size="sm" variant="outline" disabled>
+                View PDF
+              </Button>
+            ) : null}
+            {document.allowedActions.download ? (
+              <Button size="sm" variant="outline" disabled>
+                Download
+              </Button>
+            ) : null}
+          </>
+        }
         description={document.description ?? undefined}
         badges={
           document.isImportant ? (

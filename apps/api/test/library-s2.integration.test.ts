@@ -83,7 +83,11 @@ test("digital library S2: discovery and document access policy", {
     assert.equal(categoryResponse.status, 201)
     const category = (await categoryResponse.json()) as { id: string }
 
-    async function createDocument(title: string, access: unknown) {
+    async function createDocument(
+      title: string,
+      access: unknown,
+      issuingDepartmentId?: string
+    ) {
       const uploadResponse = await request(
         "/api/v1/library/documents/upload-url",
         admin.cookie,
@@ -112,6 +116,7 @@ test("digital library S2: discovery and document access policy", {
           description: `${title} description`,
           categoryId: category.id,
           author: "S2 Author",
+          issuingDepartmentId,
           tags: ["policy", title],
           objectKey: upload.objectKey,
           fileName: `${title}.pdf`,
@@ -137,7 +142,7 @@ test("digital library S2: discovery and document access policy", {
       departmentIds: [],
       sectionIds: [],
       employeeIds: [],
-    })
+    }, deptB)
     const restrictedDocument = await createDocument("Restricted HR", {
       scope: "department",
       canView: true,
@@ -145,7 +150,7 @@ test("digital library S2: discovery and document access policy", {
       departmentIds: [deptA],
       sectionIds: [],
       employeeIds: [],
-    })
+    }, deptA)
 
     const listA = await request("/api/v1/library/documents", learnerA.cookie)
     assert.equal(listA.status, 200)
@@ -194,6 +199,37 @@ test("digital library S2: discovery and document access policy", {
     }
     assert.equal(searchPage.total, 1)
     assert.equal(searchPage.items[0]?.title, "Restricted HR")
+
+    const departmentSearch = await request(
+      "/api/v1/library/documents?search=Department%20A",
+      learnerA.cookie
+    )
+    assert.equal(departmentSearch.status, 200)
+    const departmentPage = (await departmentSearch.json()) as {
+      items: Array<{ title: string }>
+      total: number
+    }
+    assert.equal(departmentPage.items.some((row) => row.title === "Restricted HR"), true)
+
+    const departmentFilter = await request(
+      "/api/v1/library/documents?filter=issuingDepartment:equals:Department%20B",
+      learnerA.cookie
+    )
+    assert.equal(departmentFilter.status, 200)
+    const departmentFilterPage = (await departmentFilter.json()) as {
+      items: Array<{ title: string }>
+      total: number
+    }
+    assert.equal(
+      departmentFilterPage.items.some((row) => row.title === "Global Handbook"),
+      true
+    )
+
+    const mimeFilter = await request(
+      "/api/v1/library/documents?filter=mimeType:equals:application/pdf",
+      learnerA.cookie
+    )
+    assert.equal(mimeFilter.status, 200)
 
     const unauthorizedCategory = await request(
       "/api/v1/library/documents?search=Restricted",
