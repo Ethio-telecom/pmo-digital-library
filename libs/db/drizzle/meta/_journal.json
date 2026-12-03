@@ -141,6 +141,20 @@
       "when": 1796286722259,
       "tag": "0019_sloppy_talon",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796289514287,
+      "tag": "0020_flowery_clint_barton",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796290401766,
+      "tag": "0021_sharp_inhumans",
+      "breakpoints": true
     }
   ]
 }

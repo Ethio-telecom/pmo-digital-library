@@ -36,6 +36,7 @@ import {
 import { env } from "../env.js"
 import { apiError } from "../http/api-error.js"
 import { STORAGE, type StoragePort } from "../media/storage.js"
+import { assertOrganizationQuota } from "../media/media.service.js"
 
 const DEFAULT_ORG_ID = "default"
 
@@ -68,27 +69,6 @@ export class LibraryService {
       where: eq(organizationStorage.id, DEFAULT_ORG_ID),
     })
     return row?.quotaBytes ?? env.STORAGE_QUOTA_BYTES
-  }
-
-  private async assertQuota(additionalBytes: number) {
-    const [usage, quota] = await Promise.all([
-      db
-        .select({
-          value: sql<number>`(
-            coalesce((select sum(${libraryDocumentVersion.sizeBytes}) from ${libraryDocumentVersion}), 0)
-            + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
-          )`,
-        })
-        .from(sql`(select 1) as one`)
-        .then((rows) => Number(rows[0]?.value ?? 0)),
-      this.quotaBytes(),
-    ])
-    if (usage + additionalBytes > quota) {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "This upload would exceed the organization's storage quota."
-      )
-    }
   }
 
   async categoryPage(query: LibraryCategoryListQuery, conditions: SQL) {
@@ -194,9 +174,12 @@ export class LibraryService {
     conditions: SQL
   ) {
     return await db.transaction(async (tx) => {
-      const existing = await tx.query.libraryCategory.findFirst({
-        where: and(conditions, eq(libraryCategory.id, id)),
-      })
+      const [existing] = await tx
+        .select()
+        .from(libraryCategory)
+        .where(and(conditions, eq(libraryCategory.id, id)))
+        .limit(1)
+        .for("update")
       if (!existing) apiError(HttpStatus.NOT_FOUND, "Library category not found")
       await this.authz.assert(
         actorId,
@@ -211,10 +194,52 @@ export class LibraryService {
         apiError(HttpStatus.BAD_REQUEST, "A category cannot be its own parent.")
       }
       if (parentId) {
-        const parent = await tx.query.libraryCategory.findFirst({
-          where: eq(libraryCategory.id, parentId),
-        })
+        const [parent] = await tx
+          .select()
+          .from(libraryCategory)
+          .where(eq(libraryCategory.id, parentId))
+          .limit(1)
+          .for("update")
         if (!parent) apiError(HttpStatus.BAD_REQUEST, "Parent category not found")
+        let ancestorId: string | null = parentId
+        const visited = new Set<string>()
+        while (ancestorId) {
+          if (ancestorId === id) {
+            apiError(
+              HttpStatus.BAD_REQUEST,
+              "A category cannot be moved below its own descendant."
+            )
+          }
+          if (visited.has(ancestorId)) {
+            apiError(HttpStatus.BAD_REQUEST, "The category hierarchy contains a cycle.")
+          }
+          visited.add(ancestorId)
+          const [ancestor] = await tx
+            .select({ parentId: libraryCategory.parentId })
+            .from(libraryCategory)
+            .where(eq(libraryCategory.id, ancestorId))
+            .limit(1)
+          if (!ancestor) break
+          ancestorId = ancestor.parentId
+        }
+      }
+
+      if (parentId !== existing.parentId) {
+        const conflictingDocument = await tx.query.libraryDocument.findFirst({
+          columns: { id: true },
+          where: and(
+            eq(libraryDocument.subcategoryId, id),
+            parentId
+              ? ne(libraryDocument.categoryId, parentId)
+              : sql`${libraryDocument.categoryId} is not null`
+          ),
+        })
+        if (conflictingDocument) {
+          apiError(
+            HttpStatus.BAD_REQUEST,
+            "This category cannot be moved because documents use it as a subcategory."
+          )
+        }
       }
 
       const name = input.name ?? existing.name
@@ -297,18 +322,17 @@ export class LibraryService {
     if (input.sizeBytes > LIBRARY_DOCUMENT_MAX_BYTES) {
       apiError(HttpStatus.BAD_REQUEST, "This document exceeds the maximum allowed size.")
     }
-    await this.assertQuota(input.sizeBytes)
     const objectKey = `library-documents/${actorId}/${crypto.randomUUID()}`
-    await db
-      .insert(storagePendingUpload)
-      .values({ objectKey, sizeBytes: input.sizeBytes, actorId })
-      .onConflictDoUpdate({
-        target: storagePendingUpload.objectKey,
-        set: { sizeBytes: input.sizeBytes, actorId },
+    let uploadUrl = ""
+    await db.transaction(async (tx) => {
+      await assertOrganizationQuota(tx, input.sizeBytes)
+      await tx
+        .insert(storagePendingUpload)
+        .values({ objectKey, sizeBytes: input.sizeBytes, actorId })
+      uploadUrl = await this.storage.presignPut(objectKey, {
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
       })
-    const uploadUrl = await this.storage.presignPut(objectKey, {
-      contentType: input.contentType,
-      sizeBytes: input.sizeBytes,
     })
     return {
       uploadUrl,
@@ -380,6 +404,25 @@ export class LibraryService {
       if (!input.objectKey.startsWith(`library-documents/${actorId}/`)) {
         apiError(HttpStatus.BAD_REQUEST, "Invalid upload object key.")
       }
+      const [reservation] = await tx
+        .select()
+        .from(storagePendingUpload)
+        .where(eq(storagePendingUpload.objectKey, input.objectKey))
+        .limit(1)
+        .for("update")
+      if (!reservation || reservation.actorId !== actorId) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "This upload has not been reserved by the current administrator."
+        )
+      }
+      const duplicateObject = await tx.query.libraryDocumentVersion.findFirst({
+        columns: { id: true },
+        where: eq(libraryDocumentVersion.objectKey, input.objectKey),
+      })
+      if (duplicateObject) {
+        apiError(HttpStatus.BAD_REQUEST, "This file is already attached.")
+      }
       const info = await this.storage.headObject(input.objectKey)
       if (!info) {
         apiError(HttpStatus.BAD_REQUEST, "The uploaded file could not be found.")
@@ -390,6 +433,12 @@ export class LibraryService {
       const size = info.sizeBytes ?? 0
       if (size < 1 || size > LIBRARY_DOCUMENT_MAX_BYTES) {
         apiError(HttpStatus.BAD_REQUEST, "The uploaded document size is invalid.")
+      }
+      if (reservation.sizeBytes !== size) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          "The uploaded file size does not match the upload reservation."
+        )
       }
 
       const documentId = crypto.randomUUID()
@@ -417,7 +466,7 @@ export class LibraryService {
           isFeatured: input.isFeatured,
           isImportant: input.isImportant,
           currentVersionId: versionId,
-          publishedAt: input.status === "published" ? new Date() : null,
+          publishedAt: null,
           expirationDate,
           createdBy: actorId,
         })
@@ -458,7 +507,23 @@ export class LibraryService {
           action: "LIBRARY_DOCUMENT_CREATED",
           resourceType: "library_document",
           resourceId: documentId,
-          newValues: { status: row.status, versionId, title: row.title },
+          newValues: {
+            title: row.title,
+            description: row.description,
+            categoryId: row.categoryId,
+            subcategoryId: row.subcategoryId,
+            author: row.author,
+            issuingDepartmentId: row.issuingDepartmentId,
+            publicationDate: row.publicationDate,
+            language: row.language,
+            coverObjectKey: row.coverObjectKey,
+            status: row.status,
+            isFeatured: row.isFeatured,
+            isImportant: row.isImportant,
+            expirationDate: row.expirationDate,
+            tags: input.tags,
+            versionId,
+          },
         },
         tx
       )
@@ -502,30 +567,53 @@ export class LibraryService {
         Object.keys(input)
       )
 
-      if (input.categoryId) {
-        const category = await tx.query.libraryCategory.findFirst({
+      const effectiveCategoryId = input.categoryId ?? existing.categoryId
+      const effectiveCategory = await tx.query.libraryCategory.findFirst({
+        where: and(
+          eq(libraryCategory.id, effectiveCategoryId),
+          eq(libraryCategory.status, "active")
+        ),
+      })
+      if (!effectiveCategory) {
+        apiError(HttpStatus.BAD_REQUEST, "Category not found or archived")
+      }
+      const effectiveSubcategoryId =
+        input.subcategoryId !== undefined
+          ? input.subcategoryId
+          : existing.subcategoryId
+      if (effectiveSubcategoryId) {
+        const subcategory = await tx.query.libraryCategory.findFirst({
           where: and(
-            eq(libraryCategory.id, input.categoryId),
+            eq(libraryCategory.id, effectiveSubcategoryId),
             eq(libraryCategory.status, "active")
           ),
         })
-        if (!category) apiError(HttpStatus.BAD_REQUEST, "Category not found")
-      }
-      if (input.subcategoryId) {
-        const subcategory = await tx.query.libraryCategory.findFirst({
-          where: eq(libraryCategory.id, input.subcategoryId),
-        })
         if (!subcategory) {
-          apiError(HttpStatus.BAD_REQUEST, "Subcategory not found")
+          apiError(HttpStatus.BAD_REQUEST, "Subcategory not found or archived")
         }
-        const categoryId = input.categoryId ?? existing.categoryId
-        if (subcategory.parentId !== categoryId) {
+        if (subcategory.parentId !== effectiveCategoryId) {
           apiError(
             HttpStatus.BAD_REQUEST,
             "Subcategory must belong to the selected category."
           )
         }
       }
+      if (
+        input.issuingDepartmentId !== undefined &&
+        input.issuingDepartmentId
+      ) {
+        const issuing = await tx.query.department.findFirst({
+          where: eq(department.id, input.issuingDepartmentId),
+        })
+        if (!issuing) {
+          apiError(HttpStatus.BAD_REQUEST, "Issuing department not found")
+        }
+      }
+
+      const existingTags = await tx.query.libraryDocumentTag.findMany({
+        columns: { tag: true },
+        where: eq(libraryDocumentTag.documentId, id),
+      })
 
       const [row] = await tx
         .update(libraryDocument)
@@ -590,6 +678,16 @@ export class LibraryService {
           description: existing.description,
           categoryId: existing.categoryId,
           subcategoryId: existing.subcategoryId,
+          author: existing.author,
+          issuingDepartmentId: existing.issuingDepartmentId,
+          publicationDate: existing.publicationDate,
+          language: existing.language,
+          isFeatured: existing.isFeatured,
+          isImportant: existing.isImportant,
+          expirationDate: existing.expirationDate,
+          tags: existingTags
+            .map((tag) => tag.tag)
+            .sort(),
           status: existing.status,
         },
         {
@@ -597,6 +695,16 @@ export class LibraryService {
           description: row.description,
           categoryId: row.categoryId,
           subcategoryId: row.subcategoryId,
+          author: row.author,
+          issuingDepartmentId: row.issuingDepartmentId,
+          publicationDate: row.publicationDate,
+          language: row.language,
+          isFeatured: row.isFeatured,
+          isImportant: row.isImportant,
+          expirationDate: row.expirationDate,
+          tags: input.tags
+            ? [...new Set(input.tags.map((value) => value.toLowerCase()))].sort()
+            : existingTags.map((tag) => tag.tag).sort(),
           status: row.status,
         }
       )
@@ -627,115 +735,147 @@ export class LibraryService {
     })
   }
 
-  async publishDocument(actorId: string, id: string, conditions: SQL) {
-    const existing = await this.documentForUpdate(actorId, id, conditions)
-    if (existing.status !== "draft" && existing.status !== "unpublished") {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "Only draft or unpublished documents can be published."
+  private async transitionDocument(
+    actorId: string,
+    id: string,
+    conditions: SQL,
+    acceptedStatuses: readonly string[],
+    nextStatus: "published" | "unpublished" | "archived",
+    action: string
+  ) {
+    return await db.transaction(async (tx) => {
+      const [existing] = await tx
+        .select()
+        .from(libraryDocument)
+        .where(and(conditions, eq(libraryDocument.id, id)))
+        .limit(1)
+        .for("update")
+      if (!existing) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+      await this.authz.assert(
+        actorId,
+        "update",
+        an("LibraryDocument", existing),
+        ["status"]
       )
-    }
-    const row = await db.transaction(async (tx) => {
-      const [updated] = await tx
+      if (!acceptedStatuses.includes(existing.status as never)) {
+        apiError(
+          HttpStatus.BAD_REQUEST,
+          `Document cannot transition from ${existing.status} to ${nextStatus}.`
+        )
+      }
+      if (nextStatus === "published") {
+        if (
+          existing.expirationDate &&
+          existing.expirationDate.getTime() <= Date.now()
+        ) {
+          apiError(
+            HttpStatus.BAD_REQUEST,
+            "An expired document cannot be published."
+          )
+        }
+        const category = await tx.query.libraryCategory.findFirst({
+          where: and(
+            eq(libraryCategory.id, existing.categoryId),
+            eq(libraryCategory.status, "active")
+          ),
+        })
+        if (!category) apiError(HttpStatus.BAD_REQUEST, "Category not found or archived")
+        if (existing.subcategoryId) {
+          const subcategory = await tx.query.libraryCategory.findFirst({
+            where: and(
+              eq(libraryCategory.id, existing.subcategoryId),
+              eq(libraryCategory.status, "active")
+            ),
+          })
+          if (!subcategory || subcategory.parentId !== existing.categoryId) {
+            apiError(
+              HttpStatus.BAD_REQUEST,
+              "Subcategory must belong to an active selected category."
+            )
+          }
+        }
+        if (existing.issuingDepartmentId) {
+          const issuing = await tx.query.department.findFirst({
+            where: eq(department.id, existing.issuingDepartmentId),
+          })
+          if (!issuing) {
+            apiError(HttpStatus.BAD_REQUEST, "Issuing department not found")
+          }
+        }
+      }
+      const [row] = await tx
         .update(libraryDocument)
-        .set({ status: "published", publishedAt: new Date() })
-        .where(eq(libraryDocument.id, id))
+        .set({
+          status: nextStatus,
+          ...(nextStatus === "published" ? { publishedAt: new Date() } : {}),
+        })
+        .where(
+          and(
+            eq(libraryDocument.id, id),
+            eq(libraryDocument.status, existing.status)
+          )
+        )
         .returning()
+      if (!row) {
+        apiError(HttpStatus.CONFLICT, "Document state changed during this request.")
+      }
       await this.audit?.record(
         {
           actorId,
           actorType: "USER",
-          action: "LIBRARY_DOCUMENT_PUBLISHED",
+          action,
           resourceType: "library_document",
           resourceId: id,
           oldValues: { status: existing.status },
-          newValues: { status: "published" },
+          newValues: { status: nextStatus },
         },
         tx
       )
-      return updated
+      return row
     })
-    return row
+  }
+
+  async publishDocument(actorId: string, id: string, conditions: SQL) {
+    return this.transitionDocument(
+      actorId,
+      id,
+      conditions,
+      ["draft", "unpublished"],
+      "published",
+      "LIBRARY_DOCUMENT_PUBLISHED"
+    )
   }
 
   async unpublishDocument(actorId: string, id: string, conditions: SQL) {
-    const existing = await this.documentForUpdate(actorId, id, conditions)
-    if (existing.status !== "published") {
-      apiError(HttpStatus.BAD_REQUEST, "Only published documents can be unpublished.")
-    }
-    return await db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(libraryDocument)
-        .set({ status: "unpublished" })
-        .where(eq(libraryDocument.id, id))
-        .returning()
-      await this.audit?.record(
-        {
-          actorId,
-          actorType: "USER",
-          action: "LIBRARY_DOCUMENT_UNPUBLISHED",
-          resourceType: "library_document",
-          resourceId: id,
-          oldValues: { status: "published" },
-          newValues: { status: "unpublished" },
-        },
-        tx
-      )
-      return row
-    })
+    return this.transitionDocument(
+      actorId,
+      id,
+      conditions,
+      ["published"],
+      "unpublished",
+      "LIBRARY_DOCUMENT_UNPUBLISHED"
+    )
   }
 
   async archiveDocument(actorId: string, id: string, conditions: SQL) {
-    const existing = await this.documentForUpdate(actorId, id, conditions)
-    if (existing.status === "archived") {
-      apiError(HttpStatus.BAD_REQUEST, "Document is already archived.")
-    }
-    return await db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(libraryDocument)
-        .set({ status: "archived" })
-        .where(eq(libraryDocument.id, id))
-        .returning()
-      await this.audit?.record(
-        {
-          actorId,
-          actorType: "USER",
-          action: "LIBRARY_DOCUMENT_ARCHIVED",
-          resourceType: "library_document",
-          resourceId: id,
-          oldValues: { status: existing.status },
-          newValues: { status: "archived" },
-        },
-        tx
-      )
-      return row
-    })
+    return this.transitionDocument(
+      actorId,
+      id,
+      conditions,
+      ["draft", "published", "unpublished"],
+      "archived",
+      "LIBRARY_DOCUMENT_ARCHIVED"
+    )
   }
 
   async restoreDocument(actorId: string, id: string, conditions: SQL) {
-    const existing = await this.documentForUpdate(actorId, id, conditions)
-    if (existing.status !== "archived") {
-      apiError(HttpStatus.BAD_REQUEST, "Only archived documents can be restored.")
-    }
-    return await db.transaction(async (tx) => {
-      const [row] = await tx
-        .update(libraryDocument)
-        .set({ status: "unpublished" })
-        .where(eq(libraryDocument.id, id))
-        .returning()
-      await this.audit?.record(
-        {
-          actorId,
-          actorType: "USER",
-          action: "LIBRARY_DOCUMENT_RESTORED",
-          resourceType: "library_document",
-          resourceId: id,
-          oldValues: { status: "archived" },
-          newValues: { status: "unpublished" },
-        },
-        tx
-      )
-      return row
-    })
+    return this.transitionDocument(
+      actorId,
+      id,
+      conditions,
+      ["archived"],
+      "unpublished",
+      "LIBRARY_DOCUMENT_RESTORED"
+    )
   }
 }

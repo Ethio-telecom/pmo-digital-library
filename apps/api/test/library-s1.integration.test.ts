@@ -1,6 +1,10 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { auditLog, db } from "@et/db"
+import {
+  auditLog,
+  db,
+  organizationStorage,
+} from "@et/db"
 import { eq } from "drizzle-orm"
 import { AppModule } from "../src/app.module.js"
 import {
@@ -110,6 +114,25 @@ test("digital library S1: category and document authoring lifecycle", {
     )
     assert.equal(duplicateResponse.status, 400, await duplicateResponse.clone().text())
 
+    const cycleResponse = await request(
+      `/api/v1/library/categories/${parent.id}`,
+      admin.cookie,
+      jsonPatch({ parentId: child.id })
+    )
+    assert.equal(cycleResponse.status, 400, await cycleResponse.clone().text())
+
+    const otherCategoryResponse = await request(
+      "/api/v1/library/categories",
+      admin.cookie,
+      jsonPost({ name: "Other Policies" })
+    )
+    assert.equal(
+      otherCategoryResponse.status,
+      201,
+      await otherCategoryResponse.clone().text()
+    )
+    const otherCategory = (await otherCategoryResponse.json()) as { id: string }
+
     const uploadResponse = await request(
       "/api/v1/library/documents/upload-url",
       admin.cookie,
@@ -159,6 +182,52 @@ test("digital library S1: category and document authoring lifecycle", {
     assert.equal(document.versions.length, 1)
     assert.equal(document.versions[0]?.versionNumber, "1")
 
+    const mismatchResponse = await request(
+      `/api/v1/library/documents/${document.id}`,
+      admin.cookie,
+      jsonPatch({ categoryId: otherCategory.id })
+    )
+    assert.equal(mismatchResponse.status, 400, await mismatchResponse.clone().text())
+
+    const learnerUpdate = await request(
+      `/api/v1/library/documents/${document.id}`,
+      learner.cookie,
+      jsonPatch({ title: "Denied edit" })
+    )
+    assert.equal(learnerUpdate.status, 403, await learnerUpdate.clone().text())
+
+    const reusedKeyResponse = await request(
+      "/api/v1/library/documents",
+      admin.cookie,
+      jsonPost({
+        title: "Reuse attempt",
+        categoryId: parent.id,
+        tags: [],
+        objectKey: upload.objectKey,
+        fileName: "leave-policy.pdf",
+        status: "draft",
+      })
+    )
+    assert.equal(reusedKeyResponse.status, 400, await reusedKeyResponse.clone().text())
+
+    const unreservedKeyResponse = await request(
+      "/api/v1/library/documents",
+      admin.cookie,
+      jsonPost({
+        title: "Unreserved attempt",
+        categoryId: parent.id,
+        tags: [],
+        objectKey: `library-documents/${admin.userId}/unreserved`,
+        fileName: "unreserved.pdf",
+        status: "draft",
+      })
+    )
+    assert.equal(
+      unreservedKeyResponse.status,
+      400,
+      await unreservedKeyResponse.clone().text()
+    )
+
     const unsupportedResponse = await request(
       "/api/v1/library/documents/upload-url",
       admin.cookie,
@@ -169,6 +238,56 @@ test("digital library S1: category and document authoring lifecycle", {
       })
     )
     assert.equal(unsupportedResponse.status, 400, await unsupportedResponse.clone().text())
+
+    const oversizedResponse = await request(
+      "/api/v1/library/documents/upload-url",
+      admin.cookie,
+      jsonPost({
+        fileName: "large.pdf",
+        contentType: "application/pdf",
+        sizeBytes: 101 * 1024 * 1024,
+      })
+    )
+    assert.equal(oversizedResponse.status, 400, await oversizedResponse.clone().text())
+
+    await db
+      .insert(organizationStorage)
+      .values({ id: "default", quotaBytes: 1 })
+      .onConflictDoUpdate({
+        target: organizationStorage.id,
+        set: { quotaBytes: 1 },
+      })
+    const quotaResponse = await request(
+      "/api/v1/library/documents/upload-url",
+      admin.cookie,
+      jsonPost({
+        fileName: "quota.pdf",
+        contentType: "application/pdf",
+        sizeBytes: 5,
+      })
+    )
+    assert.equal(quotaResponse.status, 400, await quotaResponse.clone().text())
+
+    const expiredPatch = await request(
+      `/api/v1/library/documents/${document.id}`,
+      admin.cookie,
+      jsonPatch({ expirationDate: "2000-01-01T00:00:00.000Z" })
+    )
+    assert.equal(expiredPatch.status, 200, await expiredPatch.clone().text())
+
+    const expiredPublish = await request(
+      `/api/v1/library/documents/${document.id}/publish`,
+      admin.cookie,
+      { method: "POST" }
+    )
+    assert.equal(expiredPublish.status, 400, await expiredPublish.clone().text())
+
+    const clearExpiration = await request(
+      `/api/v1/library/documents/${document.id}`,
+      admin.cookie,
+      jsonPatch({ expirationDate: null })
+    )
+    assert.equal(clearExpiration.status, 200, await clearExpiration.clone().text())
 
     const publishResponse = await request(
       `/api/v1/library/documents/${document.id}/publish`,
@@ -187,6 +306,13 @@ test("digital library S1: category and document authoring lifecycle", {
       { method: "POST" }
     )
     assert.equal(learnerPublish.status, 403, await learnerPublish.clone().text())
+
+    const learnerArchive = await request(
+      `/api/v1/library/documents/${document.id}/archive`,
+      learner.cookie,
+      { method: "POST" }
+    )
+    assert.equal(learnerArchive.status, 403, await learnerArchive.clone().text())
 
     const unpublishResponse = await request(
       `/api/v1/library/documents/${document.id}/unpublish`,
@@ -221,12 +347,20 @@ test("digital library S1: category and document authoring lifecycle", {
       "unpublished"
     )
 
+    const learnerRestore = await request(
+      `/api/v1/library/documents/${document.id}/restore`,
+      learner.cookie,
+      { method: "POST" }
+    )
+    assert.equal(learnerRestore.status, 403, await learnerRestore.clone().text())
+
     const patched = await request(
       `/api/v1/library/documents/${document.id}`,
       admin.cookie,
       jsonPatch({
         title: "Leave Policy v2",
         isFeatured: true,
+        author: "People Operations",
         tags: ["HR", "annual-leave"],
       })
     )
@@ -247,6 +381,10 @@ test("digital library S1: category and document authoring lifecycle", {
     assert.ok(
       auditRows.some((row) => row.action === "LIBRARY_DOCUMENT_PUBLISHED"),
       "publication is audited"
+    )
+    assert.ok(
+      auditRows.some((row) => row.action === "LIBRARY_DOCUMENT_UPDATED"),
+      "metadata changes are audited"
     )
   } finally {
     await app.close()

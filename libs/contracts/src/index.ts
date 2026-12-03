@@ -506,7 +506,7 @@ export const libraryDocumentInputSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
   objectKey: z.string().trim().min(1).max(512),
   fileName: z.string().trim().min(1).max(255),
-  status: z.enum(["draft", "published", "unpublished", "archived"]).default("draft"),
+  status: z.literal("draft").default("draft"),
   isFeatured: z.boolean().default(false),
   isImportant: z.boolean().default(false),
   expirationDate: z.string().datetime({ offset: true }).nullable().optional(),

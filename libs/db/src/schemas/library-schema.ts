@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm"
+import { relations, sql } from "drizzle-orm"
 import {
   bigint,
   index,
@@ -40,6 +40,9 @@ export const libraryCategory = pgTable(
   (table) => [
     index("library_category_parent_idx").on(table.parentId),
     uniqueIndex("library_category_parent_name_uidx").on(table.parentId, table.name),
+    uniqueIndex("library_category_root_name_uidx")
+      .on(table.name)
+      .where(sql`${table.parentId} is null`),
   ]
 )
 
@@ -107,6 +110,7 @@ export const libraryDocumentVersion = pgTable(
       table.documentId,
       table.versionNumber
     ),
+    uniqueIndex("library_document_version_object_key_uidx").on(table.objectKey),
   ]
 )
 

@@ -27,6 +27,10 @@ import { EnrollmentsService } from "../enrollments/enrollments.service.js"
 import { env } from "../env.js"
 import { apiError } from "../http/api-error.js"
 import { STORAGE, type StoragePort } from "../media/storage.js"
+import {
+  assertOrganizationQuota,
+  organizationUsageBytes,
+} from "../media/media.service.js"
 
 const DEFAULT_ORG_ID = "default"
 
@@ -226,24 +230,20 @@ export class AssignmentsService {
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
     })
-    await this.assertQuota(input.sizeBytes)
-
     // Bind the key to the actor so a leaked peer key cannot be attached.
     const objectKey = `assignments/${assignmentId}/${actorId}/${crypto.randomUUID()}`
-    await db
-      .insert(storagePendingUpload)
-      .values({
+    let uploadUrl = ""
+    await db.transaction(async (tx) => {
+      await assertOrganizationQuota(tx, input.sizeBytes)
+      await tx.insert(storagePendingUpload).values({
         objectKey,
         sizeBytes: input.sizeBytes,
         actorId,
       })
-      .onConflictDoUpdate({
-        target: storagePendingUpload.objectKey,
-        set: { sizeBytes: input.sizeBytes, actorId },
+      uploadUrl = await this.storage.presignPut(objectKey, {
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
       })
-    const uploadUrl = await this.storage.presignPut(objectKey, {
-      contentType: input.contentType,
-      sizeBytes: input.sizeBytes,
     })
     return {
       uploadUrl,
@@ -781,33 +781,10 @@ export class AssignmentsService {
   }
 
   private async usageBytes(): Promise<number> {
-    const [row] = await db
-      .select({
-        value: sql<number>`(
-          coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
-          + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
-          + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
-          + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
-        )`,
-      })
-      .from(sql`(select 1) as one`)
-    return Number(row?.value ?? 0)
+    return organizationUsageBytes(db)
   }
 
   private async assertQuota(additionalBytes: number) {
-    const [usage, org] = await Promise.all([
-      this.usageBytes(),
-      db.query.organizationStorage.findFirst({
-        columns: { quotaBytes: true },
-        where: eq(organizationStorage.id, DEFAULT_ORG_ID),
-      }),
-    ])
-    const quota = org?.quotaBytes ?? env.STORAGE_QUOTA_BYTES
-    if (usage + additionalBytes > quota) {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "This upload would exceed the organization's storage quota."
-      )
-    }
+    await assertOrganizationQuota(db, additionalBytes)
   }
 }
