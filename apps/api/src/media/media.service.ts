@@ -26,6 +26,7 @@ import {
   lessonVideo,
   lessonVideoCaption,
   lessonVideoRendition,
+  libraryDocumentVersion,
   organizationStorage,
   storagePendingUpload,
   videoProgress,
@@ -101,6 +102,7 @@ export class MediaService {
           coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
           + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
           + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
+          + coalesce((select sum(${libraryDocumentVersion.sizeBytes}) from ${libraryDocumentVersion}), 0)
           + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
         )`,
       })

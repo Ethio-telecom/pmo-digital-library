@@ -459,6 +459,87 @@ export const resourceUpdateInputSchema = z.object({
 })
 export type ResourceUpdateInput = z.output<typeof resourceUpdateInputSchema>
 
+export const LIBRARY_DOCUMENT_MAX_BYTES = MEDIA_MAX_BYTES
+export const LIBRARY_ALLOWED_MIME = [
+  "application/pdf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/plain",
+] as const
+
+export const libraryCategoryInputSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(1000).nullable().optional(),
+  parentId: z.string().trim().min(1).max(100).nullable().optional(),
+  status: z.enum(["active", "archived"]).default("active"),
+})
+export type LibraryCategoryInput = z.output<typeof libraryCategoryInputSchema>
+export const libraryCategoryUpdateInputSchema =
+  libraryCategoryInputSchema.partial()
+export type LibraryCategoryUpdateInput = z.output<
+  typeof libraryCategoryUpdateInputSchema
+>
+
+export const libraryDocumentUploadUrlInputSchema = z.object({
+  fileName: z.string().trim().min(1).max(255),
+  contentType: z.enum(LIBRARY_ALLOWED_MIME),
+  sizeBytes: z.number().int().min(1).max(LIBRARY_DOCUMENT_MAX_BYTES),
+})
+export type LibraryDocumentUploadUrlInput = z.output<
+  typeof libraryDocumentUploadUrlInputSchema
+>
+
+export const libraryDocumentInputSchema = z.object({
+  title: z.string().trim().min(1).max(300),
+  description: z.string().trim().max(3000).nullable().optional(),
+  categoryId: z.string().trim().min(1).max(100),
+  subcategoryId: z.string().trim().min(1).max(100).nullable().optional(),
+  author: z.string().trim().max(200).nullable().optional(),
+  issuingDepartmentId: z.string().trim().min(1).max(100).nullable().optional(),
+  publicationDate: z.string().datetime({ offset: true }).nullable().optional(),
+  language: z.string().trim().min(1).max(50).nullable().optional(),
+  coverObjectKey: z.string().trim().min(1).max(512).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(100)).max(30).default([]),
+  objectKey: z.string().trim().min(1).max(512),
+  fileName: z.string().trim().min(1).max(255),
+  status: z.enum(["draft", "published", "unpublished", "archived"]).default("draft"),
+  isFeatured: z.boolean().default(false),
+  isImportant: z.boolean().default(false),
+  expirationDate: z.string().datetime({ offset: true }).nullable().optional(),
+})
+export type LibraryDocumentInput = z.output<typeof libraryDocumentInputSchema>
+
+export const libraryDocumentUpdateInputSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  description: z.string().trim().max(3000).nullable().optional(),
+  categoryId: z.string().trim().min(1).max(100).optional(),
+  subcategoryId: z.string().trim().min(1).max(100).nullable().optional(),
+  author: z.string().trim().max(200).nullable().optional(),
+  issuingDepartmentId: z.string().trim().min(1).max(100).nullable().optional(),
+  publicationDate: z.string().datetime({ offset: true }).nullable().optional(),
+  language: z.string().trim().min(1).max(50).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(100)).max(30).optional(),
+  isFeatured: z.boolean().optional(),
+  isImportant: z.boolean().optional(),
+  expirationDate: z.string().datetime({ offset: true }).nullable().optional(),
+})
+export type LibraryDocumentUpdateInput = z.output<
+  typeof libraryDocumentUpdateInputSchema
+>
+
+export const libraryDocumentReplaceInputSchema = z.object({
+  objectKey: z.string().trim().min(1).max(512),
+  fileName: z.string().trim().min(1).max(255),
+  changeDescription: z.string().trim().max(1000).nullable().optional(),
+})
+export type LibraryDocumentReplaceInput = z.output<
+  typeof libraryDocumentReplaceInputSchema
+>
+
 export const ENROLLMENT_STATUSES = [
   "active",
   "completed",
@@ -868,6 +949,9 @@ export const SUBJECTS = [
   "Certificate",
   "CertificateTemplate",
   "OrganizationSettings",
+  "LibraryCategory",
+  "LibraryDocument",
+  "LibraryReport",
   "User",
   "Role",
   "Permission",
@@ -927,6 +1011,16 @@ export const departmentListQuerySchema = listQuerySchema({
   defaultSort: "name",
 })
 export type DepartmentListQuery = z.output<typeof departmentListQuerySchema>
+
+export const libraryCategoryListQuerySchema = listQuerySchema({
+  filterFields: ["name", "status", "createdAt"],
+  dateFields: ["createdAt"],
+  sortFields: ["name", "createdAt"],
+  defaultSort: "name",
+})
+export type LibraryCategoryListQuery = z.output<
+  typeof libraryCategoryListQuerySchema
+>
 export const sectionListQuerySchema = listQuerySchema({
   filterFields: ["name", "departmentName", "createdAt"],
   dateFields: ["createdAt"],

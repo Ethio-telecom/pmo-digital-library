@@ -83,3 +83,12 @@ export {
   notificationDelivery,
   organizationSettings,
 } from "./schemas/notification-schema.js"
+export {
+  libraryCategory,
+  libraryCategoryStatus,
+  libraryDocument,
+  libraryDocumentRelations,
+  libraryDocumentStatus,
+  libraryDocumentTag,
+  libraryDocumentVersion,
+} from "./schemas/library-schema.js"

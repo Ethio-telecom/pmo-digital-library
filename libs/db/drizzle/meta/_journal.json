@@ -134,6 +134,13 @@
       "when": 1796045000000,
       "tag": "0018_notification_delivery",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796286722259,
+      "tag": "0019_sloppy_talon",
+      "breakpoints": true
     }
   ]
 }
