@@ -155,6 +155,13 @@
       "when": 1796290401766,
       "tag": "0021_sharp_inhumans",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796297274589,
+      "tag": "0022_lively_vision",
+      "breakpoints": true
     }
   ]
 }

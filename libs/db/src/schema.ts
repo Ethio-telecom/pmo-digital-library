@@ -64,13 +64,20 @@ export {
   submissionStatus,
 } from "./schemas/learning-schema.js"
 export {
+  libraryDocumentAccess,
+  libraryDocumentAccessScope,
   libraryCategory,
   libraryCategoryStatus,
   libraryDocument,
+  libraryDocumentDepartment,
+  libraryDocumentEmployee,
   libraryDocumentRelations,
+  libraryDocumentSection,
   libraryDocumentStatus,
   libraryDocumentTag,
+  libraryDocumentTagRelations,
   libraryDocumentVersion,
+  libraryDocumentVersionRelations,
 } from "./schemas/library-schema.js"
 export {
   courseResource,

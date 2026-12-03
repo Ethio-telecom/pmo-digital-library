@@ -471,6 +471,18 @@ export const LIBRARY_ALLOWED_MIME = [
   "text/plain",
 ] as const
 
+export const libraryDocumentAccessInputSchema = z.object({
+  scope: z.enum(["all", "department", "section", "employee"]),
+  canView: z.boolean().default(true),
+  canDownload: z.boolean().default(true),
+  departmentIds: z.array(idSchema).max(100).default([]),
+  sectionIds: z.array(idSchema).max(100).default([]),
+  employeeIds: z.array(idSchema).max(100).default([]),
+})
+export type LibraryDocumentAccessInput = z.output<
+  typeof libraryDocumentAccessInputSchema
+>
+
 export const libraryCategoryInputSchema = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(1000).nullable().optional(),
@@ -510,6 +522,7 @@ export const libraryDocumentInputSchema = z.object({
   isFeatured: z.boolean().default(false),
   isImportant: z.boolean().default(false),
   expirationDate: z.string().datetime({ offset: true }).nullable().optional(),
+  access: libraryDocumentAccessInputSchema.optional(),
 })
 export type LibraryDocumentInput = z.output<typeof libraryDocumentInputSchema>
 
@@ -526,6 +539,7 @@ export const libraryDocumentUpdateInputSchema = z.object({
   isFeatured: z.boolean().optional(),
   isImportant: z.boolean().optional(),
   expirationDate: z.string().datetime({ offset: true }).nullable().optional(),
+  access: libraryDocumentAccessInputSchema.optional(),
 })
 export type LibraryDocumentUpdateInput = z.output<
   typeof libraryDocumentUpdateInputSchema
@@ -538,6 +552,23 @@ export const libraryDocumentReplaceInputSchema = z.object({
 })
 export type LibraryDocumentReplaceInput = z.output<
   typeof libraryDocumentReplaceInputSchema
+>
+
+export const libraryDocumentListQuerySchema = listQuerySchema({
+  filterFields: [
+    "title",
+    "category",
+    "subcategory",
+    "publicationDate",
+    "mimeType",
+    "issuingDepartment",
+  ],
+  dateFields: ["publicationDate"],
+  sortFields: ["title", "publicationDate", "createdAt"],
+  defaultSort: "createdAt",
+})
+export type LibraryDocumentListQuery = z.output<
+  typeof libraryDocumentListQuerySchema
 >
 
 export const ENROLLMENT_STATUSES = [

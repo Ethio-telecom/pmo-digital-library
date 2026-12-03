@@ -302,7 +302,7 @@ flowchart LR
 
 **Demo / proof:** Create a category/subcategory, upload a PDF, save as draft, publish it, unpublish/archive/restore it, and verify an unauthorized administrator is denied management actions.
 
-#### S2 — Discovery and document access policy · planned
+#### S2 — Discovery and document access policy · done
 **Issue:** #10
 
 **Outcome:** Employees see only published, authorized documents and can search/filter by library metadata.

@@ -26,6 +26,8 @@ import { Route as MainEnrollmentsIndexRouteImport } from './routes/_main/enrollm
 import { Route as MainLearningIndexRouteImport } from './routes/_main/learning/index'
 import { Route as MainLearningCourseIdRouteImport } from './routes/_main/learning/$courseId'
 import { Route as MainLearningCatalogRouteImport } from './routes/_main/learning/catalog'
+import { Route as MainLibraryIndexRouteImport } from './routes/_main/library/index'
+import { Route as MainLibraryDocumentIdRouteImport } from './routes/_main/library/$documentId'
 import { Route as MainNotificationsIndexRouteImport } from './routes/_main/notifications/index'
 import { Route as MainProfileIndexRouteImport } from './routes/_main/profile/index'
 import { Route as MainSettingsRolesRouteRouteImport } from './routes/_main/settings/roles/route'
@@ -120,6 +122,16 @@ const MainLearningCatalogRoute = MainLearningCatalogRouteImport.update({
   path: '/learning/catalog',
   getParentRoute: () => MainRouteRoute,
 } as any)
+const MainLibraryIndexRoute = MainLibraryIndexRouteImport.update({
+  id: '/library/',
+  path: '/library/',
+  getParentRoute: () => MainRouteRoute,
+} as any)
+const MainLibraryDocumentIdRoute = MainLibraryDocumentIdRouteImport.update({
+  id: '/library/$documentId',
+  path: '/library/$documentId',
+  getParentRoute: () => MainRouteRoute,
+} as any)
 const MainNotificationsIndexRoute = MainNotificationsIndexRouteImport.update({
   id: '/notifications/',
   path: '/notifications/',
@@ -174,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/departments/$departmentId': typeof MainDepartmentsDepartmentIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
   '/learning/catalog': typeof MainLearningCatalogRoute
+  '/library/$documentId': typeof MainLibraryDocumentIdRoute
   '/audit-logs/': typeof MainAuditLogsIndexRoute
   '/certificates/': typeof MainCertificatesIndexRoute
   '/courses/': typeof MainCoursesIndexRoute
@@ -182,6 +195,7 @@ export interface FileRoutesByFullPath {
   '/employees/': typeof MainEmployeesIndexRoute
   '/enrollments/': typeof MainEnrollmentsIndexRoute
   '/learning/': typeof MainLearningIndexRoute
+  '/library/': typeof MainLibraryIndexRoute
   '/notifications/': typeof MainNotificationsIndexRoute
   '/profile/': typeof MainProfileIndexRoute
   '/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
@@ -199,6 +213,7 @@ export interface FileRoutesByTo {
   '/departments/$departmentId': typeof MainDepartmentsDepartmentIdRoute
   '/learning/$courseId': typeof MainLearningCourseIdRoute
   '/learning/catalog': typeof MainLearningCatalogRoute
+  '/library/$documentId': typeof MainLibraryDocumentIdRoute
   '/audit-logs': typeof MainAuditLogsIndexRoute
   '/certificates': typeof MainCertificatesIndexRoute
   '/courses': typeof MainCoursesIndexRoute
@@ -207,6 +222,7 @@ export interface FileRoutesByTo {
   '/employees': typeof MainEmployeesIndexRoute
   '/enrollments': typeof MainEnrollmentsIndexRoute
   '/learning': typeof MainLearningIndexRoute
+  '/library': typeof MainLibraryIndexRoute
   '/notifications': typeof MainNotificationsIndexRoute
   '/profile': typeof MainProfileIndexRoute
   '/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
@@ -227,6 +243,7 @@ export interface FileRoutesById {
   '/_main/departments/$departmentId': typeof MainDepartmentsDepartmentIdRoute
   '/_main/learning/$courseId': typeof MainLearningCourseIdRoute
   '/_main/learning/catalog': typeof MainLearningCatalogRoute
+  '/_main/library/$documentId': typeof MainLibraryDocumentIdRoute
   '/_main/audit-logs/': typeof MainAuditLogsIndexRoute
   '/_main/certificates/': typeof MainCertificatesIndexRoute
   '/_main/courses/': typeof MainCoursesIndexRoute
@@ -235,6 +252,7 @@ export interface FileRoutesById {
   '/_main/employees/': typeof MainEmployeesIndexRoute
   '/_main/enrollments/': typeof MainEnrollmentsIndexRoute
   '/_main/learning/': typeof MainLearningIndexRoute
+  '/_main/library/': typeof MainLibraryIndexRoute
   '/_main/notifications/': typeof MainNotificationsIndexRoute
   '/_main/profile/': typeof MainProfileIndexRoute
   '/_main/settings/roles/permissions': typeof MainSettingsRolesPermissionsRoute
@@ -255,6 +273,7 @@ export interface FileRouteTypes {
     | '/departments/$departmentId'
     | '/learning/$courseId'
     | '/learning/catalog'
+    | '/library/$documentId'
     | '/audit-logs/'
     | '/certificates/'
     | '/courses/'
@@ -263,6 +282,7 @@ export interface FileRouteTypes {
     | '/employees/'
     | '/enrollments/'
     | '/learning/'
+    | '/library/'
     | '/notifications/'
     | '/profile/'
     | '/settings/roles/permissions'
@@ -280,6 +300,7 @@ export interface FileRouteTypes {
     | '/departments/$departmentId'
     | '/learning/$courseId'
     | '/learning/catalog'
+    | '/library/$documentId'
     | '/audit-logs'
     | '/certificates'
     | '/courses'
@@ -288,6 +309,7 @@ export interface FileRouteTypes {
     | '/employees'
     | '/enrollments'
     | '/learning'
+    | '/library'
     | '/notifications'
     | '/profile'
     | '/settings/roles/permissions'
@@ -307,6 +329,7 @@ export interface FileRouteTypes {
     | '/_main/departments/$departmentId'
     | '/_main/learning/$courseId'
     | '/_main/learning/catalog'
+    | '/_main/library/$documentId'
     | '/_main/audit-logs/'
     | '/_main/certificates/'
     | '/_main/courses/'
@@ -315,6 +338,7 @@ export interface FileRouteTypes {
     | '/_main/employees/'
     | '/_main/enrollments/'
     | '/_main/learning/'
+    | '/_main/library/'
     | '/_main/notifications/'
     | '/_main/profile/'
     | '/_main/settings/roles/permissions'
@@ -453,6 +477,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainLearningCatalogRouteImport
       parentRoute: typeof MainRouteRoute
     }
+    '/_main/library/': {
+      id: '/_main/library/'
+      path: '/library'
+      fullPath: '/library/'
+      preLoaderRoute: typeof MainLibraryIndexRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
+    '/_main/library/$documentId': {
+      id: '/_main/library/$documentId'
+      path: '/library/$documentId'
+      fullPath: '/library/$documentId'
+      preLoaderRoute: typeof MainLibraryDocumentIdRouteImport
+      parentRoute: typeof MainRouteRoute
+    }
     '/_main/notifications/': {
       id: '/_main/notifications/'
       path: '/notifications'
@@ -534,6 +572,7 @@ interface MainRouteRouteChildren {
   MainDepartmentsDepartmentIdRoute: typeof MainDepartmentsDepartmentIdRoute
   MainLearningCourseIdRoute: typeof MainLearningCourseIdRoute
   MainLearningCatalogRoute: typeof MainLearningCatalogRoute
+  MainLibraryDocumentIdRoute: typeof MainLibraryDocumentIdRoute
   MainAuditLogsIndexRoute: typeof MainAuditLogsIndexRoute
   MainCertificatesIndexRoute: typeof MainCertificatesIndexRoute
   MainCoursesIndexRoute: typeof MainCoursesIndexRoute
@@ -542,6 +581,7 @@ interface MainRouteRouteChildren {
   MainEmployeesIndexRoute: typeof MainEmployeesIndexRoute
   MainEnrollmentsIndexRoute: typeof MainEnrollmentsIndexRoute
   MainLearningIndexRoute: typeof MainLearningIndexRoute
+  MainLibraryIndexRoute: typeof MainLibraryIndexRoute
   MainNotificationsIndexRoute: typeof MainNotificationsIndexRoute
   MainProfileIndexRoute: typeof MainProfileIndexRoute
   MainSettingsCertificateTemplateIndexRoute: typeof MainSettingsCertificateTemplateIndexRoute
@@ -555,6 +595,7 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainDepartmentsDepartmentIdRoute: MainDepartmentsDepartmentIdRoute,
   MainLearningCourseIdRoute: MainLearningCourseIdRoute,
   MainLearningCatalogRoute: MainLearningCatalogRoute,
+  MainLibraryDocumentIdRoute: MainLibraryDocumentIdRoute,
   MainAuditLogsIndexRoute: MainAuditLogsIndexRoute,
   MainCertificatesIndexRoute: MainCertificatesIndexRoute,
   MainCoursesIndexRoute: MainCoursesIndexRoute,
@@ -563,6 +604,7 @@ const MainRouteRouteChildren: MainRouteRouteChildren = {
   MainEmployeesIndexRoute: MainEmployeesIndexRoute,
   MainEnrollmentsIndexRoute: MainEnrollmentsIndexRoute,
   MainLearningIndexRoute: MainLearningIndexRoute,
+  MainLibraryIndexRoute: MainLibraryIndexRoute,
   MainNotificationsIndexRoute: MainNotificationsIndexRoute,
   MainProfileIndexRoute: MainProfileIndexRoute,
   MainSettingsCertificateTemplateIndexRoute:

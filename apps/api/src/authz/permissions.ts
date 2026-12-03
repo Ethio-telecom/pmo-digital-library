@@ -110,6 +110,11 @@ export const SEEDED_ROLES: SeedRole[] = [
         subject: "Certificate",
         conditions: { employeeId: USER_ID_PLACEHOLDER },
       },
+      {
+        id: "perm_read_library_document",
+        action: "read",
+        subject: "LibraryDocument",
+      },
     ],
   },
   {

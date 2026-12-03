@@ -4,12 +4,16 @@ import {
   type LibraryCategoryListQuery,
   type LibraryCategoryUpdateInput,
   type LibraryDocumentInput,
+  type LibraryDocumentAccessInput,
+  type LibraryDocumentListQuery,
   type LibraryDocumentUpdateInput,
   type LibraryDocumentUploadUrlInput,
   libraryCategoryInputSchema,
   libraryCategoryListQuerySchema,
   libraryCategoryUpdateInputSchema,
   libraryDocumentInputSchema,
+  libraryDocumentAccessInputSchema,
+  libraryDocumentListQuerySchema,
   libraryDocumentUpdateInputSchema,
   libraryDocumentUploadUrlInputSchema,
 } from "@et/contracts"
@@ -76,6 +80,27 @@ export class LibraryDocumentsController {
   constructor(
     @Inject(LibraryService) private readonly library: LibraryService
   ) {}
+
+  @Get()
+  @UsePermision("read", "LibraryDocument")
+  list(
+    @Session() session: UserSession,
+    @Query({ schema: libraryDocumentListQuerySchema })
+    query: LibraryDocumentListQuery,
+    @Conditions() conditions: SQL
+  ) {
+    return this.library.documentPage(session.user.id, query, conditions)
+  }
+
+  @Get(":id")
+  @UsePermision("read", "LibraryDocument")
+  findOne(
+    @Session() session: UserSession,
+    @Param("id") id: string,
+    @Conditions() conditions: SQL
+  ) {
+    return this.library.documentOne(session.user.id, id, conditions)
+  }
 
   @Post("upload-url")
   @UsePermision("create", "LibraryDocument")

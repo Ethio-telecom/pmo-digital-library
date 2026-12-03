@@ -4,6 +4,7 @@ import {
   BellIcon,
   BookOpenIcon,
   Building2Icon,
+  LibraryIcon,
   ClipboardListIcon,
   GraduationCapIcon,
   IdCardIcon,
@@ -77,6 +78,13 @@ const data = {
       icon: <BookOpenIcon />,
       action: "read",
       subject: "Course",
+    },
+    {
+      title: "Digital Library",
+      url: "/library",
+      icon: <LibraryIcon />,
+      action: "read",
+      subject: "LibraryDocument",
     },
     {
       title: "Certificates",

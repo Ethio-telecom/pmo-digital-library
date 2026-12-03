@@ -10,7 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core"
 import { user } from "./auth-schema.js"
-import { department } from "./learning-schema.js"
+import { department, employee, section } from "./learning-schema.js"
 
 export const libraryCategoryStatus = pgEnum("library_category_status", [
   "active",
@@ -22,6 +22,10 @@ export const libraryDocumentStatus = pgEnum("library_document_status", [
   "unpublished",
   "archived",
 ])
+export const libraryDocumentAccessScope = pgEnum(
+  "library_document_access_scope",
+  ["all", "department", "section", "employee"]
+)
 
 export const libraryCategory = pgTable(
   "library_category",
@@ -132,6 +136,81 @@ export const libraryDocumentTag = pgTable(
   ]
 )
 
+export const libraryDocumentAccess = pgTable(
+  "library_document_access",
+  {
+    id: text("id").primaryKey(),
+    documentId: text("document_id")
+      .notNull()
+      .unique()
+      .references(() => libraryDocument.id, { onDelete: "cascade" }),
+    scope: libraryDocumentAccessScope("scope").notNull(),
+    canView: boolean("can_view").default(true).notNull(),
+    canDownload: boolean("can_download").default(true).notNull(),
+  },
+  (table) => [index("library_document_access_scope_idx").on(table.scope)]
+)
+
+export const libraryDocumentDepartment = pgTable(
+  "library_document_department",
+  {
+    id: text("id").primaryKey(),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => libraryDocument.id, { onDelete: "cascade" }),
+    departmentId: text("department_id")
+      .notNull()
+      .references(() => department.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("library_document_department_uidx").on(
+      table.documentId,
+      table.departmentId
+    ),
+    index("library_document_department_department_idx").on(table.departmentId),
+  ]
+)
+
+export const libraryDocumentSection = pgTable(
+  "library_document_section",
+  {
+    id: text("id").primaryKey(),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => libraryDocument.id, { onDelete: "cascade" }),
+    sectionId: text("section_id")
+      .notNull()
+      .references(() => section.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("library_document_section_uidx").on(
+      table.documentId,
+      table.sectionId
+    ),
+    index("library_document_section_section_idx").on(table.sectionId),
+  ]
+)
+
+export const libraryDocumentEmployee = pgTable(
+  "library_document_employee",
+  {
+    id: text("id").primaryKey(),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => libraryDocument.id, { onDelete: "cascade" }),
+    employeeId: text("employee_id")
+      .notNull()
+      .references(() => employee.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    uniqueIndex("library_document_employee_uidx").on(
+      table.documentId,
+      table.employeeId
+    ),
+    index("library_document_employee_employee_idx").on(table.employeeId),
+  ]
+)
+
 export const libraryDocumentRelations = relations(
   libraryDocument,
   ({ one, many }) => ({
@@ -151,5 +230,25 @@ export const libraryDocumentRelations = relations(
     }),
     versions: many(libraryDocumentVersion),
     tags: many(libraryDocumentTag),
+  })
+)
+
+export const libraryDocumentVersionRelations = relations(
+  libraryDocumentVersion,
+  ({ one }) => ({
+    document: one(libraryDocument, {
+      fields: [libraryDocumentVersion.documentId],
+      references: [libraryDocument.id],
+    }),
+  })
+)
+
+export const libraryDocumentTagRelations = relations(
+  libraryDocumentTag,
+  ({ one }) => ({
+    document: one(libraryDocument, {
+      fields: [libraryDocumentTag.documentId],
+      references: [libraryDocument.id],
+    }),
   })
 )

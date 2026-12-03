@@ -5,20 +5,29 @@ import {
   type LibraryCategoryInput,
   type LibraryCategoryListQuery,
   type LibraryCategoryUpdateInput,
+  type LibraryDocumentAccessInput,
   type LibraryDocumentInput,
+  type LibraryDocumentListQuery,
   type LibraryDocumentUpdateInput,
   type LibraryDocumentUploadUrlInput,
 } from "@et/contracts"
 import {
   db,
   department,
+  employee,
+  section,
   libraryCategory,
   libraryDocument,
+  libraryDocumentAccess,
+  libraryDocumentDepartment,
+  libraryDocumentEmployee,
+  libraryDocumentSection,
   libraryDocumentTag,
   libraryDocumentVersion,
   organizationStorage,
   storagePendingUpload,
 } from "@et/db"
+import type { DatabaseTransaction } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import {
   and,
@@ -27,7 +36,9 @@ import {
   desc,
   eq,
   ilike,
+  inArray,
   ne,
+  or,
   type SQL,
   sql,
 } from "drizzle-orm"
@@ -111,6 +122,135 @@ export class LibraryService {
     })
     if (!row) apiError(HttpStatus.NOT_FOUND, "Library category not found")
     return row
+  }
+
+  async documentPage(
+    actorId: string,
+    query: LibraryDocumentListQuery,
+    conditions: SQL
+  ) {
+    const ability = await this.authz.abilityForUser(actorId)
+    const accessWhere =
+      ability.can("manage", "all") ||
+      ability.can("manage", "LibraryDocument")
+        ? sql`true`
+        : await this.employeeAccessWhere(actorId)
+    const filters: SQL[] = [
+      conditions,
+      accessWhere,
+      eq(libraryDocument.status, "published"),
+      sql`(${libraryDocument.expirationDate} is null or ${libraryDocument.expirationDate} > now())`,
+    ]
+    if (query.search) {
+      const like = `%${escapeLike(query.search)}%`
+      filters.push(
+        or(
+          ilike(libraryDocument.title, like),
+          ilike(libraryDocument.description, like),
+          ilike(libraryDocument.author, like),
+          sql`exists (select 1 from ${libraryDocumentTag} tag where tag.document_id = ${libraryDocument.id} and tag.tag ilike ${like})`,
+          sql`exists (select 1 from ${libraryCategory} category where category.id = ${libraryDocument.categoryId} and category.name ilike ${like})`,
+          sql`exists (select 1 from ${libraryCategory} subcategory where subcategory.id = ${libraryDocument.subcategoryId} and subcategory.name ilike ${like})`
+        )!
+      )
+    }
+    for (const rule of query.filter) {
+      if (rule.field === "category" || rule.field === "subcategory") {
+        const column =
+          rule.field === "category"
+            ? libraryDocument.categoryId
+            : libraryDocument.subcategoryId
+        const escaped = escapeLike(rule.value)
+        const namePredicate =
+          rule.operator === "equals"
+            ? sql`lower(category.name) = ${rule.value.toLowerCase()}`
+            : rule.operator === "startsWith"
+              ? sql`category.name ilike ${`${escaped}%`}`
+              : sql`category.name ilike ${`%${escaped}%`}`
+        filters.push(
+          sql`exists (select 1 from ${libraryCategory} category where category.id = ${column} and ${namePredicate})`
+        )
+        continue
+      }
+      if (rule.field === "publicationDate") {
+        filters.push(dateFilter(libraryDocument.publicationDate, rule))
+      } else if (rule.field === "issuingDepartment") {
+        filters.push(
+          sql`exists (select 1 from ${department} dept where dept.id = ${libraryDocument.issuingDepartmentId} and ${textFilter(department.name, rule)})`
+        )
+      } else if (rule.field === "title") {
+        filters.push(textFilter(libraryDocument.title, rule))
+      } else if (rule.field === "mimeType") {
+        filters.push(
+          sql`exists (select 1 from ${libraryDocumentVersion} version where version.id = ${libraryDocument.currentVersionId} and ${textFilter(libraryDocumentVersion.mimeType, rule)})`
+        )
+      }
+    }
+    const where = and(...filters)
+    const order = query.sort.direction === "asc" ? asc : desc
+    const sortColumns = {
+      title: libraryDocument.title,
+      publicationDate: libraryDocument.publicationDate,
+      createdAt: libraryDocument.createdAt,
+    } as const
+    return await paginate(
+      query,
+      async (window) =>
+        (
+          await db.query.libraryDocument.findMany({
+            where,
+            orderBy: [
+              order(sortColumns[query.sort.field]),
+              order(libraryDocument.id),
+            ],
+            with: { versions: true, tags: true },
+            ...window,
+          })
+        ).map((row) =>
+          this.serializeDocument(
+            row,
+            row.versions,
+            row.tags.map((tag) => tag.tag)
+          )
+        ),
+      () => db.select({ value: count() }).from(libraryDocument).where(where)
+    )
+  }
+
+  async documentOne(actorId: string, id: string, conditions: SQL) {
+    const accessWhere =
+      (await this.authz.abilityForUser(actorId)).can("manage", "all") ||
+      (await this.authz.abilityForUser(actorId)).can("manage", "LibraryDocument")
+        ? sql`true`
+        : await this.employeeAccessWhere(actorId)
+    const row = await db.query.libraryDocument.findFirst({
+      where: and(
+        conditions,
+        eq(libraryDocument.id, id),
+        accessWhere,
+        eq(libraryDocument.status, "published"),
+        sql`(${libraryDocument.expirationDate} is null or ${libraryDocument.expirationDate} > now())`
+      ),
+      with: {
+        category: true,
+        subcategory: true,
+        issuingDepartment: true,
+        versions: true,
+        tags: true,
+      },
+    })
+    if (!row) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+    const policy = await db.query.libraryDocumentAccess.findFirst({
+      where: eq(libraryDocumentAccess.documentId, id),
+    })
+    const { versions, tags, ...document } = row
+    return {
+      ...this.serializeDocument(document, versions, tags.map((tag) => tag.tag)),
+      allowedActions: {
+        view: policy?.canView ?? true,
+        download: policy?.canDownload ?? true,
+      },
+    }
   }
 
   async createCategory(actorId: string, input: LibraryCategoryInput) {
@@ -367,6 +507,115 @@ export class LibraryService {
     return { ...document, tags, versions }
   }
 
+  private async employeeAccessWhere(actorId: string): Promise<SQL> {
+    const ability = await this.authz.abilityForUser(actorId)
+    if (ability.can("manage", "all")) return sql`true`
+
+    const profile = await db.query.employee.findFirst({
+      where: eq(employee.id, actorId),
+      columns: { id: true, sectionId: true },
+      with: {
+        section: { columns: { departmentId: true } },
+      },
+    })
+    if (!profile) return sql`false`
+
+    const departmentId = profile.section?.departmentId
+    return sql`
+      exists (
+        select 1 from ${libraryDocumentAccess} policy
+        where policy.document_id = ${libraryDocument.id}
+          and (
+            policy.scope = 'all'
+            or (policy.scope = 'employee' and exists (
+              select 1 from ${libraryDocumentEmployee} target
+              where target.document_id = ${libraryDocument.id}
+                and target.employee_id = ${actorId}
+            ))
+            or (policy.scope = 'section' and exists (
+              select 1 from ${libraryDocumentSection} target
+              where target.document_id = ${libraryDocument.id}
+                and target.section_id = ${profile.sectionId}
+            ))
+            or (policy.scope = 'department' and exists (
+              select 1 from ${libraryDocumentDepartment} target
+              where target.document_id = ${libraryDocument.id}
+                and target.department_id = ${departmentId}
+            ))
+          )
+      )
+    `
+  }
+
+  private async validateAccessTargets(
+    tx: DatabaseTransaction,
+    input: LibraryDocumentAccessInput
+  ) {
+    const targetCount =
+      input.scope === "department"
+        ? input.departmentIds.length
+        : input.scope === "section"
+          ? input.sectionIds.length
+          : input.scope === "employee"
+            ? input.employeeIds.length
+            : 0
+    if (input.scope !== "all" && targetCount === 0) {
+      apiError(HttpStatus.BAD_REQUEST, "Restricted access requires targets.")
+    }
+    for (const id of input.departmentIds) {
+      if (!(await tx.query.department.findFirst({ where: eq(department.id, id), columns: { id: true } }))) {
+        apiError(HttpStatus.BAD_REQUEST, "Access department not found")
+      }
+    }
+    for (const id of input.sectionIds) {
+      if (!(await tx.query.section.findFirst({ where: eq(section.id, id), columns: { id: true } }))) {
+        apiError(HttpStatus.BAD_REQUEST, "Access section not found")
+      }
+    }
+    for (const id of input.employeeIds) {
+      if (!(await tx.query.employee.findFirst({ where: eq(employee.id, id), columns: { id: true } }))) {
+        apiError(HttpStatus.BAD_REQUEST, "Access employee not found")
+      }
+    }
+  }
+
+  private async replaceAccessPolicy(
+    tx: DatabaseTransaction,
+    documentId: string,
+    input: LibraryDocumentAccessInput
+  ) {
+    await this.validateAccessTargets(tx, input)
+    await tx.delete(libraryDocumentAccess).where(eq(libraryDocumentAccess.documentId, documentId))
+    await tx.insert(libraryDocumentAccess).values({
+      id: crypto.randomUUID(),
+      documentId,
+      scope: input.scope,
+      canView: input.canView,
+      canDownload: input.canDownload,
+    })
+    for (const departmentId of [...new Set(input.departmentIds)]) {
+      await tx.insert(libraryDocumentDepartment).values({
+        id: crypto.randomUUID(),
+        documentId,
+        departmentId,
+      })
+    }
+    for (const sectionId of [...new Set(input.sectionIds)]) {
+      await tx.insert(libraryDocumentSection).values({
+        id: crypto.randomUUID(),
+        documentId,
+        sectionId,
+      })
+    }
+    for (const employeeId of [...new Set(input.employeeIds)]) {
+      await tx.insert(libraryDocumentEmployee).values({
+        id: crypto.randomUUID(),
+        documentId,
+        employeeId,
+      })
+    }
+  }
+
   async createDocument(actorId: string, input: LibraryDocumentInput) {
     await this.authz.assert(
       actorId,
@@ -409,6 +658,9 @@ export class LibraryService {
         if (!issuing) {
           apiError(HttpStatus.BAD_REQUEST, "Issuing department not found")
         }
+      }
+      if (input.access) {
+        await this.validateAccessTargets(tx, input.access)
       }
 
       if (!input.objectKey.startsWith(`library-documents/${actorId}/`)) {
@@ -526,6 +778,18 @@ export class LibraryService {
           tag,
         })
       }
+      await this.replaceAccessPolicy(
+        tx,
+        documentId,
+        input.access ?? {
+          scope: "all",
+          canView: true,
+          canDownload: true,
+          departmentIds: [],
+          sectionIds: [],
+          employeeIds: [],
+        }
+      )
       await tx
         .delete(storagePendingUpload)
         .where(eq(storagePendingUpload.objectKey, input.objectKey))
@@ -683,6 +947,9 @@ export class LibraryService {
             tag,
           })
         }
+      }
+      if (input.access) {
+        await this.replaceAccessPolicy(tx, id, input.access)
       }
       const changes = auditChanges(
         {
