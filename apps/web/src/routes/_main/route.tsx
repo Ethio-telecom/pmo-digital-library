@@ -2,7 +2,7 @@ import {
   createFileRoute,
   Outlet,
   redirect,
-  useMatchRoute,
+  useRouterState,
 } from "@tanstack/react-router"
 import { AppSidebar } from "@/components/layout/app-sidebar"
 import { SiteHeader } from "@/components/layout/site-header"
@@ -41,9 +41,14 @@ function AccessPending() {
 
 function MainLayout() {
   const { session, rules } = Route.useRouteContext()
-  const matchRoute = useMatchRoute()
-  // Learner course player owns the viewport: no app sidebar or site header.
-  const isCoursePlayer = Boolean(matchRoute({ to: "/learning/$courseId" }))
+  // Match the registered course-player route id — not the URL pattern —
+  // so static paths like /learning/catalog keep the app sidebar.
+  const isCoursePlayer = useRouterState({
+    select: (state) =>
+      state.matches.some(
+        (match) => match.routeId === "/_main/learning/$courseId"
+      ),
+  })
 
   if (isCoursePlayer) {
     return (

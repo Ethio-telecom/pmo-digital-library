@@ -318,7 +318,7 @@ flowchart LR
 
 **Demo / proof:** Publish one global and one restricted PDF; as an authorized employee see and open the restricted document; as another employee see neither its metadata nor content; search/filter and category browse return only authorized results.
 
-#### S3 — Secure PDF reading and download · planned
+#### S3 — Secure PDF reading and download · in-progress
 **Issue:** #11
 
 **Outcome:** Authorized employees read permitted PDFs in-browser or download permitted originals, while direct URLs and unauthorized actions are denied.
