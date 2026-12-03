@@ -654,6 +654,15 @@ export class LibraryService {
   ) {
     await this.validateAccessTargets(tx, input)
     await tx.delete(libraryDocumentAccess).where(eq(libraryDocumentAccess.documentId, documentId))
+    await tx
+      .delete(libraryDocumentDepartment)
+      .where(eq(libraryDocumentDepartment.documentId, documentId))
+    await tx
+      .delete(libraryDocumentSection)
+      .where(eq(libraryDocumentSection.documentId, documentId))
+    await tx
+      .delete(libraryDocumentEmployee)
+      .where(eq(libraryDocumentEmployee.documentId, documentId))
     await tx.insert(libraryDocumentAccess).values({
       id: crypto.randomUUID(),
       documentId,
@@ -959,10 +968,8 @@ export class LibraryService {
         where: eq(libraryDocumentTag.documentId, id),
       })
 
-      const [row] = await tx
-        .update(libraryDocument)
-        .set({
-          ...(input.title !== undefined ? { title: input.title } : {}),
+      const documentChanges = {
+        ...(input.title !== undefined ? { title: input.title } : {}),
           ...(input.description !== undefined
             ? { description: input.description }
             : {}),
@@ -997,10 +1004,17 @@ export class LibraryService {
                   : null,
               }
             : {}),
-        })
-        .where(eq(libraryDocument.id, id))
-        .returning()
-      if (!row) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+      }
+      let row = existing
+      if (Object.keys(documentChanges).length > 0) {
+        const [updated] = await tx
+          .update(libraryDocument)
+          .set(documentChanges)
+          .where(eq(libraryDocument.id, id))
+          .returning()
+        if (!updated) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+        row = updated
+      }
 
       if (input.tags !== undefined) {
         await tx

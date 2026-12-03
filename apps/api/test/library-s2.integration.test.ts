@@ -195,7 +195,7 @@ test("digital library S2: discovery and document access policy", {
     assert.equal("coverObjectKey" in detailBody, false)
     assert.equal(
       "objectKey" in (detailBody.versions[0] as object),
-      false
+       false
     )
 
     const hiddenDetail = await request(
@@ -204,9 +204,44 @@ test("digital library S2: discovery and document access policy", {
     )
     assert.equal(hiddenDetail.status, 404)
 
-    const deniedDetail = await request(
+    const updateTargets = await request(
+      `/api/v1/library/documents/${restrictedDocument.id}`,
+      admin.cookie,
+      jsonPatch({
+        access: {
+          scope: "department",
+          canView: true,
+          canDownload: false,
+          departmentIds: [deptB],
+          sectionIds: [],
+          employeeIds: [],
+        },
+      })
+    )
+    assert.equal(updateTargets.status, 200, await updateTargets.clone().text())
+
+    const oldDepartmentList = await request(
+      "/api/v1/library/documents",
+      learnerA.cookie
+    )
+    assert.equal(oldDepartmentList.status, 200)
+    const oldDepartmentPage = (await oldDepartmentList.json()) as {
+      items: Array<{ id: string }>
+    }
+    assert.equal(
+      oldDepartmentPage.items.some((row) => row.id === restrictedDocument.id),
+      false
+    )
+
+    const newDepartmentDetail = await request(
       `/api/v1/library/documents/${restrictedDocument.id}`,
       learnerB.cookie
+    )
+    assert.equal(newDepartmentDetail.status, 200)
+
+    const deniedDetail = await request(
+      `/api/v1/library/documents/${restrictedDocument.id}`,
+      learnerA.cookie
     )
     assert.equal(deniedDetail.status, 404)
 
@@ -219,8 +254,7 @@ test("digital library S2: discovery and document access policy", {
       items: Array<{ title: string }>
       total: number
     }
-    assert.equal(searchPage.total, 1)
-    assert.equal(searchPage.items[0]?.title, "Restricted HR")
+    assert.equal(searchPage.total, 0)
 
     const departmentSearch = await request(
       "/api/v1/library/documents?search=Department%20A",
@@ -231,7 +265,7 @@ test("digital library S2: discovery and document access policy", {
       items: Array<{ title: string }>
       total: number
     }
-    assert.equal(departmentPage.items.some((row) => row.title === "Restricted HR"), true)
+    assert.equal(departmentPage.items.some((row) => row.title === "Restricted HR"), false)
 
     const departmentFilter = await request(
       "/api/v1/library/documents?filter=issuingDepartment:equals:Department%20B",
@@ -262,7 +296,7 @@ test("digital library S2: discovery and document access policy", {
       items: Array<{ title: string }>
       total: number
     }
-    assert.equal(categoryExcludesPage.total, 2)
+    assert.equal(categoryExcludesPage.total, 1)
 
     const mimeExcludes = await request(
       "/api/v1/library/documents?filter=mimeType:notContains:text/plain",
@@ -281,7 +315,7 @@ test("digital library S2: discovery and document access policy", {
     }
     assert.equal(
       unauthorizedPage.items.some((row) => row.title === "Restricted HR"),
-      false
+       true
     )
   } finally {
     await app.close()
