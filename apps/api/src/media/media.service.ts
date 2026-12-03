@@ -20,12 +20,15 @@ import {
   course,
   courseModule,
   courseResource,
+  type Database,
+  type DatabaseTransaction,
   db,
   enrollment,
   lesson,
   lessonVideo,
   lessonVideoCaption,
   lessonVideoRendition,
+  libraryDocumentVersion,
   organizationStorage,
   storagePendingUpload,
   videoProgress,
@@ -85,6 +88,52 @@ function serializeVideo(row: VideoRow) {
   }
 }
 
+/** Organization-wide stored bytes across media-bearing LMS records. */
+export async function organizationUsageBytes(
+  database: Database | DatabaseTransaction
+) {
+  const [row] = await database
+    .select({
+      value: sql<number>`(
+        coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
+        + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
+        + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
+        + coalesce((select sum(${libraryDocumentVersion.sizeBytes}) from ${libraryDocumentVersion}), 0)
+        + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
+      )`,
+    })
+    .from(sql`(select 1) as one`)
+  return Number(row?.value ?? 0)
+}
+
+/** Serialized organization storage check plus orphan reservation cleanup. */
+export async function assertOrganizationQuota(
+  database: Database | DatabaseTransaction,
+  additionalBytes: number
+) {
+  await database.execute(sql`select pg_advisory_xact_lock(730216)`)
+  await database
+    .delete(storagePendingUpload)
+    .where(
+      sql`${storagePendingUpload.createdAt} < now() - interval '15 minutes'`
+    )
+  const [usage, [org]] = await Promise.all([
+    organizationUsageBytes(database),
+    database
+      .select({ quotaBytes: organizationStorage.quotaBytes })
+      .from(organizationStorage)
+      .where(eq(organizationStorage.id, "default"))
+      .limit(1),
+  ])
+  const quota = org?.quotaBytes ?? env.STORAGE_QUOTA_BYTES
+  if (usage + additionalBytes > quota) {
+    apiError(
+      HttpStatus.BAD_REQUEST,
+      "This upload would exceed the organization's storage quota."
+    )
+  }
+}
+
 @Injectable()
 export class MediaService {
   constructor(
@@ -93,27 +142,13 @@ export class MediaService {
     @InjectAudit() private readonly audit?: AuditRecorder
   ) {}
 
-  /** Total stored bytes across resources, lesson videos, and assignment files. */
-  private async usageBytes(): Promise<number> {
-    const [row] = await db
-      .select({
-        value: sql<number>`(
-          coalesce((select sum(${courseResource.sizeBytes}) from ${courseResource}), 0)
-          + coalesce((select sum(${lessonVideo.sizeBytes}) from ${lessonVideo}), 0)
-          + coalesce((select sum(${assignmentSubmission.sizeBytes}) from ${assignmentSubmission}), 0)
-          + coalesce((select sum(${storagePendingUpload.sizeBytes}) from ${storagePendingUpload}), 0)
-        )`,
-      })
-      .from(sql`(select 1) as one`)
-    return Number(row?.value ?? 0)
-  }
-
   private async reserveUpload(
     actorId: string,
     objectKey: string,
-    sizeBytes: number
+    sizeBytes: number,
+    database: Database | DatabaseTransaction = db
   ) {
-    await db
+    await database
       .insert(storagePendingUpload)
       .values({ objectKey, sizeBytes, actorId })
       .onConflictDoUpdate({
@@ -131,16 +166,7 @@ export class MediaService {
   }
 
   private async assertQuota(additionalBytes: number) {
-    const [usage, quota] = await Promise.all([
-      this.usageBytes(),
-      this.quotaBytes(),
-    ])
-    if (usage + additionalBytes > quota) {
-      apiError(
-        HttpStatus.BAD_REQUEST,
-        "This upload would exceed the organization's storage quota."
-      )
-    }
+    await assertOrganizationQuota(db, additionalBytes)
   }
 
   /** Resolves lesson → module → course, asserting the actor may update the course. */
@@ -250,12 +276,15 @@ export class MediaService {
         contentType: input.contentType,
         sizeBytes: input.sizeBytes,
       })
-      await this.assertQuota(input.sizeBytes)
       const objectKey = `videos/${actorId}/${crypto.randomUUID()}`
-      await this.reserveUpload(actorId, objectKey, input.sizeBytes)
-      const uploadUrl = await this.storage.presignPut(objectKey, {
-        contentType: input.contentType,
-        sizeBytes: input.sizeBytes,
+      let uploadUrl = ""
+      await db.transaction(async (tx) => {
+        await assertOrganizationQuota(tx, input.sizeBytes)
+        await this.reserveUpload(actorId, objectKey, input.sizeBytes, tx)
+        uploadUrl = await this.storage.presignPut(objectKey, {
+          contentType: input.contentType,
+          sizeBytes: input.sizeBytes,
+        })
       })
       return {
         uploadUrl,
@@ -273,13 +302,16 @@ export class MediaService {
       contentType: input.contentType,
       sizeBytes: input.sizeBytes,
     })
-    await this.assertQuota(input.sizeBytes)
 
     const objectKey = `resources/${kind}/${actorId}/${crypto.randomUUID()}`
-    await this.reserveUpload(actorId, objectKey, input.sizeBytes)
-    const uploadUrl = await this.storage.presignPut(objectKey, {
-      contentType: input.contentType,
-      sizeBytes: input.sizeBytes,
+    let uploadUrl = ""
+    await db.transaction(async (tx) => {
+      await assertOrganizationQuota(tx, input.sizeBytes)
+      await this.reserveUpload(actorId, objectKey, input.sizeBytes, tx)
+      uploadUrl = await this.storage.presignPut(objectKey, {
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+      })
     })
     return {
       uploadUrl,

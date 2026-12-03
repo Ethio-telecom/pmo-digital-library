@@ -64,6 +64,15 @@ export {
   submissionStatus,
 } from "./schemas/learning-schema.js"
 export {
+  libraryCategory,
+  libraryCategoryStatus,
+  libraryDocument,
+  libraryDocumentRelations,
+  libraryDocumentStatus,
+  libraryDocumentTag,
+  libraryDocumentVersion,
+} from "./schemas/library-schema.js"
+export {
   courseResource,
   courseResourceRelations,
   lessonVideo,

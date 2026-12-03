@@ -22,6 +22,7 @@ import { EnrollmentsModule } from "./enrollments/enrollments.module.js"
 import { HealthController } from "./health.controller.js"
 import { ApiExceptionFilter } from "./http/api-exception.filter.js"
 import { RateLimitModule } from "./http/rate-limit.module.js"
+import { LibraryModule } from "./library/library.module.js"
 import { MailModule } from "./mail/mail.module.js"
 import { MediaModule } from "./media/media.module.js"
 import { NotificationsModule } from "./notifications/notifications.module.js"
@@ -69,6 +70,7 @@ class DatabaseShutdown implements OnApplicationShutdown {
     AssignmentsModule,
     CertificatesModule,
     MediaModule,
+    LibraryModule,
     RolesModule,
     PermissionsModule,
     UsersModule,
