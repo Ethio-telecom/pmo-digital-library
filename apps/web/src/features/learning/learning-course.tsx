@@ -3,8 +3,8 @@ import {
   useQuery,
   useQueryClient,
   useSuspenseQuery,
-} from "@tanstack/react-query"
-import { Link } from "@tanstack/react-router"
+} from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import {
   CheckCircle2Icon,
   CheckIcon,
@@ -34,11 +34,11 @@ import {
   Volume2Icon,
   VolumeXIcon,
   XIcon,
-} from "lucide-react"
-import { useEffect, useRef, useState } from "react"
-import { toast } from "sonner"
-import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,7 +47,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/ui/dropdown-menu";
 import {
   Select,
   SelectContent,
@@ -55,88 +55,90 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "@/components/ui/select"
-import { LearningAssessmentsPanel } from "@/features/assessments/learning-assessment"
-import { LearningAssignmentsPanel } from "@/features/assignments/learning-assignment"
-import { getCertificatePdfUrl } from "@/features/certificates"
+} from "@/components/ui/select";
+import { LearningAssessmentsPanel } from "@/features/assessments/learning-assessment";
+import { LearningAssignmentsPanel } from "@/features/assignments/learning-assignment";
+import { getCertificatePdfUrl } from "@/features/certificates";
 import {
   completeLesson,
   getResourceUrl,
   learnerCourseQueryOptions,
   lessonMediaQueryOptions,
   recordVideoProgress,
-} from "@/features/enrollments"
+} from "@/features/enrollments";
 import type {
   LearnerCertificate,
   LearnerCourse,
   LearnerLesson,
   LearnerResource,
-} from "@/features/enrollments/enrollments-api"
-import { useI18n } from "@/features/i18n/i18n-provider"
-import { useIsMobile } from "@/hooks/use-mobile"
-import { cn } from "@/lib/utils"
-import { ProgressBar } from "./learning-home"
+} from "@/features/enrollments/enrollments-api";
+import { useI18n } from "@/features/i18n/i18n-provider";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
+import { ProgressBar } from "./learning-home";
 
 /** The learner course player: module/lesson navigation, content and completion. */
 export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
-  const { t } = useI18n()
-  const queryClient = useQueryClient()
-  const isMobile = useIsMobile()
-  const { data: course } = useSuspenseQuery(learnerCourseQueryOptions(courseId))
-  const lessons = course.modules.flatMap((mod) => mod.lessons)
+  const { t } = useI18n();
+  const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
+  const { data: course } = useSuspenseQuery(
+    learnerCourseQueryOptions(courseId),
+  );
+  const lessons = course.modules.flatMap((mod) => mod.lessons);
   const [selectedId, setSelectedId] = useState<string | null>(
     lessons.find((lesson) => !lesson.completed && !lesson.locked)?.id ??
       lessons[0]?.id ??
-      null
-  )
+      null,
+  );
   // The lesson the learner resumes at on open (first incomplete, unlocked one).
   // Captured once so the "resuming" cue shows only at that resumed lesson.
   const [resumeLessonId] = useState(
     () =>
-      lessons.find((lesson) => !lesson.completed && !lesson.locked)?.id ?? null
-  )
+      lessons.find((lesson) => !lesson.completed && !lesson.locked)?.id ?? null,
+  );
   // Contents open by default on desktop; closed (overlay) on mobile.
-  const [contentsOpen, setContentsOpen] = useState(!isMobile)
+  const [contentsOpen, setContentsOpen] = useState(!isMobile);
 
   useEffect(() => {
-    setContentsOpen(!isMobile)
-  }, [isMobile])
+    setContentsOpen(!isMobile);
+  }, [isMobile]);
 
   const selected =
-    lessons.find((lesson) => lesson.id === selectedId) ?? lessons[0]
+    lessons.find((lesson) => lesson.id === selectedId) ?? lessons[0];
   const selectedIndex = selected
     ? lessons.findIndex((lesson) => lesson.id === selected.id)
-    : -1
-  const prevLesson = selectedIndex > 0 ? lessons[selectedIndex - 1] : undefined
+    : -1;
+  const prevLesson = selectedIndex > 0 ? lessons[selectedIndex - 1] : undefined;
   const nextLesson =
     selectedIndex >= 0 && selectedIndex < lessons.length - 1
       ? lessons[selectedIndex + 1]
-      : undefined
+      : undefined;
 
   // Shared by Mark complete and video-threshold auto-complete: refresh, toast,
   // then move to the next incomplete unlocked lesson.
   function handleLessonCompleted(result: {
-    lessonId: string
-    completed: boolean
+    lessonId: string;
+    completed: boolean;
   }) {
-    void queryClient.invalidateQueries({ queryKey: ["learning"] })
+    void queryClient.invalidateQueries({ queryKey: ["learning"] });
     if (result.completed) {
-      toast.success(t("Course completed"))
+      toast.success(t("Course completed"));
     } else {
-      toast.success(t("Lesson completed"))
+      toast.success(t("Lesson completed"));
     }
     const completedIndex = lessons.findIndex(
-      (lesson) => lesson.id === result.lessonId
-    )
+      (lesson) => lesson.id === result.lessonId,
+    );
     const next =
       lessons
         .slice(completedIndex + 1)
         .find((lesson) => !lesson.completed && !lesson.locked) ??
       lessons.find(
         (lesson) =>
-          lesson.id !== result.lessonId && !lesson.completed && !lesson.locked
-      )
-    if (next) setSelectedId(next.id)
+          lesson.id !== result.lessonId && !lesson.completed && !lesson.locked,
+      );
+    if (next) setSelectedId(next.id);
   }
 
   const complete = useMutation({
@@ -144,13 +146,13 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
     onSuccess: (result) => handleLessonCompleted(result),
     onError: (error) =>
       toast.error(
-        error instanceof Error ? error.message : t("Unable to complete lesson")
+        error instanceof Error ? error.message : t("Unable to complete lesson"),
       ),
-  })
+  });
 
   function selectLesson(id: string) {
-    setSelectedId(id)
-    if (isMobile) setContentsOpen(false)
+    setSelectedId(id);
+    if (isMobile) setContentsOpen(false);
   }
 
   return (
@@ -192,7 +194,7 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
           <CheckCircle2Icon className="size-4 shrink-0" />
           <span className="min-w-0">
             {t(
-              "You have completed this course. All mandatory lessons are done."
+              "You have completed this course. All mandatory lessons are done.",
             )}
           </span>
           {course.certificate ? (
@@ -255,7 +257,7 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
 /**
@@ -266,14 +268,14 @@ export function LearningCourse({ courseId }: Readonly<{ courseId: string }>) {
 function CertificateBanner({
   certificate,
 }: Readonly<{ certificate: LearnerCertificate }>) {
-  const { t } = useI18n()
-  const [copied, setCopied] = useState(false)
+  const { t } = useI18n();
+  const [copied, setCopied] = useState(false);
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(certificate.verificationCode)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+      await navigator.clipboard.writeText(certificate.verificationCode);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
     } catch {
       // Clipboard may be unavailable; the code stays visible to copy manually.
     }
@@ -322,22 +324,22 @@ function CertificateBanner({
           const tab = window.open(
             "about:blank",
             "_blank",
-            "noopener,noreferrer"
-          )
+            "noopener,noreferrer",
+          );
           try {
-            const { url } = await getCertificatePdfUrl(certificate.id)
+            const { url } = await getCertificatePdfUrl(certificate.id);
             if (tab) {
-              tab.location.href = url
+              tab.location.href = url;
             } else {
-              window.location.assign(url)
+              window.location.assign(url);
             }
           } catch (error) {
-            tab?.close()
+            tab?.close();
             toast.error(
               error instanceof Error
                 ? error.message
-                : t("Unable to download certificate PDF")
-            )
+                : t("Unable to download certificate PDF"),
+            );
           }
         }}
       >
@@ -345,7 +347,7 @@ function CertificateBanner({
         {t("Download PDF")}
       </Button>
     </div>
-  )
+  );
 }
 
 function CourseOutline({
@@ -355,24 +357,24 @@ function CourseOutline({
   onClose,
   overlay,
 }: Readonly<{
-  course: LearnerCourse
-  selectedId: string | null
-  onSelect: (id: string) => void
-  onClose: () => void
-  overlay: boolean
+  course: LearnerCourse;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onClose: () => void;
+  overlay: boolean;
 }>) {
-  const { t } = useI18n()
+  const { t } = useI18n();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
-    () => new Set()
-  )
+    () => new Set(),
+  );
 
   function toggleModule(moduleId: string) {
     setCollapsed((prev) => {
-      const next = new Set(prev)
-      if (next.has(moduleId)) next.delete(moduleId)
-      else next.add(moduleId)
-      return next
-    })
+      const next = new Set(prev);
+      if (next.has(moduleId)) next.delete(moduleId);
+      else next.add(moduleId);
+      return next;
+    });
   }
 
   return (
@@ -380,7 +382,7 @@ function CourseOutline({
       id="course-contents"
       className={cn(
         "flex w-80 shrink-0 flex-col border-r bg-background",
-        overlay && "absolute inset-y-0 left-0 z-30 shadow-lg"
+        overlay && "absolute inset-y-0 left-0 z-30 shadow-lg",
       )}
     >
       <div className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5">
@@ -397,7 +399,7 @@ function CourseOutline({
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
         {course.modules.map((mod) => {
-          const isCollapsed = collapsed.has(mod.id)
+          const isCollapsed = collapsed.has(mod.id);
           return (
             <div key={mod.id} className="flex flex-col">
               <button
@@ -409,7 +411,7 @@ function CourseOutline({
                 <ChevronDownIcon
                   className={cn(
                     "size-4 shrink-0 text-muted-foreground transition-transform",
-                    isCollapsed && "-rotate-90"
+                    isCollapsed && "-rotate-90",
                   )}
                 />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
@@ -432,7 +434,7 @@ function CourseOutline({
                         onClick={() => onSelect(lesson.id)}
                         className={cn(
                           "flex w-full items-start gap-2 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-muted",
-                          selectedId === lesson.id && "bg-muted font-medium"
+                          selectedId === lesson.id && "bg-muted font-medium",
                         )}
                       >
                         {lesson.completed ? (
@@ -451,7 +453,7 @@ function CourseOutline({
                           <span
                             className={cn(
                               "block truncate",
-                              lesson.completed && "text-muted-foreground"
+                              lesson.completed && "text-muted-foreground",
                             )}
                           >
                             {lesson.title}
@@ -473,7 +475,7 @@ function CourseOutline({
                                 "font-medium",
                                 lesson.isMandatory
                                   ? "text-foreground/70"
-                                  : "text-muted-foreground"
+                                  : "text-muted-foreground",
                               )}
                             >
                               {lesson.isMandatory
@@ -493,11 +495,11 @@ function CourseOutline({
                 </ul>
               )}
             </div>
-          )
+          );
         })}
       </div>
     </aside>
-  )
+  );
 }
 
 function LessonBody({
@@ -511,23 +513,23 @@ function LessonBody({
   nextLesson,
   onSelect,
 }: Readonly<{
-  lesson?: LearnerLesson
-  enrollmentCompleted: boolean
-  completing: boolean
-  onComplete: () => void
-  onLessonCompleted: (result: { lessonId: string; completed: boolean }) => void
-  resuming: boolean
-  prevLesson?: LearnerLesson
-  nextLesson?: LearnerLesson
-  onSelect: (id: string) => void
+  lesson?: LearnerLesson;
+  enrollmentCompleted: boolean;
+  completing: boolean;
+  onComplete: () => void;
+  onLessonCompleted: (result: { lessonId: string; completed: boolean }) => void;
+  resuming: boolean;
+  prevLesson?: LearnerLesson;
+  nextLesson?: LearnerLesson;
+  onSelect: (id: string) => void;
 }>) {
-  const { t } = useI18n()
+  const { t } = useI18n();
   if (!lesson) {
     return (
       <section className="flex flex-1 items-center justify-center p-8 text-center text-sm text-muted-foreground">
         {t("This course has no lessons yet.")}
       </section>
-    )
+    );
   }
 
   return (
@@ -631,43 +633,43 @@ function LessonBody({
         </div>
       </div>
     </section>
-  )
+  );
 }
 
 const RESOURCE_ICONS = {
   document: FileTextIcon,
   audio: MusicIcon,
   image: ImageIcon,
-} as const
+} as const;
 
 function formatBytes(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 /** `m:ss` (or `h:mm:ss`) for a resume cue. */
 function formatDuration(totalSeconds: number) {
-  const seconds = Math.max(0, Math.floor(totalSeconds))
-  const hours = Math.floor(seconds / 3600)
-  const minutes = Math.floor((seconds % 3600) / 60)
-  const secs = seconds % 60
-  const mm = hours > 0 ? String(minutes).padStart(2, "0") : String(minutes)
-  const ss = String(secs).padStart(2, "0")
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+  const mm = hours > 0 ? String(minutes).padStart(2, "0") : String(minutes);
+  const ss = String(secs).padStart(2, "0");
+  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const
+const PLAYBACK_RATES = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 /** Player speed presets, with the common "slow it down" quick picks surfaced first. */
 function formatRate(rate: number) {
-  return `${rate}×`
+  return `${rate}×`;
 }
 
 function volumeIconFor(volume: number, muted: boolean) {
-  if (muted || volume === 0) return VolumeXIcon
-  if (volume < 0.5) return Volume1Icon
-  return Volume2Icon
+  if (muted || volume === 0) return VolumeXIcon;
+  if (volume < 0.5) return Volume1Icon;
+  return Volume2Icon;
 }
 
 /**
@@ -689,48 +691,48 @@ function LessonVideoPlayer({
   lesson,
   onLessonCompleted,
 }: Readonly<{
-  lesson: LearnerLesson
-  onLessonCompleted: (result: { lessonId: string; completed: boolean }) => void
+  lesson: LearnerLesson;
+  onLessonCompleted: (result: { lessonId: string; completed: boolean }) => void;
 }>) {
-  const { t } = useI18n()
-  const { data } = useQuery(lessonMediaQueryOptions(lesson.id))
-  const video = data?.video ?? null
-  const [renditionLabel, setRenditionLabel] = useState<string>("")
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const videoRef = useRef<HTMLVideoElement | null>(null)
-  const lastSentRef = useRef(0)
-  const onLessonCompletedRef = useRef(onLessonCompleted)
-  onLessonCompletedRef.current = onLessonCompleted
-  const initialPercent = video?.percent ?? 0
+  const { t } = useI18n();
+  const { data } = useQuery(lessonMediaQueryOptions(lesson.id));
+  const video = data?.video ?? null;
+  const [renditionLabel, setRenditionLabel] = useState<string>("");
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const lastSentRef = useRef(0);
+  const onLessonCompletedRef = useRef(onLessonCompleted);
+  onLessonCompletedRef.current = onLessonCompleted;
+  const initialPercent = video?.percent ?? 0;
 
-  const [playing, setPlaying] = useState(false)
-  const [hasStarted, setHasStarted] = useState(false)
-  const [currentTime, setCurrentTime] = useState(0)
-  const [duration, setDuration] = useState(0)
-  const [volume, setVolume] = useState(1)
-  const [muted, setMuted] = useState(false)
-  const [rate, setRate] = useState(1)
+  const [playing, setPlaying] = useState(false);
+  const [hasStarted, setHasStarted] = useState(false);
+  const [currentTime, setCurrentTime] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [volume, setVolume] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [rate, setRate] = useState(1);
   const [captionsOn, setCaptionsOn] = useState(
-    (video?.captions.length ?? 0) > 0
-  )
-  const [fullscreen, setFullscreen] = useState(false)
-  const [hovered, setHovered] = useState(false)
-  const hideTimer = useRef<number | null>(null)
+    (video?.captions.length ?? 0) > 0,
+  );
+  const [fullscreen, setFullscreen] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const hideTimer = useRef<number | null>(null);
 
   // Post the current position (rounded). Ordinary ticks skip duplicates; force
   // (video ended) always posts using duration so threshold completion cannot be
   // dropped when the last pause/tick already used the same floored second.
   // Errors are ignored: the next tick retries; a dropped ping must never stop playback.
   const sendProgress = useRef((opts?: { force?: boolean }) => {
-    const element = videoRef.current
-    if (!element) return
+    const element = videoRef.current;
+    if (!element) return;
     const durationKnown =
-      Number.isFinite(element.duration) && element.duration > 0
+      Number.isFinite(element.duration) && element.duration > 0;
     const positionSeconds = opts?.force
       ? Math.floor(durationKnown ? element.duration : element.currentTime)
-      : Math.floor(element.currentTime)
-    if (!opts?.force && positionSeconds === lastSentRef.current) return
-    lastSentRef.current = positionSeconds
+      : Math.floor(element.currentTime);
+    if (!opts?.force && positionSeconds === lastSentRef.current) return;
+    lastSentRef.current = positionSeconds;
     recordVideoProgress(lesson.id, {
       positionSeconds,
       ...(durationKnown
@@ -743,174 +745,174 @@ function LessonVideoPlayer({
           onLessonCompletedRef.current({
             lessonId: lesson.id,
             completed: result.completed,
-          })
+          });
         }
       })
-      .catch(() => undefined)
-  })
+      .catch(() => undefined);
+  });
 
   useEffect(() => {
     // Throttle: every ~15s of playback.
     const timer = window.setInterval(() => {
-      const element = videoRef.current
-      if (element && !element.paused) sendProgress.current()
-    }, 15_000)
+      const element = videoRef.current;
+      if (element && !element.paused) sendProgress.current();
+    }, 15_000);
     // Flush on pause, seek completion, and when the tab is hidden/closed.
-    const flush = () => sendProgress.current()
+    const flush = () => sendProgress.current();
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") sendProgress.current()
-    }
-    document.addEventListener("visibilitychange", onVisibility)
-    window.addEventListener("pagehide", flush)
+      if (document.visibilityState === "hidden") sendProgress.current();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", flush);
     const onFullscreenChange = () =>
-      setFullscreen(document.fullscreenElement === containerRef.current)
-    document.addEventListener("fullscreenchange", onFullscreenChange)
+      setFullscreen(document.fullscreenElement === containerRef.current);
+    document.addEventListener("fullscreenchange", onFullscreenChange);
     return () => {
-      window.clearInterval(timer)
-      document.removeEventListener("visibilitychange", onVisibility)
-      window.removeEventListener("pagehide", flush)
-      document.removeEventListener("fullscreenchange", onFullscreenChange)
-      if (hideTimer.current) window.clearTimeout(hideTimer.current)
-    }
-  }, [])
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      if (hideTimer.current) window.clearTimeout(hideTimer.current);
+    };
+  }, []);
 
-  if (!video) return null
+  if (!video) return null;
 
   const activeRendition = video.renditions.find(
-    (rendition) => rendition.label === renditionLabel
-  )
-  const source = activeRendition?.url ?? video.streamUrl
-  const resumeAt = video.lastPositionSeconds
-  const startsMidway = resumeAt > 1
+    (rendition) => rendition.label === renditionLabel,
+  );
+  const source = activeRendition?.url ?? video.streamUrl;
+  const resumeAt = video.lastPositionSeconds;
+  const startsMidway = resumeAt > 1;
 
   function togglePlay() {
-    const element = videoRef.current
-    if (!element) return
-    if (element.paused) void element.play()
-    else element.pause()
+    const element = videoRef.current;
+    if (!element) return;
+    if (element.paused) void element.play();
+    else element.pause();
   }
 
   function seekBy(deltaSeconds: number) {
-    const element = videoRef.current
-    if (!element) return
+    const element = videoRef.current;
+    if (!element) return;
     const upper = Number.isFinite(element.duration)
       ? element.duration
-      : element.currentTime + Math.abs(deltaSeconds)
+      : element.currentTime + Math.abs(deltaSeconds);
     element.currentTime = Math.max(
       0,
-      Math.min(element.currentTime + deltaSeconds, upper)
-    )
+      Math.min(element.currentTime + deltaSeconds, upper),
+    );
   }
 
   function seekTo(seconds: number) {
-    const element = videoRef.current
-    if (!element) return
+    const element = videoRef.current;
+    if (!element) return;
     element.currentTime = Math.max(
       0,
-      Math.min(seconds, element.duration || seconds)
-    )
+      Math.min(seconds, element.duration || seconds),
+    );
   }
 
   function changeRate(next: number) {
-    const element = videoRef.current
-    if (!element) return
-    element.playbackRate = next
-    setRate(next)
+    const element = videoRef.current;
+    if (!element) return;
+    element.playbackRate = next;
+    setRate(next);
   }
 
   function changeVolume(next: number) {
-    const element = videoRef.current
-    if (!element) return
-    const clamped = Math.max(0, Math.min(1, next))
-    element.volume = clamped
-    element.muted = clamped === 0
-    setVolume(clamped)
-    setMuted(clamped === 0)
+    const element = videoRef.current;
+    if (!element) return;
+    const clamped = Math.max(0, Math.min(1, next));
+    element.volume = clamped;
+    element.muted = clamped === 0;
+    setVolume(clamped);
+    setMuted(clamped === 0);
   }
 
   function toggleMute() {
-    const element = videoRef.current
-    if (!element) return
-    const next = !element.muted
-    element.muted = next
-    setMuted(next)
+    const element = videoRef.current;
+    if (!element) return;
+    const next = !element.muted;
+    element.muted = next;
+    setMuted(next);
   }
 
   function toggleCaptions() {
-    const element = videoRef.current
-    if (!element) return
-    const tracks = element.textTracks
-    const next = !captionsOn
-    for (let index = 0; index < tracks.length; index += 1) {
-      const track = tracks[index]
-      if (track) track.mode = next ? "showing" : "hidden"
+    const element = videoRef.current;
+    if (!element) return;
+    const tracks = element.textTracks;
+    const next = !captionsOn;
+    for (const element of tracks) {
+      const track = element;
+      if (track) track.mode = next ? "showing" : "hidden";
     }
-    setCaptionsOn(next)
+    setCaptionsOn(next);
   }
 
   async function toggleFullscreen() {
     try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else await containerRef.current?.requestFullscreen()
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await containerRef.current?.requestFullscreen();
     } catch {
       // Fullscreen can be blocked by the browser; ignore and keep inline.
     }
   }
 
   function revealControls() {
-    setHovered(true)
-    if (hideTimer.current) window.clearTimeout(hideTimer.current)
-    hideTimer.current = window.setTimeout(() => setHovered(false), 2600)
+    setHovered(true);
+    if (hideTimer.current) window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setHovered(false), 2600);
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLVideoElement>) {
     // Ignore when a control (button/select) already handles the key.
-    if ((event.target as HTMLElement).tagName === "SELECT") return
+    if ((event.target as HTMLElement).tagName === "SELECT") return;
     switch (event.key) {
       case " ":
       case "k":
-        event.preventDefault()
-        togglePlay()
-        break
+        event.preventDefault();
+        togglePlay();
+        break;
       case "ArrowLeft":
-        event.preventDefault()
-        seekBy(-10)
-        break
+        event.preventDefault();
+        seekBy(-10);
+        break;
       case "ArrowRight":
-        event.preventDefault()
-        seekBy(10)
-        break
+        event.preventDefault();
+        seekBy(10);
+        break;
       case "ArrowUp":
-        event.preventDefault()
-        changeVolume(volume + 0.1)
-        break
+        event.preventDefault();
+        changeVolume(volume + 0.1);
+        break;
       case "ArrowDown":
-        event.preventDefault()
-        changeVolume(volume - 0.1)
-        break
+        event.preventDefault();
+        changeVolume(volume - 0.1);
+        break;
       case "m":
-        toggleMute()
-        break
+        toggleMute();
+        break;
       case "f":
-        void toggleFullscreen()
-        break
+        void toggleFullscreen();
+        break;
       case "c":
-        if (video?.captions.length) toggleCaptions()
-        break
+        if (video?.captions.length) toggleCaptions();
+        break;
       default:
         if (
           /^[0-9]$/.test(event.key) &&
           Number.isFinite(duration) &&
           duration > 0
         ) {
-          seekTo((duration * Number(event.key)) / 10)
+          seekTo((duration * Number(event.key)) / 10);
         }
     }
   }
 
   const progressPercent =
-    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0
-  const VolumeIcon = volumeIconFor(volume, muted)
+    duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const VolumeIcon = volumeIconFor(volume, muted);
 
   return (
     <div className="flex flex-col">
@@ -928,10 +930,9 @@ function LessonVideoPlayer({
         onMouseLeave={() => setHovered(false)}
         className={cn(
           "group/player relative w-full bg-black outline-none",
-          "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-primary"
+          "has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-primary",
         )}
       >
-        {/* biome-ignore lint/a11y/useMediaCaption: captions are optional; tracks render when provided */}
         <video
           key={source}
           ref={videoRef}
@@ -946,46 +947,46 @@ function LessonVideoPlayer({
           onDoubleClick={() => void toggleFullscreen()}
           onKeyDown={onKeyDown}
           onPlay={() => {
-            setPlaying(true)
-            setHasStarted(true)
+            setPlaying(true);
+            setHasStarted(true);
           }}
           onPlaying={() => {
-            setPlaying(true)
-            setHasStarted(true)
+            setPlaying(true);
+            setHasStarted(true);
           }}
           onPause={() => {
-            setPlaying(false)
-            sendProgress.current()
+            setPlaying(false);
+            sendProgress.current();
           }}
           onTimeUpdate={(event) =>
             setCurrentTime(event.currentTarget.currentTime)
           }
           onLoadedMetadata={(event) => {
-            const element = event.currentTarget
-            element.volume = volume
-            element.playbackRate = rate
+            const element = event.currentTarget;
+            element.volume = volume;
+            element.playbackRate = rate;
             setDuration(
-              Number.isFinite(element.duration) ? element.duration : 0
-            )
+              Number.isFinite(element.duration) ? element.duration : 0,
+            );
             // Restore the saved position once metadata (and duration) is known.
             if (startsMidway) {
               const max = Number.isFinite(element.duration)
                 ? element.duration - 1
-                : resumeAt
-              element.currentTime = Math.max(0, Math.min(resumeAt, max))
-              lastSentRef.current = Math.floor(element.currentTime)
-              setCurrentTime(element.currentTime)
+                : resumeAt;
+              element.currentTime = Math.max(0, Math.min(resumeAt, max));
+              lastSentRef.current = Math.floor(element.currentTime);
+              setCurrentTime(element.currentTime);
             }
           }}
           onVolumeChange={(event) => {
-            setVolume(event.currentTarget.volume)
-            setMuted(event.currentTarget.muted)
+            setVolume(event.currentTarget.volume);
+            setMuted(event.currentTarget.muted);
           }}
           onRateChange={(event) => setRate(event.currentTarget.playbackRate)}
           onSeeked={() => sendProgress.current()}
           onEnded={() => {
-            setPlaying(false)
-            sendProgress.current({ force: true })
+            setPlaying(false);
+            sendProgress.current({ force: true });
           }}
         >
           <source src={source} type={video.mimeType} />
@@ -1011,7 +1012,7 @@ function LessonVideoPlayer({
             "absolute inset-0 m-auto flex size-16 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur transition-opacity hover:bg-black/70",
             playing && !hovered
               ? "pointer-events-none opacity-0"
-              : "opacity-100"
+              : "opacity-100",
           )}
         >
           {playing ? (
@@ -1024,8 +1025,8 @@ function LessonVideoPlayer({
         {/* Bottom control bar. */}
         <div
           className={cn(
-            "absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/55 to-transparent px-2 pt-8 pb-2 transition-opacity",
-            hovered || !playing ? "opacity-100" : "opacity-0"
+            "absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/55 to-transparent px-2 pt-8 pb-2 transition-opacity",
+            hovered || !playing ? "opacity-100" : "opacity-0",
           )}
         >
           <input
@@ -1105,7 +1106,7 @@ function LessonVideoPlayer({
                   aria-pressed={captionsOn}
                   className={cn(
                     "flex size-8 items-center justify-center rounded hover:bg-white/15",
-                    captionsOn && "text-primary"
+                    captionsOn && "text-primary",
                   )}
                 >
                   <SubtitlesIcon className="size-5" />
@@ -1197,7 +1198,7 @@ function LessonVideoPlayer({
         </div>
       ) : null}
     </div>
-  )
+  );
 }
 
 /**
@@ -1205,11 +1206,11 @@ function LessonVideoPlayer({
  * files request a short-lived inline URL and open it (no download link is offered).
  */
 function LessonResources({ lessonId }: Readonly<{ lessonId: string }>) {
-  const { t } = useI18n()
-  const { data, isLoading } = useQuery(lessonMediaQueryOptions(lessonId))
-  const resources = data?.resources ?? []
+  const { t } = useI18n();
+  const { data, isLoading } = useQuery(lessonMediaQueryOptions(lessonId));
+  const resources = data?.resources ?? [];
 
-  if (isLoading || resources.length === 0) return null
+  if (isLoading || resources.length === 0) return null;
 
   return (
     <div className="flex flex-col gap-2 border-t pt-4">
@@ -1223,23 +1224,23 @@ function LessonResources({ lessonId }: Readonly<{ lessonId: string }>) {
         ))}
       </ul>
     </div>
-  )
+  );
 }
 
 function ResourceRow({ resource }: Readonly<{ resource: LearnerResource }>) {
-  const { t } = useI18n()
-  const Icon = RESOURCE_ICONS[resource.kind]
+  const { t } = useI18n();
+  const Icon = RESOURCE_ICONS[resource.kind];
 
   const open = useMutation({
     mutationFn: () => getResourceUrl(resource.id),
     onSuccess: ({ url }) => {
-      window.open(url, "_blank", "noopener,noreferrer")
+      window.open(url, "_blank", "noopener,noreferrer");
     },
     onError: (error) =>
       toast.error(
-        error instanceof Error ? error.message : t("Unable to open material")
+        error instanceof Error ? error.message : t("Unable to open material"),
       ),
-  })
+  });
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -1274,5 +1275,5 @@ function ResourceRow({ resource }: Readonly<{ resource: LearnerResource }>) {
         )}
       </Button>
     </li>
-  )
+  );
 }
