@@ -1,13 +1,13 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
 import { useSuspenseQuery } from "@tanstack/react-query"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { SearchIcon } from "lucide-react"
 import { useState } from "react"
 import { PageHeader } from "@/components/page-header"
 import { RouteError } from "@/components/route-error"
-import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { libraryDocumentsQueryOptions } from "@/features/library"
+import { Input } from "@/components/ui/input"
 import { CanView, requirePageAbility } from "@/features/authz"
+import { libraryDocumentsQueryOptions } from "@/features/library"
 
 export const Route = createFileRoute("/_main/library/")({
   beforeLoad: ({ context }) =>
@@ -27,7 +27,9 @@ function LibraryPage() {
   const [page, setPage] = useState(1)
   const perPage = 20
   const filters = [
-    ...(category ? [{ field: "category", operator: "equals", value: category }] : []),
+    ...(category
+      ? [{ field: "category", operator: "equals", value: category }]
+      : []),
     ...(subcategory
       ? [{ field: "subcategory", operator: "equals", value: subcategory }]
       : []),

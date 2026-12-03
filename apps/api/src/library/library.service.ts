@@ -11,11 +11,11 @@ import {
   type LibraryDocumentUpdateInput,
   type LibraryDocumentUploadUrlInput,
 } from "@et/contracts"
+import type { DatabaseTransaction } from "@et/db"
 import {
   db,
   department,
   employee,
-  section,
   libraryCategory,
   libraryDocument,
   libraryDocumentAccess,
@@ -25,9 +25,9 @@ import {
   libraryDocumentTag,
   libraryDocumentVersion,
   organizationStorage,
+  section,
   storagePendingUpload,
 } from "@et/db"
-import type { DatabaseTransaction } from "@et/db"
 import { HttpStatus, Inject, Injectable } from "@nestjs/common"
 import {
   and,
@@ -36,7 +36,6 @@ import {
   desc,
   eq,
   ilike,
-  inArray,
   ne,
   or,
   type SQL,
@@ -131,8 +130,7 @@ export class LibraryService {
   ) {
     const ability = await this.authz.abilityForUser(actorId)
     const accessWhere =
-      ability.can("manage", "all") ||
-      ability.can("manage", "LibraryDocument")
+      ability.can("manage", "all") || ability.can("manage", "LibraryDocument")
         ? sql`true`
         : await this.employeeAccessWhere(actorId)
     const filters: SQL[] = [
@@ -248,12 +246,10 @@ export class LibraryService {
   async documentOne(actorId: string, id: string, conditions: SQL) {
     const ability = await this.authz.abilityForUser(actorId)
     const isAdministrator =
-      ability.can("manage", "all") ||
-      ability.can("manage", "LibraryDocument")
-    const accessWhere =
-      isAdministrator
-        ? sql`true`
-        : await this.employeeAccessWhere(actorId)
+      ability.can("manage", "all") || ability.can("manage", "LibraryDocument")
+    const accessWhere = isAdministrator
+      ? sql`true`
+      : await this.employeeAccessWhere(actorId)
     const row = await db.query.libraryDocument.findFirst({
       where: and(
         conditions,
@@ -277,7 +273,11 @@ export class LibraryService {
     const { versions, tags, ...document } = row
     return {
       ...(isAdministrator
-        ? this.serializeDocument(document, versions, tags.map((tag) => tag.tag))
+        ? this.serializeDocument(
+            document,
+            versions,
+            tags.map((tag) => tag.tag)
+          )
         : this.serializeEmployeeDocument(
             document,
             versions,
@@ -545,17 +545,47 @@ export class LibraryService {
   }
 
   private serializeEmployeeDocument(
-    document: typeof libraryDocument.$inferSelect,
+    document: typeof libraryDocument.$inferSelect & {
+      category?: { id: string; name: string } | null
+      subcategory?: { id: string; name: string } | null
+      issuingDepartment?: { id: string; name: string } | null
+    },
     versions: Array<typeof libraryDocumentVersion.$inferSelect>,
     tags: string[]
   ) {
-    const { coverObjectKey: _coverObjectKey, ...publicDocument } = document
+    const {
+      coverObjectKey: _coverObjectKey,
+      category,
+      subcategory,
+      issuingDepartment,
+      ...publicDocument
+    } = document
     const currentVersion =
-      versions.find(
-        (version) => version.id === document.currentVersionId
-      ) ?? versions[0]
+      versions.find((version) => version.id === document.currentVersionId) ??
+      versions[0]
     return {
       ...publicDocument,
+      ...(category !== undefined
+        ? {
+            category: category
+              ? { id: category.id, name: category.name }
+              : null,
+          }
+        : {}),
+      ...(subcategory !== undefined
+        ? {
+            subcategory: subcategory
+              ? { id: subcategory.id, name: subcategory.name }
+              : null,
+          }
+        : {}),
+      ...(issuingDepartment !== undefined
+        ? {
+            issuingDepartment: issuingDepartment
+              ? { id: issuingDepartment.id, name: issuingDepartment.name }
+              : null,
+          }
+        : {}),
       tags,
       versions: currentVersion
         ? [
@@ -631,17 +661,32 @@ export class LibraryService {
       apiError(HttpStatus.BAD_REQUEST, "Restricted access requires targets.")
     }
     for (const id of input.departmentIds) {
-      if (!(await tx.query.department.findFirst({ where: eq(department.id, id), columns: { id: true } }))) {
+      if (
+        !(await tx.query.department.findFirst({
+          where: eq(department.id, id),
+          columns: { id: true },
+        }))
+      ) {
         apiError(HttpStatus.BAD_REQUEST, "Access department not found")
       }
     }
     for (const id of input.sectionIds) {
-      if (!(await tx.query.section.findFirst({ where: eq(section.id, id), columns: { id: true } }))) {
+      if (
+        !(await tx.query.section.findFirst({
+          where: eq(section.id, id),
+          columns: { id: true },
+        }))
+      ) {
         apiError(HttpStatus.BAD_REQUEST, "Access section not found")
       }
     }
     for (const id of input.employeeIds) {
-      if (!(await tx.query.employee.findFirst({ where: eq(employee.id, id), columns: { id: true } }))) {
+      if (
+        !(await tx.query.employee.findFirst({
+          where: eq(employee.id, id),
+          columns: { id: true },
+        }))
+      ) {
         apiError(HttpStatus.BAD_REQUEST, "Access employee not found")
       }
     }
@@ -653,7 +698,9 @@ export class LibraryService {
     input: LibraryDocumentAccessInput
   ) {
     await this.validateAccessTargets(tx, input)
-    await tx.delete(libraryDocumentAccess).where(eq(libraryDocumentAccess.documentId, documentId))
+    await tx
+      .delete(libraryDocumentAccess)
+      .where(eq(libraryDocumentAccess.documentId, documentId))
     await tx
       .delete(libraryDocumentDepartment)
       .where(eq(libraryDocumentDepartment.documentId, documentId))
@@ -970,40 +1017,40 @@ export class LibraryService {
 
       const documentChanges = {
         ...(input.title !== undefined ? { title: input.title } : {}),
-          ...(input.description !== undefined
-            ? { description: input.description }
-            : {}),
-          ...(input.categoryId !== undefined
-            ? { categoryId: input.categoryId }
-            : {}),
-          ...(input.subcategoryId !== undefined
-            ? { subcategoryId: input.subcategoryId }
-            : {}),
-          ...(input.author !== undefined ? { author: input.author } : {}),
-          ...(input.issuingDepartmentId !== undefined
-            ? { issuingDepartmentId: input.issuingDepartmentId }
-            : {}),
-          ...(input.publicationDate !== undefined
-            ? {
-                publicationDate: input.publicationDate
-                  ? new Date(input.publicationDate)
-                  : null,
-              }
-            : {}),
-          ...(input.language !== undefined ? { language: input.language } : {}),
-          ...(input.isFeatured !== undefined
-            ? { isFeatured: input.isFeatured }
-            : {}),
-          ...(input.isImportant !== undefined
-            ? { isImportant: input.isImportant }
-            : {}),
-          ...(input.expirationDate !== undefined
-            ? {
-                expirationDate: input.expirationDate
-                  ? new Date(input.expirationDate)
-                  : null,
-              }
-            : {}),
+        ...(input.description !== undefined
+          ? { description: input.description }
+          : {}),
+        ...(input.categoryId !== undefined
+          ? { categoryId: input.categoryId }
+          : {}),
+        ...(input.subcategoryId !== undefined
+          ? { subcategoryId: input.subcategoryId }
+          : {}),
+        ...(input.author !== undefined ? { author: input.author } : {}),
+        ...(input.issuingDepartmentId !== undefined
+          ? { issuingDepartmentId: input.issuingDepartmentId }
+          : {}),
+        ...(input.publicationDate !== undefined
+          ? {
+              publicationDate: input.publicationDate
+                ? new Date(input.publicationDate)
+                : null,
+            }
+          : {}),
+        ...(input.language !== undefined ? { language: input.language } : {}),
+        ...(input.isFeatured !== undefined
+          ? { isFeatured: input.isFeatured }
+          : {}),
+        ...(input.isImportant !== undefined
+          ? { isImportant: input.isImportant }
+          : {}),
+        ...(input.expirationDate !== undefined
+          ? {
+              expirationDate: input.expirationDate
+                ? new Date(input.expirationDate)
+                : null,
+            }
+          : {}),
       }
       let row = existing
       if (Object.keys(documentChanges).length > 0) {
@@ -1012,7 +1059,8 @@ export class LibraryService {
           .set(documentChanges)
           .where(eq(libraryDocument.id, id))
           .returning()
-        if (!updated) apiError(HttpStatus.NOT_FOUND, "Library document not found")
+        if (!updated)
+          apiError(HttpStatus.NOT_FOUND, "Library document not found")
         row = updated
       }
 

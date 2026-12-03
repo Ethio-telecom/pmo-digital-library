@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
 import { api } from "@/lib/api"
-import { listQueryString, type ListQuery } from "@/lib/table-search-params"
+import { type ListQuery, listQueryString } from "@/lib/table-search-params"
 
 export type LibraryDocumentSummary = {
   id: string
@@ -49,9 +49,7 @@ export const libraryDocumentsQueryOptions = (
 export async function getLibraryDocument(
   id: string
 ): Promise<LibraryDocumentDetail> {
-  return api(
-    `/api/v1/library/documents/${encodeURIComponent(id)}`
-  )
+  return api(`/api/v1/library/documents/${encodeURIComponent(id)}`)
 }
 
 export const libraryDocumentQueryOptions = (id: string) =>

@@ -19,8 +19,15 @@ test("digital library S2: discovery and document access policy", {
   async function signUp(email: string) {
     const response = await fetch(`${base}/api/v1/auth/sign-up/email`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
-      body: JSON.stringify({ name: email, email, password: "test-password-123" }),
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "http://localhost:3000",
+      },
+      body: JSON.stringify({
+        name: email,
+        email,
+        password: "test-password-123",
+      }),
     })
     assert.equal(response.status, 200, await response.clone().text())
     const body = (await response.json()) as { user: { id: string } }
@@ -124,7 +131,11 @@ test("digital library S2: discovery and document access policy", {
           access,
         })
       )
-      assert.equal(createResponse.status, 201, await createResponse.clone().text())
+      assert.equal(
+        createResponse.status,
+        201,
+        await createResponse.clone().text()
+      )
       const document = (await createResponse.json()) as { id: string }
       const publishResponse = await request(
         `/api/v1/library/documents/${document.id}/publish`,
@@ -135,31 +146,43 @@ test("digital library S2: discovery and document access policy", {
       return document
     }
 
-    const globalDocument = await createDocument("Global Handbook", {
-      scope: "all",
-      canView: true,
-      canDownload: true,
-      departmentIds: [],
-      sectionIds: [],
-      employeeIds: [],
-    }, deptB)
-    const restrictedDocument = await createDocument("Restricted HR", {
-      scope: "department",
-      canView: true,
-      canDownload: false,
-      departmentIds: [deptA],
-      sectionIds: [],
-      employeeIds: [],
-    }, deptA)
+    const globalDocument = await createDocument(
+      "Global Handbook",
+      {
+        scope: "all",
+        canView: true,
+        canDownload: true,
+        departmentIds: [],
+        sectionIds: [],
+        employeeIds: [],
+      },
+      deptB
+    )
+    const restrictedDocument = await createDocument(
+      "Restricted HR",
+      {
+        scope: "department",
+        canView: true,
+        canDownload: false,
+        departmentIds: [deptA],
+        sectionIds: [],
+        employeeIds: [],
+      },
+      deptA
+    )
 
-    const hiddenDocument = await createDocument("Hidden HR", {
-      scope: "department",
-      canView: false,
-      canDownload: false,
-      departmentIds: [deptA],
-      sectionIds: [],
-      employeeIds: [],
-    }, deptA)
+    const hiddenDocument = await createDocument(
+      "Hidden HR",
+      {
+        scope: "department",
+        canView: false,
+        canDownload: false,
+        departmentIds: [deptA],
+        sectionIds: [],
+        employeeIds: [],
+      },
+      deptA
+    )
 
     const listA = await request("/api/v1/library/documents", learnerA.cookie)
     assert.equal(listA.status, 200)
@@ -167,9 +190,18 @@ test("digital library S2: discovery and document access policy", {
       items: Array<{ id: string; title: string }>
       total: number
     }
-    assert.equal(pageA.items.some((row) => row.id === globalDocument.id), true)
-    assert.equal(pageA.items.some((row) => row.id === restrictedDocument.id), true)
-    assert.equal(pageA.items.some((row) => row.id === hiddenDocument.id), false)
+    assert.equal(
+      pageA.items.some((row) => row.id === globalDocument.id),
+      true
+    )
+    assert.equal(
+      pageA.items.some((row) => row.id === restrictedDocument.id),
+      true
+    )
+    assert.equal(
+      pageA.items.some((row) => row.id === hiddenDocument.id),
+      false
+    )
 
     const listB = await request("/api/v1/library/documents", learnerB.cookie)
     assert.equal(listB.status, 200)
@@ -177,8 +209,14 @@ test("digital library S2: discovery and document access policy", {
       items: Array<{ id: string; title: string }>
       total: number
     }
-    assert.equal(pageB.items.some((row) => row.id === globalDocument.id), true)
-    assert.equal(pageB.items.some((row) => row.id === restrictedDocument.id), false)
+    assert.equal(
+      pageB.items.some((row) => row.id === globalDocument.id),
+      true
+    )
+    assert.equal(
+      pageB.items.some((row) => row.id === restrictedDocument.id),
+      false
+    )
 
     const detailA = await request(
       `/api/v1/library/documents/${restrictedDocument.id}`,
@@ -189,14 +227,20 @@ test("digital library S2: discovery and document access policy", {
       allowedActions: { view: boolean; download: boolean }
       versions: unknown[]
       coverObjectKey?: string
+      issuingDepartment?: Record<string, unknown> | null
+      category?: Record<string, unknown> | null
     }
     assert.deepEqual(detailBody.allowedActions, { view: true, download: false })
     assert.equal(detailBody.versions.length, 1)
     assert.equal("coverObjectKey" in detailBody, false)
-    assert.equal(
-      "objectKey" in (detailBody.versions[0] as object),
-       false
-    )
+    assert.equal("objectKey" in (detailBody.versions[0] as object), false)
+    assert.equal(detailBody.issuingDepartment?.id, deptA)
+    assert.equal(detailBody.issuingDepartment?.name, "Department A")
+    assert.equal("managerId" in (detailBody.issuingDepartment ?? {}), false)
+    assert.equal("createdAt" in (detailBody.issuingDepartment ?? {}), false)
+    assert.equal(detailBody.category?.id, category.id)
+    assert.equal(detailBody.category?.name, "S2 Policies")
+    assert.equal("createdAt" in (detailBody.category ?? {}), false)
 
     const hiddenDetail = await request(
       `/api/v1/library/documents/${hiddenDocument.id}`,
@@ -265,7 +309,10 @@ test("digital library S2: discovery and document access policy", {
       items: Array<{ title: string }>
       total: number
     }
-    assert.equal(departmentPage.items.some((row) => row.title === "Restricted HR"), false)
+    assert.equal(
+      departmentPage.items.some((row) => row.title === "Restricted HR"),
+      false
+    )
 
     const departmentFilter = await request(
       "/api/v1/library/documents?filter=issuingDepartment:equals:Department%20B",
@@ -315,7 +362,7 @@ test("digital library S2: discovery and document access policy", {
     }
     assert.equal(
       unauthorizedPage.items.some((row) => row.title === "Restricted HR"),
-       true
+      true
     )
   } finally {
     await app.close()

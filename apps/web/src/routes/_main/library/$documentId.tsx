@@ -1,11 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router"
 import { useSuspenseQuery } from "@tanstack/react-query"
+import { createFileRoute } from "@tanstack/react-router"
 import { PageHeader } from "@/components/page-header"
-import { RouteError } from "@/components/route-error"
 import { RecordDetails } from "@/components/record-details"
-import { libraryDocumentQueryOptions } from "@/features/library"
-import { requirePageAbility } from "@/features/authz"
+import { RouteError } from "@/components/route-error"
 import { Button } from "@/components/ui/button"
+import { requirePageAbility } from "@/features/authz"
+import { libraryDocumentQueryOptions } from "@/features/library"
 
 export const Route = createFileRoute("/_main/library/$documentId")({
   beforeLoad: ({ context }) =>
@@ -23,9 +23,11 @@ function LibraryDocumentPage() {
   const { data: document } = useSuspenseQuery(
     libraryDocumentQueryOptions(documentId)
   )
-  const version = document.versions.find(
-    (item) => item.id === (document as { currentVersionId?: string }).currentVersionId
-  ) ?? document.versions[0]
+  const version =
+    document.versions.find(
+      (item) =>
+        item.id === (document as { currentVersionId?: string }).currentVersionId
+    ) ?? document.versions[0]
   return (
     <div className="flex flex-col gap-4 pt-2 pb-4 lg:pt-3 lg:pb-6">
       <PageHeader title="Document" subtitle="Library document details." />

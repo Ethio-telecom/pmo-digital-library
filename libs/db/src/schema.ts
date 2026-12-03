@@ -64,11 +64,11 @@ export {
   submissionStatus,
 } from "./schemas/learning-schema.js"
 export {
-  libraryDocumentAccess,
-  libraryDocumentAccessScope,
   libraryCategory,
   libraryCategoryStatus,
   libraryDocument,
+  libraryDocumentAccess,
+  libraryDocumentAccessScope,
   libraryDocumentDepartment,
   libraryDocumentEmployee,
   libraryDocumentRelations,
