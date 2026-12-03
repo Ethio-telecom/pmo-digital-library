@@ -30,6 +30,9 @@ const SUBJECT_LABELS: Record<PageSubject, string> = {
   Role: "roles",
   Permission: "permissions",
   AuditLog: "audit logs",
+  LibraryCategory: "library categories",
+  LibraryDocument: "library documents",
+  LibraryReport: "library reports",
 }
 
 export function ForbiddenView({ subject }: Readonly<{ subject: PageSubject }>) {

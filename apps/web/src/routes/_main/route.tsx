@@ -33,9 +33,7 @@ function AccessPending() {
     <section className="mx-auto max-w-xl p-8">
       <h1 className="text-2xl font-semibold">{t("Access pending")}</h1>
       <p className="mt-2 text-muted-foreground">
-        {t(
-          "Your account has no role yet. Ask an administrator to assign one."
-        )}
+        {t("Your account has no role yet. Ask an administrator to assign one.")}
       </p>
     </section>
   )

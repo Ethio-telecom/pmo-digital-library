@@ -37,6 +37,7 @@ const INTEGRATION_FILES = [
   "test/assignments.integration.test.ts",
   "test/learning-progress.integration.test.ts",
   "test/media.integration.test.ts",
+  "test/library-s1.integration.test.ts",
   "test/video.integration.test.ts",
   "test/video-progress.integration.test.ts",
   "test/certificates.integration.test.ts",
